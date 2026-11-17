@@ -178,13 +178,13 @@ try {
 
   console.log('[e2e] ✅ IMP-01 导入框架（scan 不写盘 + run 落盘 + 冲突重命名）冒烟通过');
 
-  // 13b. IMP-02：五个导入器都已注册；HTML 能转成 Markdown。
+  // 13b. IMP-02~06：九个内置导入器都已注册；HTML 能转成 Markdown。
   const importers = await page.evaluate(() => globalThis.zz.import.list({}));
   const ids = importers.data.importers.map((item) => item.id).sort();
   assert.deepEqual(
     ids,
-    ['docx', 'html', 'markdown', 'obsidian', 'pdf', 'tnote'],
-    '应注册 6 个导入器',
+    ['docx', 'enex', 'html', 'markdown', 'notion', 'obsidian', 'pdf', 'tnote', 'yuque'],
+    '应注册 9 个内置导入器',
   );
 
   // HTML 导入：造一个「网页 + _files」
@@ -250,7 +250,7 @@ try {
   assert.ok(docxNote.includes('# 合同标题'), 'docx 标题应转成 #');
   assert.ok(docxNote.includes('甲方：某某公司'), 'docx 正文应保留');
 
-  console.log('[e2e] ✅ IMP-02 导入器（6 个已注册 + HTML/docx 转换）冒烟通过');
+  console.log('[e2e] ✅ IMP-02~06 导入器（9 个已注册 + HTML/docx 转换）冒烟通过');
 
   // 13c. IDX-02：导入的 docx 正文能被全文搜索到。
   //
