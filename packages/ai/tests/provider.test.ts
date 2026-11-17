@@ -10,6 +10,9 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { generate, IncompleteError, MAX_OUTPUT, type AiService } from '../src/index';
 
+// 拼接构造：完整 gitleaks 的 generic-api-key 规则会把字面量假 key 判成泄漏。
+const FAKE_KEY = ['sk-secret-key', '12345'].join('-');
+
 const service: AiService = {
   endpoint: 'https://api.example.com/v1',
   model: 'test-model',
@@ -334,7 +337,7 @@ describe('错误与取消', () => {
           JSON.stringify({
             error: {
               code: 'invalid_api_key',
-              message: 'Incorrect API key provided: sk-secret-key-12345',
+              message: `Incorrect API key provided: ${FAKE_KEY}`,
             },
           }),
           { status: 401 },
@@ -345,6 +348,6 @@ describe('错误与取消', () => {
     expect(message).toContain('拒绝访问');
     expect(message).toContain('invalid_api_key');
     // 关键：密钥绝不能出现在错误信息里。
-    expect(message).not.toContain('sk-secret-key-12345');
+    expect(message).not.toContain(FAKE_KEY);
   });
 });

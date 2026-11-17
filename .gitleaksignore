@@ -5,3 +5,5 @@
 # 该字面量已在后续提交改成运行时拼接，此条仅用于忽略 git 历史中已固化的那一行。
 # 规则 8 仍然生效：仓库不允许出现任何真实密钥、token 或私有源凭据。
 cc0b2ba72a801bd71dcf696c04154164c6312fcb:tests/package-security.test.mjs:generic-api-key:32
+# packages/ai 的 provider 测试夹具：假 key，用于断言错误信息不回显 key；源码已改为运行时拼接，此条仅忽略历史里固化的那一行。
+0277a84972bc91dd92b85cc592bfe531bea83616:packages/ai/tests/provider.test.ts:generic-api-key:337
