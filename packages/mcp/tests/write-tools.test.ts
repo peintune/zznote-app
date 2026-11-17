@@ -12,6 +12,7 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import os from 'node:os';
@@ -92,6 +93,19 @@ describe('Pro 边界', () => {
     const context = makeContext();
     context.scope.pro = true;
     await expect(createNote(context, { path: 'a.md', content: 'x' })).resolves.toBeDefined();
+  });
+});
+
+describe('路径守卫', () => {
+  it('符号链接指向库外时拒绝写入，且库外没有产生文件', async () => {
+    // 行为测试：`Vault.write` 自己也有守卫，所以这条不能单独证明 MCP 层守卫生效。
+    // 守卫曾经没有 await，真正的回归信号是 Vitest 的「未处理拒绝」（会让整个 `pnpm test` 退出码非零）。
+    const context = makeContext();
+    const outside = mkdtempSync(path.join(os.tmpdir(), 'zz-mcp-out-'));
+    roots.push(outside);
+    symlinkSync(outside, path.join(context.vault.root, 'link'));
+    await expect(createNote(context, { path: 'link/x.md', content: 'x' })).rejects.toThrow();
+    expect(existsSync(path.join(outside, 'x.md'))).toBe(false);
   });
 });
 

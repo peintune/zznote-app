@@ -56,7 +56,7 @@ function requireWritable(context: ToolContext): void {
 }
 
 /** 校验路径在范围内（复用读工具的守卫）。 */
-function guardPath(context: ToolContext, path: string): string {
+async function guardPath(context: ToolContext, path: string): Promise<string> {
   const normalized = path.replace(/\\/g, '/').replace(/^\/+/, '');
   if (normalized === '' || normalized.endsWith('/')) {
     throw new McpToolError('路径无效：需要一个文件路径。');
@@ -70,7 +70,7 @@ function guardPath(context: ToolContext, path: string): string {
     throw new McpToolError('只支持写入 Markdown 文件（.md / .markdown）。');
   }
   // `resolveInVault` 做 realpath 守卫，防 `..` 穿越与符号链接逃逸。
-  resolveInVault(context.vault.root, normalized);
+  await resolveInVault(context.vault.root, normalized);
   return normalized;
 }
 
@@ -87,9 +87,9 @@ function inScope(context: ToolContext, path: string): boolean {
 }
 
 /** 写前的统一检查。 */
-function prepare(context: ToolContext, path: string): string {
+async function prepare(context: ToolContext, path: string): Promise<string> {
   requireWritable(context);
-  const normalized = guardPath(context, path);
+  const normalized = await guardPath(context, path);
   if (!inScope(context, normalized)) {
     throw new McpToolError('该路径不在允许的范围内。');
   }
@@ -106,7 +106,7 @@ export async function createNote(
   context: ToolContext,
   input: { path: string; content: string; frontmatter?: Record<string, string> },
 ): Promise<WriteResult> {
-  const path = prepare(context, input.path);
+  const path = await prepare(context, input.path);
 
   const existing = await context.vault.read(path).catch(() => null);
   if (existing !== null) {
@@ -129,7 +129,7 @@ export async function appendToNote(
   context: ToolContext,
   input: { path: string; content: string; heading?: string },
 ): Promise<WriteResult> {
-  const path = prepare(context, input.path);
+  const path = await prepare(context, input.path);
 
   const current = await context.vault.read(path);
   const addition = input.content.trimEnd();
@@ -158,7 +158,7 @@ export async function updateNote(
   context: ToolContext,
   input: { path: string; old_text: string; new_text: string },
 ): Promise<WriteResult> {
-  const path = prepare(context, input.path);
+  const path = await prepare(context, input.path);
 
   if (input.old_text === '') throw new McpToolError('old_text 不能为空。');
   if (input.old_text === input.new_text)
