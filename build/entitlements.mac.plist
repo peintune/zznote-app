@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  macOS 签名的 entitlements（REL-01）。
+
+  原则：**只申请必要的**。每多一条就是多一分被滥用的面，
+  而公证审核也会对「申请了用不到的权限」提出质疑。
+
+  这里只有两条：
+  - `allow-jit`：V8 需要（Electron 的 renderer 用 JIT）；
+  - `allow-unsigned-executable-memory`：V8 的某些优化路径需要。
+
+  明确**不申请**：摄像头、麦克风、通讯录、位置、Apple Events
+  （应用不调用任何系统隐私 API；MCP 走 stdio 子进程，不需要 Apple Events）。
+-->
+<plist version="1.0">
+<dict>
+  <key>com.apple.security.cs.allow-jit</key>
+  <true/>
+  <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
+  <true/>
+</dict>
+</plist>

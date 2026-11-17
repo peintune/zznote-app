@@ -1,0 +1,251 @@
+/**
+ * 编辑器里「块与行内元素」的样式（ED-07）：图片缩放手柄、公式、折叠块、表格、任务列表、脚注。
+ *
+ * 从 `editor.css` 拆出来，保持两个文件都不太长；选择器约定不变（`.tiptap-host` 前缀）。
+ */
+
+/* ---- ED-07：图片缩放手柄 ---- */
+
+/* Tiptap 的 ResizableNodeView 在图片外包了一层 flex 容器；行内图片要保持行内排布 */
+.tiptap-host .tiptap-content [data-resize-container] {
+  display: inline-flex !important;
+  max-width: 100%;
+  vertical-align: bottom;
+}
+
+.tiptap-host .tiptap-content [data-resize-wrapper] {
+  max-width: 100%;
+}
+
+/* 四个角的圆点手柄，选中或悬停时才显示，平时不打扰阅读 */
+.tiptap-host .tiptap-content [data-resize-handle] {
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--zz-brand);
+  border-radius: 50%;
+  background: var(--zz-bg-surface);
+  opacity: 0;
+  transition: opacity 0.12s;
+  z-index: 2;
+}
+
+.tiptap-host .tiptap-content [data-resize-container]:hover [data-resize-handle],
+.tiptap-host .tiptap-content [data-resize-container].ProseMirror-selectednode [data-resize-handle],
+.tiptap-host
+  .tiptap-content
+  [data-resize-container][data-resize-state='true']
+  [data-resize-handle] {
+  opacity: 1;
+}
+
+.tiptap-host .tiptap-content [data-resize-handle='top-left'] {
+  top: -5px !important;
+  left: -5px !important;
+  cursor: nwse-resize;
+}
+
+.tiptap-host .tiptap-content [data-resize-handle='top-right'] {
+  top: -5px !important;
+  right: -5px !important;
+  cursor: nesw-resize;
+}
+
+.tiptap-host .tiptap-content [data-resize-handle='bottom-left'] {
+  bottom: -5px !important;
+  left: -5px !important;
+  cursor: nesw-resize;
+}
+
+.tiptap-host .tiptap-content [data-resize-handle='bottom-right'] {
+  right: -5px !important;
+  bottom: -5px !important;
+  cursor: nwse-resize;
+}
+
+/* ---- ED-07：公式 ---- */
+
+.tiptap-host .tiptap-mathematics-render--editable {
+  cursor: pointer;
+  border-radius: var(--zz-radius-sm);
+  transition: background 0.12s;
+}
+
+.tiptap-host .tiptap-mathematics-render--editable:hover {
+  background: var(--zz-bg-hover);
+}
+
+.tiptap-host [data-type='block-math'] {
+  padding: var(--zz-space-2) 0;
+  text-align: center;
+  overflow-x: auto;
+}
+
+.tiptap-host .inline-math-error,
+.tiptap-host .block-math-error {
+  color: var(--zz-danger);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+}
+
+/* ---- ED-07：折叠块 ---- */
+
+.tiptap-host [data-type='details'] {
+  display: flex;
+  gap: var(--zz-space-1);
+  padding: var(--zz-space-2) var(--zz-space-3);
+  border: 1px solid var(--zz-border-subtle);
+  border-radius: var(--zz-radius-md);
+  background: var(--zz-bg-canvas);
+}
+
+.tiptap-host [data-type='details'] > button {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-top: 0.3em;
+  border: none;
+  border-radius: var(--zz-radius-sm);
+  background: transparent;
+  color: var(--zz-text-secondary);
+  cursor: pointer;
+}
+
+.tiptap-host [data-type='details'] > button::before {
+  content: '▸';
+  display: inline-block;
+  transition: transform 0.12s;
+}
+
+.tiptap-host [data-type='details'].is-open > button::before {
+  transform: rotate(90deg);
+}
+
+.tiptap-host [data-type='details'] > button:hover {
+  background: var(--zz-bg-hover);
+}
+
+.tiptap-host [data-type='details'] > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.tiptap-host [data-type='details'] summary {
+  list-style: none;
+  font-weight: 600;
+}
+
+.tiptap-host [data-type='detailsContent'] {
+  margin-top: var(--zz-space-1);
+}
+
+.tiptap-host [data-type='detailsContent'] > * + * {
+  margin-top: 0.5em;
+}
+
+/* ---- ED-07：表格 ---- */
+
+.tiptap-host table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  overflow: hidden;
+}
+
+.tiptap-host th,
+.tiptap-host td {
+  position: relative;
+  min-width: 48px;
+  padding: var(--zz-space-1) var(--zz-space-2);
+  border: 1px solid var(--zz-border-default);
+  vertical-align: top;
+  line-height: 1.6;
+}
+
+.tiptap-host th {
+  background: var(--zz-bg-canvas);
+  font-weight: 600;
+  text-align: left;
+}
+
+.tiptap-host td > *,
+.tiptap-host th > * {
+  margin: 0;
+}
+
+/* 选中的单元格（拖选多格时） */
+.tiptap-host .selectedCell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--zz-bg-selected);
+  pointer-events: none;
+}
+
+/* ---- ED-07：任务列表 ---- */
+
+.tiptap-host ul[data-type='taskList'] {
+  padding-left: 0;
+  list-style: none;
+}
+
+.tiptap-host ul[data-type='taskList'] > li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--zz-space-2);
+}
+
+.tiptap-host ul[data-type='taskList'] > li > label {
+  flex: none;
+  margin-top: 0.45em;
+  user-select: none;
+}
+
+.tiptap-host ul[data-type='taskList'] > li > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.tiptap-host ul[data-type='taskList'] > li[data-checked='true'] > div {
+  color: var(--zz-text-tertiary);
+  text-decoration: line-through;
+}
+
+/* ---- ED-07：脚注 ---- */
+
+.tiptap-host sup[data-type='footnote-ref'] {
+  margin: 0 1px;
+  padding: 0 3px;
+  border-radius: var(--zz-radius-sm);
+  background: var(--zz-bg-selected);
+  color: var(--zz-brand);
+  font-size: 0.75em;
+  font-weight: 600;
+  user-select: none;
+}
+
+.tiptap-host [data-type='footnote-def'] {
+  display: flex;
+  gap: var(--zz-space-2);
+  padding-top: var(--zz-space-2);
+  border-top: 1px solid var(--zz-border-subtle);
+  color: var(--zz-text-secondary);
+  font-size: 0.92em;
+  line-height: 1.7;
+}
+
+.tiptap-host [data-type='footnote-def'] + [data-type='footnote-def'] {
+  padding-top: 0;
+  border-top: none;
+}
+
+.tiptap-host .zz-footnote-label {
+  flex: none;
+  color: var(--zz-brand);
+  font-weight: 600;
+  user-select: none;
+}
+
+.tiptap-host .zz-footnote-body {
+  flex: 1;
+  min-width: 0;
+}

@@ -1,0 +1,178 @@
+/**
+ * 导出对话框的样式（EXP-01）。
+ *
+ * 与导入向导同一套做法：外置 + `.zz-export` 命名空间前缀，
+ * 避免 SFC 因样式过长超过 300 行上限。
+ */
+
+.zz-export .backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 265;
+  display: grid;
+  place-items: center;
+  padding: 6vh 4vw;
+  background: rgba(0, 0, 0, 0.32);
+}
+
+.zz-export .dialog {
+  width: min(520px, 92vw);
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--zz-radius-lg);
+  background: var(--zz-bg-overlay);
+  border: 1px solid var(--zz-border-default);
+  box-shadow: var(--zz-shadow-lg);
+  overflow: hidden;
+}
+
+.zz-export header {
+  display: flex;
+  align-items: baseline;
+  gap: var(--zz-space-2);
+  padding: var(--zz-space-4) var(--zz-space-5) var(--zz-space-2);
+}
+
+.zz-export h2 {
+  margin: 0;
+  font-size: var(--zz-font-lg);
+  font-weight: 600;
+}
+
+.zz-export .subtitle {
+  margin: 0;
+  font-size: var(--zz-font-sm);
+  color: var(--zz-text-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zz-export .close {
+  margin-left: auto;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--zz-radius-sm);
+  color: var(--zz-text-tertiary);
+}
+
+.zz-export .close:hover {
+  background: var(--zz-bg-hover);
+  color: var(--zz-text-primary);
+}
+
+.zz-export .body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zz-space-2);
+  padding: var(--zz-space-3) var(--zz-space-5);
+}
+
+.zz-export .option {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--zz-space-2) var(--zz-space-3);
+  border-radius: var(--zz-radius-md);
+  border: 1px solid var(--zz-border-subtle);
+  text-align: left;
+}
+
+.zz-export .option:hover {
+  background: var(--zz-bg-hover);
+}
+
+.zz-export .option.active {
+  border-color: var(--zz-brand);
+  background: var(--zz-bg-selected);
+}
+
+.zz-export .option-label {
+  font-size: var(--zz-font-md);
+  color: var(--zz-text-primary);
+}
+
+.zz-export .option-hint {
+  font-size: var(--zz-font-xs);
+  color: var(--zz-text-tertiary);
+  line-height: 1.6;
+}
+
+.zz-export .check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--zz-font-sm);
+  color: var(--zz-text-secondary);
+  cursor: pointer;
+}
+
+.zz-export .warning {
+  margin: var(--zz-space-1) 0 0;
+  font-size: var(--zz-font-xs);
+  color: var(--zz-warning);
+}
+
+.zz-export .error,
+.zz-export .success {
+  margin: var(--zz-space-1) 0 0;
+  font-size: var(--zz-font-sm);
+  word-break: break-all;
+}
+
+.zz-export .error {
+  color: var(--zz-danger);
+}
+
+.zz-export .success {
+  color: var(--zz-success);
+}
+
+.zz-export .path {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--zz-font-xs);
+  color: var(--zz-text-tertiary);
+}
+
+.zz-export footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--zz-space-2);
+  padding: var(--zz-space-3) var(--zz-space-5);
+  border-top: 1px solid var(--zz-border-subtle);
+}
+
+.zz-export .ghost,
+.zz-export .primary {
+  height: 30px;
+  padding: 0 var(--zz-space-4);
+  border-radius: var(--zz-radius-md);
+  font-size: var(--zz-font-md);
+}
+
+.zz-export .ghost {
+  border: 1px solid var(--zz-border-default);
+  color: var(--zz-text-secondary);
+}
+
+.zz-export .ghost:hover {
+  background: var(--zz-bg-hover);
+  color: var(--zz-text-primary);
+}
+
+.zz-export .primary {
+  background: var(--zz-brand);
+  color: var(--zz-text-inverse);
+}
+
+.zz-export .primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.zz-export .primary:hover:not(:disabled) {
+  background: var(--zz-brand-hover);
+}

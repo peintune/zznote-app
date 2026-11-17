@@ -1,0 +1,65 @@
+/*
+  应用外壳布局（UI-01 / UI-04）。
+
+  用 `<style scoped src>` 外置：组件加上样式会超过 300 行上限（规则 15）。
+*/
+
+.shell {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  overflow: hidden;
+  /* 悬浮的侧栏开关以它为定位基准 */
+  position: relative;
+}
+
+/*
+  左下角悬浮的「打开侧栏」按钮：贴在原来侧栏底栏的位置。
+  只在侧栏收起时出现，所以不需要常驻占位。
+*/
+.sidebar-fab {
+  position: absolute;
+  left: 10px;
+  /*
+    抬高到编辑器状态栏（28px）之上：贴底会盖住 FileViewer 底部的
+    「语言 · 行数」那一条，那里也是可点的信息区。
+  */
+  bottom: 38px;
+  z-index: 20;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--zz-radius-md);
+  background: var(--zz-bg-overlay);
+  border: 1px solid var(--zz-border-default);
+  box-shadow: var(--zz-shadow-sm);
+  color: var(--zz-text-secondary);
+}
+
+.sidebar-fab:hover {
+  color: var(--zz-text-primary);
+  background: var(--zz-bg-raised);
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.content {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  overflow: hidden;
+}

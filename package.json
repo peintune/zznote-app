@@ -1,0 +1,43 @@
+{
+  "name": "zznote-app",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.18.0",
+  "engines": {
+    "node": ">=22.22.0"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @zznote/desktop dev",
+    "build": "pnpm --filter @zznote/desktop build",
+    "dist:mac": "pnpm build && pnpm --filter @zznote/desktop exec electron-builder --config electron-builder.json --mac --publish never",
+    "dist:win": "pnpm build && pnpm --filter @zznote/desktop exec electron-builder --config electron-builder.json --win --x64 --publish never",
+    "dist:linux": "pnpm build && pnpm --filter @zznote/desktop exec electron-builder --config electron-builder.json --linux --x64 --publish never",
+    "check": "node scripts/check.mjs",
+    "test": "vitest run --coverage",
+    "test:watch": "vitest",
+    "check:types": "node scripts/check-types.mjs",
+    "test:e2e": "pnpm --filter @zznote/desktop test:e2e",
+    "eval:retrieval": "node apps/desktop/scripts/run-eval.mjs",
+    "smoke:ai": "node apps/desktop/scripts/smoke-ai.mjs",
+    "smoke:prompt": "node apps/desktop/scripts/smoke-prompt.mjs",
+    "check:lint": "eslint .",
+    "check:format": "prettier --check \"**/*.{ts,mjs,cjs,json,yaml,yml}\"",
+    "check:deps": "depcruise packages apps --config .dependency-cruiser.mjs --output-type err",
+    "check:secrets": "node scripts/check-secrets.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^24.19.2",
+    "@vitest/coverage-v8": "^5.1.0",
+    "dependency-cruiser": "^18.7.2",
+    "eslint": "^10.14.0",
+    "eslint-plugin-vue": "^10.12.1",
+    "globals": "^17.14.0",
+    "prettier": "^3.10.1",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.72.2",
+    "vitest": "^5.1.0",
+    "vue-tsc": "^3.3.14"
+  }
+}

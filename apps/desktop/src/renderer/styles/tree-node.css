@@ -1,0 +1,113 @@
+/*
+  文件树节点样式（UI-02 / UI-04）。
+
+  用 `<style scoped src>` 外置：组件加上样式会超过 300 行上限（规则 15），
+  而 scoped 语义必须保留（递归组件里 `.row` 这类通用类名会互相污染）。
+*/
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding-right: var(--zz-space-2);
+  cursor: pointer;
+  border-radius: var(--zz-radius-sm);
+  color: var(--zz-text-secondary);
+  user-select: none;
+  outline: none;
+}
+
+.row:hover {
+  background: var(--zz-bg-hover);
+  color: var(--zz-text-primary);
+}
+
+.row:focus-visible {
+  outline: 2px solid var(--zz-brand);
+  outline-offset: -2px;
+}
+
+.row.active {
+  background: var(--zz-bg-selected);
+  color: var(--zz-brand);
+}
+
+.row.drag-over {
+  background: var(--zz-bg-selected);
+  box-shadow: inset 0 0 0 1px var(--zz-brand);
+}
+
+.chevron {
+  width: 12px;
+  height: 12px;
+  display: grid;
+  place-items: center;
+  transition: transform 0.12s ease;
+  color: var(--zz-text-tertiary);
+  /* 收起态图标偏淡，展开后和目录图标同色 */
+  opacity: 0.7;
+}
+
+.chevron.open {
+  transform: rotate(90deg);
+  opacity: 1;
+}
+
+.chevron.placeholder {
+  visibility: hidden;
+}
+
+/* 目录图标用次要色、文件图标更淡：一眼能分出层级 */
+/* 目录图标用次要色；文件图标由 file-types 上色（行内 style 会覆盖这里） */
+.type-icon {
+  color: var(--zz-text-tertiary);
+}
+
+.row.active .chevron {
+  color: var(--zz-brand);
+}
+
+/* 选中/悬停时目录图标跟随文字色；文件保留自己的类型色（那是主要识别信号） */
+.row.active .type-icon-folder {
+  color: var(--zz-text-secondary);
+}
+
+.label {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--zz-font-md);
+  /* 长文件名被截断时，右侧留一点呼吸，不要贴着滚动条 */
+  padding-right: 2px;
+}
+
+.rename-input {
+  flex: 1;
+  min-width: 0;
+  height: 20px;
+  padding: 0 3px;
+  border: 1px solid var(--zz-brand);
+  border-radius: var(--zz-radius-sm);
+  background: var(--zz-bg-surface);
+  color: var(--zz-text-primary);
+  font-family: inherit;
+  font-size: var(--zz-font-md);
+  outline: none;
+}
+
+.spinner {
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--zz-border-default);
+  border-top-color: var(--zz-brand);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

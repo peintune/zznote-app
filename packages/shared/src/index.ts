@@ -1,0 +1,10 @@
+/**
+ * @zznote/shared — 共享类型、IPC 契约、错误码（M0-02 起提供真实导出）。
+ * 新增通道、错误码、设置项、遥测事件都要在对应文件里登记。
+ */
+export const PACKAGE_NAME = '@zznote/shared' as const;
+
+export * from './ai-contracts';
+export * from './errors';
+export * from './ipc';
+export * from './preload-api';

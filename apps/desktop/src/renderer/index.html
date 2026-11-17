@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!--
+      CSP 与主进程响应头（apps/desktop/src/main/protocol.ts 的 CSP 常量）保持一致。
+      AGENTS.md 硬性规则 4：不放宽到 unsafe-eval。
+      script-src 只允许同源，Vite 生产构建的 ESM bundle 符合；
+      style-src 的 'unsafe-inline' 是 Vue scoped style 注入的最低要求，只影响样式。
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self' zznote-file:; script-src 'self'; connect-src 'self'; img-src 'self' zznote-file: data: blob: https:; media-src 'self' zznote-file:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>知周AI笔记</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

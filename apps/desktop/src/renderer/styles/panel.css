@@ -1,0 +1,101 @@
+/*
+  右侧面板样式（UI-01 / AI-07）。
+
+  用 `<style scoped src>` 外置：AppPanel 加上「相关」页签后会超过 300 行上限（规则 15）。
+*/
+
+.panel {
+  width: var(--zz-panel-width);
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  background: var(--zz-bg-surface);
+  border-left: 1px solid var(--zz-border-subtle);
+  overflow: hidden;
+}
+
+.tabs {
+  display: flex;
+  gap: var(--zz-space-1);
+  padding: var(--zz-space-2) var(--zz-space-2) 0;
+  border-bottom: 1px solid var(--zz-border-subtle);
+}
+
+.tab {
+  padding: 4px 6px 6px;
+  font-size: var(--zz-font-sm);
+  color: var(--zz-text-tertiary);
+  border-bottom: 2px solid transparent;
+  white-space: nowrap;
+}
+
+.tab.active {
+  color: var(--zz-text-primary);
+  border-bottom-color: var(--zz-brand);
+}
+
+.body {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--zz-space-2) var(--zz-space-1);
+}
+
+.outline-item {
+  display: block;
+  width: 100%;
+  padding: 4px var(--zz-space-2);
+  border-radius: var(--zz-radius-sm);
+  text-align: left;
+  font-size: var(--zz-font-md);
+  color: var(--zz-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.outline-item:hover {
+  background: var(--zz-bg-hover);
+  color: var(--zz-text-primary);
+}
+
+.props {
+  margin: 0;
+  padding: 0 var(--zz-space-2);
+  display: grid;
+  grid-template-columns: minmax(60px, auto) 1fr;
+  gap: 6px var(--zz-space-2);
+  font-size: var(--zz-font-sm);
+}
+
+.props dt {
+  color: var(--zz-text-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.props dd {
+  margin: 0;
+  color: var(--zz-text-primary);
+  word-break: break-word;
+}
+
+.action {
+  margin: var(--zz-space-2) var(--zz-space-2) 0;
+  padding: 4px var(--zz-space-2);
+  font-size: var(--zz-font-sm);
+  color: var(--zz-text-secondary);
+  border: 1px solid var(--zz-border-subtle);
+  border-radius: var(--zz-radius-sm);
+}
+
+.action:hover {
+  background: var(--zz-bg-hover);
+  color: var(--zz-text-primary);
+}
+
+.empty {
+  margin: var(--zz-space-4) var(--zz-space-2);
+  color: var(--zz-text-tertiary);
+  font-size: var(--zz-font-sm);
+  text-align: center;
+}

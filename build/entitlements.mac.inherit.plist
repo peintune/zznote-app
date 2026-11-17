@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  子进程（Helper / MCP 的 ELECTRON_RUN_AS_NODE）继承的 entitlements（REL-01）。
+
+  为什么单独一份：`hardenedRuntime` 下**每个可执行文件**都要签名并带 entitlements，
+  否则子进程会被系统拒绝启动。MCP 用 `ELECTRON_RUN_AS_NODE` 启动同一个二进制，
+  没有这份继承配置时会直接 SIGKILL（ADR 0010 的 runAsNode fuse 也依赖它）。
+
+  内容与主进程一致：JIT 是 V8 的运行时需求，与是不是主进程无关。
+-->
+<plist version="1.0">
+<dict>
+  <key>com.apple.security.cs.allow-jit</key>
+  <true/>
+  <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
+  <true/>
+  <key>com.apple.security.inherit</key>
+  <true/>
+</dict>
+</plist>

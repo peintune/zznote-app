@@ -1,0 +1,141 @@
+import {
+  AI_ASK_EVENT_CHANNEL,
+  AiAskEventSchema,
+  IPC_CHANNELS,
+  ZZ_ERROR_CODES,
+  type IpcChannel,
+  type IpcInput,
+  type IpcOutput,
+  type IpcResult,
+  type ZzBridge,
+} from '@zznote/shared';
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
+
+/** 只转发登记过的通道；不暴露 ipcRenderer、shell 或任何原始对象。 */
+function invoke<C extends IpcChannel>(
+  channel: C,
+  input: IpcInput<C>,
+): Promise<IpcResult<IpcOutput<C>>> {
+  if (!IPC_CHANNELS.includes(channel)) {
+    return Promise.resolve({
+      ok: false,
+      error: {
+        code: ZZ_ERROR_CODES.ZZ_CHANNEL_NOT_FOUND,
+        message: 'channel is not registered',
+      },
+    });
+  }
+  return ipcRenderer.invoke(channel, input) as Promise<IpcResult<IpcOutput<C>>>;
+}
+
+const bridge: ZzBridge = {
+  app: {
+    getInfo: (input) => invoke('app.getInfo', input),
+    pickSavePath: (input) => invoke('app.pickSavePath', input),
+    echo: (input) => invoke('app.echo', input),
+    pickDirectory: (input) => invoke('app.pickDirectory', input),
+    openExternal: (input) => invoke('app.openExternal', input),
+  },
+  vault: {
+    list: (input) => invoke('vault.list', input),
+    open: (input) => invoke('vault.open', input),
+    create: (input) => invoke('vault.create', input),
+    close: (input) => invoke('vault.close', input),
+    use: (input) => invoke('vault.use', input),
+    readFile: (input) => invoke('vault.readFile', input),
+    writeFile: (input) => invoke('vault.writeFile', input),
+    move: (input) => invoke('vault.move', input),
+    deleteFile: (input) => invoke('vault.deleteFile', input),
+    listFiles: (input) => invoke('vault.listFiles', input),
+    mkdir: (input) => invoke('vault.mkdir', input),
+    writeBinary: (input) => invoke('vault.writeBinary', input),
+    readDoc: (input) => invoke('vault.readDoc', input),
+    previewRename: (input) => invoke('vault.previewRename', input),
+    renameWithRefs: (input) => invoke('vault.renameWithRefs', input),
+    revealInFolder: (input) => invoke('vault.revealInFolder', input),
+    openExternalFile: (input) => invoke('vault.openExternalFile', input),
+  },
+  import: {
+    list: (input) => invoke('import.list', input),
+    scan: (input) => invoke('import.scan', input),
+    run: (input) => invoke('import.run', input),
+  },
+  export: {
+    run: (input) => invoke('export.run', input),
+    batch: (input) => invoke('export.batch', input),
+  },
+  template: {
+    list: (input) => invoke('template.list', input),
+    render: (input) => invoke('template.render', input),
+  },
+  daily: {
+    open: (input) => invoke('daily.open', input),
+  },
+  capture: {
+    append: (input) => invoke('capture.append', input),
+  },
+  history: {
+    list: (input) => invoke('history.list', input),
+    read: (input) => invoke('history.read', input),
+    restore: (input) => invoke('history.restore', input),
+  },
+  account: {
+    status: (input) => invoke('account.status', input),
+    requestCode: (input) => invoke('account.requestCode', input),
+    login: (input) => invoke('account.login', input),
+    logout: (input) => invoke('account.logout', input),
+    refresh: (input) => invoke('account.refresh', input),
+    balance: (input) => invoke('account.balance', input),
+    redeemLegacy: (input) => invoke('account.redeemLegacy', input),
+    createOrder: (input) => invoke('account.createOrder', input),
+  },
+  feedback: {
+    submit: (input) => invoke('feedback.submit', input),
+  },
+  legal: {
+    links: (input) => invoke('legal.links', input),
+  },
+  update: {
+    status: (input) => invoke('update.status', input),
+    check: (input) => invoke('update.check', input),
+  },
+  telemetry: {
+    status: (input) => invoke('telemetry.status', input),
+    setEnabled: (input) => invoke('telemetry.setEnabled', input),
+    flush: (input) => invoke('telemetry.flush', input),
+  },
+  index: {
+    search: (input) => invoke('index.search', input),
+    searchNames: (input) => invoke('index.searchNames', input),
+    listPaths: (input) => invoke('index.listPaths', input),
+    status: (input) => invoke('index.status', input),
+    // ED-05：反链与标签。
+    backlinks: (input) => invoke('index.backlinks', input),
+    allTags: (input) => invoke('index.allTags', input),
+    filesByTag: (input) => invoke('index.filesByTag', input),
+    tagsOf: (input) => invoke('index.tagsOf', input),
+    related: (input) => invoke('index.related', input),
+  },
+  // AI-08：问笔记。两档模式由 mode 字段区分，界面不能混淆。
+  ai: {
+    ask: (input) => invoke('ai.ask', input),
+    cancelAsk: (input) => invoke('ai.cancelAsk', input),
+    onAskProgress: (listener) => {
+      const handler = (_event: IpcRendererEvent, raw: unknown): void => {
+        // 进来的东西也要校验：宁可丢掉一个畸形事件，也不让界面拿到形状不对的对象。
+        const parsed = AiAskEventSchema.safeParse(raw);
+        if (parsed.success) listener(parsed.data);
+      };
+      ipcRenderer.on(AI_ASK_EVENT_CHANNEL, handler);
+      return () => ipcRenderer.removeListener(AI_ASK_EVENT_CHANNEL, handler);
+    },
+    status: (input) => invoke('ai.status', input),
+    // AI-09：配置。密钥只从 renderer 进、从不返回。
+    getSettings: (input) => invoke('ai.getSettings', input),
+    saveProvider: (input) => invoke('ai.saveProvider', input),
+    removeProvider: (input) => invoke('ai.removeProvider', input),
+    setRouting: (input) => invoke('ai.setRouting', input),
+  },
+};
+
+contextBridge.exposeInMainWorld('zz', bridge);

@@ -1,0 +1,152 @@
+/*
+  历史版本对话框样式（ED-06）。
+
+  从 `HistoryDialog.vue` 外置：组件加上样式超过 300 行上限。
+  所有选择器都以 `.zz-history` 开头——外置后不再是 scoped，
+  没有命名空间前缀会污染到别处的 `.list` / `.row` / `.preview`。
+*/
+
+.backdrop.zz-history {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(0 0 0 / 32%);
+}
+
+.zz-history .dialog {
+  width: min(860px, 92vw);
+  height: min(620px, 86vh);
+  display: flex;
+  flex-direction: column;
+  background: var(--zz-bg-surface);
+  border: 1px solid var(--zz-border-subtle);
+  border-radius: var(--zz-radius-md);
+  box-shadow: 0 16px 48px rgb(0 0 0 / 24%);
+  overflow: hidden;
+}
+
+.zz-history header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--zz-space-3) var(--zz-space-4);
+  border-bottom: 1px solid var(--zz-border-subtle);
+}
+
+.zz-history h2 {
+  margin: 0;
+  font-size: var(--zz-font-lg);
+  font-weight: 600;
+  color: var(--zz-text-primary);
+}
+
+.zz-history .close {
+  font-size: 18px;
+  color: var(--zz-text-tertiary);
+  line-height: 1;
+}
+
+.zz-history .body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.zz-history .list {
+  width: 220px;
+  flex: 0 0 auto;
+  border-right: 1px solid var(--zz-border-subtle);
+  overflow-y: auto;
+  padding: var(--zz-space-2);
+}
+
+.zz-history .row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--zz-space-2);
+  width: 100%;
+  padding: 5px 6px;
+  border-radius: var(--zz-radius-sm);
+  font-size: var(--zz-font-sm);
+  color: var(--zz-text-secondary);
+  text-align: left;
+}
+
+.row:hover,
+.zz-history .row.active {
+  background: var(--zz-bg-hover);
+  color: var(--zz-text-primary);
+}
+
+.zz-history .row.active {
+  color: var(--zz-brand);
+}
+
+.zz-history .size {
+  font-size: var(--zz-font-xs);
+  color: var(--zz-text-tertiary);
+}
+
+.zz-history .preview {
+  flex: 1;
+  overflow: auto;
+  padding: var(--zz-space-3) var(--zz-space-4);
+}
+
+.zz-history .preview pre {
+  margin: 0;
+  font-family: var(--zz-font-mono, ui-monospace, monospace);
+  font-size: var(--zz-font-sm);
+  line-height: 1.6;
+  color: var(--zz-text-secondary);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.zz-history footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--zz-space-3);
+  padding: var(--zz-space-2) var(--zz-space-4);
+  border-top: 1px solid var(--zz-border-subtle);
+}
+
+.zz-history .hint {
+  margin: 0;
+  font-size: var(--zz-font-xs);
+  color: var(--zz-text-tertiary);
+}
+
+.zz-history .action {
+  padding: 5px var(--zz-space-3);
+  font-size: var(--zz-font-sm);
+  border: 1px solid var(--zz-border-subtle);
+  border-radius: var(--zz-radius-sm);
+  color: var(--zz-text-secondary);
+}
+
+.zz-history .action.primary {
+  color: var(--zz-brand);
+  border-color: var(--zz-brand);
+}
+
+.zz-history .action:disabled {
+  opacity: 0.5;
+}
+
+.zz-history .empty {
+  margin: var(--zz-space-4) var(--zz-space-2);
+  font-size: var(--zz-font-sm);
+  color: var(--zz-text-tertiary);
+  text-align: center;
+}
+
+.zz-history .error {
+  margin: var(--zz-space-2) var(--zz-space-4);
+  font-size: var(--zz-font-sm);
+  color: var(--zz-danger, #d03050);
+}

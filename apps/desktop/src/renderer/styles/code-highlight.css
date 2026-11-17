@@ -1,0 +1,122 @@
+/**
+ * 语法高亮配色（UI-04）。
+ *
+ * lowlight（highlight.js）输出的类名固定是 `hljs-keyword` / `hljs-string` 这类，
+ * **不给它们配色就只是一个字段灰**——这也是「代码文件没有语法高亮」的一半原因
+ * （另一半是没装 lowlight）。
+ *
+ * 为什么不引现成主题（github.css / atom-one-dark.css）：
+ * - 主题包自带 `background` 与固定色值，深色模式下要么不换、要么得再写一套覆盖；
+ * - 我们的配色要跟 tokens.css 的变量走，才能随主题切换。
+ *
+ * 类名分组参考 highlight.js 官方 LANGUAGES.md 的语义分类，只保留笔记场景
+ * 会出现的那些（没有 diff、没有模板语言）。
+ */
+
+/* 关键字与运算符 */
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-literal,
+.hljs-doctag,
+.hljs-meta .hljs-keyword {
+  color: var(--zz-code-keyword);
+}
+
+/* 字符串与正则 */
+.hljs-string,
+.hljs-regexp,
+.hljs-addition,
+.hljs-attribute,
+.hljs-meta .hljs-string {
+  color: var(--zz-code-string);
+}
+
+/* 数字、常量、内置字面量 */
+.hljs-number,
+.hljs-symbol,
+.hljs-bullet,
+.hljs-quote,
+.hljs-link {
+  color: var(--zz-code-number);
+}
+
+/* 注释与文档注释 */
+.hljs-comment,
+.hljs-code,
+.hljs-formula,
+.hljs-meta {
+  color: var(--zz-code-comment);
+  /* 注释用斜体是代码主题的惯例，也让它和正文一眼分开 */
+  font-style: italic;
+}
+
+/* 函数名、标题、章节名 */
+.hljs-title,
+.hljs-title.function_,
+.hljs-title.class_,
+.hljs-section,
+.hljs-name,
+.hljs-selector-id,
+.hljs-selector-class {
+  color: var(--zz-code-function);
+}
+
+/* 类型、类、tag */
+.hljs-type,
+.hljs-class .hljs-title,
+.hljs-built_in,
+.hljs-tag {
+  color: var(--zz-code-type);
+}
+
+/* 变量、属性、参数 */
+.hljs-variable,
+.hljs-template-variable,
+.hljs-attr,
+.hljs-property,
+.hljs-params,
+.hljs-selector-attr,
+.hljs-selector-pseudo {
+  color: var(--zz-code-variable);
+}
+
+/* 增删标记（diff 片段偶尔会出现在代码块里） */
+.hljs-deletion {
+  color: var(--zz-danger);
+}
+
+.hljs-addition {
+  color: var(--zz-success);
+}
+
+/* 强调强调：不加粗，避免代码块里出现粗体破坏等宽对齐 */
+.hljs-emphasis {
+  font-style: italic;
+}
+
+.hljs-strong {
+  font-weight: 600;
+}
+
+/*
+  编辑器里的代码块（WYSIWYG）。
+  Tiptap 的 CodeBlockLowlight 会把 `<pre><code>` 内部的 span 加上 hljs 类，
+  上面那套配色直接生效；这里只补代码块自身的外观。
+*/
+.tiptap-host .tiptap-content pre {
+  position: relative;
+}
+
+/* 语言标签：右上角小字，一眼知道这段是什么语言 */
+.tiptap-host .tiptap-content pre[data-language]::after {
+  content: attr(data-language);
+  position: absolute;
+  top: 4px;
+  right: 8px;
+  font-size: var(--zz-font-xs);
+  color: var(--zz-text-tertiary);
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+  text-transform: lowercase;
+  pointer-events: none;
+  user-select: none;
+}

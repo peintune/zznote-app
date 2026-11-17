@@ -1,0 +1,7 @@
+# gitleaks 已知误报白名单。
+# 格式：<commit>:<file>:<rule>:<line>，来自 `gitleaks detect --report-format json` 的 Fingerprint 字段。
+#
+# M0-03 引入的打包安全测试夹具：模拟 .env 里的假密钥值，不是真实凭据。
+# 该字面量已在后续提交改成运行时拼接，此条仅用于忽略 git 历史中已固化的那一行。
+# 规则 8 仍然生效：仓库不允许出现任何真实密钥、token 或私有源凭据。
+cc0b2ba72a801bd71dcf696c04154164c6312fcb:tests/package-security.test.mjs:generic-api-key:32

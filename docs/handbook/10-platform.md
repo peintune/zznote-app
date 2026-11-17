@@ -1,0 +1,92 @@
+# 10 平台：账号、遥测、授权、支付
+
+## 总体方案
+
+- **后端**：复用 `/Users/hekun/work/code/runjam_web` 的共享平台（Supabase Edge Function `platform`，加上 `platform_*` 表）。新增产品 id：**`zznote`**。
+- **客户端**：照搬 pasteguana 的 `lib/*` 模块，放进 `packages/platform/`。
+- **旧后端** `chatgpt.taigoodai.com`：冻结。只做一件事：为旧激活码兑换提供核验数据（见下文"旧用户迁移"）。新版客户端**不调用**旧后端的任何笔记或 AI 接口。
+
+## runjam_web 侧改动（单独开 PR，任务卡 PLT-01）
+
+先读 runjam_web 的 `docs/shared-platform-operations.md` 和 AGENTS.md。已知包含产品列表或产品配置、需要改的地方：
+
+- `supabase/migrations/`：新增迁移，在 `platform_products` 插入 `zznote`（机器指纹格式、授权格式参照 pasteguana）；配置 offers/SKU（Pro 买断、AI 充值包）。
+- `supabase/functions/platform/_shared/`：`handler.mjs`、`identity.mjs`、`device-license.mjs`、`billing.mjs`、`ingest.mjs` 里按产品区分的分支或白名单。
+- `lib/platform/server.ts`、`lib/platform/legacy-forward.mjs`、`supabase/functions/_shared/platform-compat.mjs`。
+- `clients/platform-client.mjs` 和 `.d.mts`：`products` 集合里加上 `zznote`，然后运行 `npm run sync:clients`。
+- 托管 AI 路由：`POST /platform/zznote/ai/chat/completions`，参照 runjam 的实现（reserve → settle/release）。Secrets 用 `ZZNOTE_` 前缀。
+- Waffo 后台新建商品，**由人工操作**。
+- `scripts/smoke-edge-clients.mjs` 和 `check-live-billing.mjs` 加上 zznote。
+- **生产迁移、Secrets、Waffo 配置都由人工执行**；Agent 只提交代码和操作清单。
+
+## 客户端模块（packages/platform）
+
+| 来源（pasteguana） | 新位置 | 改动要点 |
+|---|---|---|
+| `lib/platform-client.js` | `client.ts`（或者直接用 runjam_web 同步过来的 `platform-client.mjs`） | 产品名改成 `zznote`；地址放进配置 |
+| `lib/platform-reporting.js` | `reporting.ts` | 照搬：安装 UUID、本地队列（最多 100 条、指数退避、最长 15 分钟）、白名单字段、关闭后清空队列 |
+| `lib/account.js` | `account.ts` | 邮箱 6 位验证码登录、safeStorage 存会话、transport 地址校验改成 zznote 的 |
+| `lib/machine-identity.js` | `machine-identity.ts` | 指纹前缀改成 `zznote.machine.v1`；**原始机器 ID 不上传**（旧版直接上传了 machineId，见 13） |
+| `lib/device-pro.js` | `device-pro.ts` | 去掉写死的 `product==="pasteguana"`；用 Ed25519 公钥离线验签（公钥放 `config.release.json`） |
+| `lib/entitlements.js` | `entitlements.ts` | 重新定义额度（见下文） |
+| `lib/payment-url.js` | `payment-url.ts` | 照搬：只允许跳转到 Waffo 收银台域名 |
+| `ui/account.js`、`ui/support-settings.js` | renderer 里的 Vue 组件 | 按新设计重写，逻辑参照 |
+| `scripts/prepare-release.cjs`、`config.release.json` | `scripts/` | 照搬 |
+
+主进程持有全部平台逻辑；renderer 只通过 `window.zz.platform.*` 拿状态，调用登录、购买、反馈等动作。
+
+## 额度定义（entitlements.ts）
+
+```ts
+export const PLANS = {
+  free: { deepSearchPerDay: 10, mcpWrite: false, customPresets: 3, historyVersions: 3,
+          importers: ['markdown','tnote','html','docx','pdf','web:single'], aiOrganize: false, exportDocx: false },
+  pro:  { deepSearchPerDay: Infinity, mcpWrite: true, customPresets: Infinity, historyVersions: 100,
+          importers: 'all', aiOrganize: true, exportDocx: true },
+} as const;
+```
+
+- 额度检查集中在 `can(feature)`。界面统一用 `<ProGate feature=...>` 组件提示升级。
+- **Pro 判断以本机 Ed25519 授权为准**（离线可用）。退款后，下次联网时清除授权（照搬 pasteguana）。
+
+## 遥测
+
+- **默认开启还是关闭**：沿用平台的规定。runjam_web 文档写的是"新 SDK 遥测默认关闭"。首次启动的引导页上给出开关和说明，由用户选择。
+- 事件白名单放在 `packages/platform/telemetry-events.ts`，**只记录计数和类别，不记录任何正文、路径、标题、搜索词**：
+
+| 事件 | 字段 |
+|---|---|
+| `app_start` | 版本、平台、架构、系统版本、冷启动耗时 |
+| `vault_opened` | 笔记数量分档（<100 / <1k / <10k / ≥10k） |
+| `note_created` | 来源（新建 / 每日笔记 / 快速记录 / 模板） |
+| `import_completed` | 导入器 id、数量分档、成功率、耗时 |
+| `export_completed` | 格式 |
+| `search` | 模式（quick/deep）、耗时、命中数分档、判定调用次数 |
+| `ai_action` | 预设 id、来源（托管 / 自备 Key）、成功与否、耗时、token 数 |
+| `mcp_tool` | 工具名、客户端名称、成功与否 |
+| `paywall_shown` / `purchase_started` / `purchase_completed` | 功能名、SKU |
+| 错误 | 错误码、模块、堆栈（去掉用户路径后，只保留应用内文件名和行号） |
+
+- 反馈：设置 → 帮助与反馈，可以选择附带日志（日志本来就不含正文）。照搬 pasteguana 的 request_id 去重。
+- 公告和版本：通过平台的 `/updates/latest` 和 `/announcements` 获取（见 11）。
+
+## 旧用户迁移（任务卡 PLT-04）
+
+旧版激活机制：激活码绑定 MAC 或 machineId，每个码最多 3 台设备，记录在旧后端。
+
+方案：
+
+1. 人工从旧后端导出"激活码 → 状态、已绑定设备数"表，加密后导入平台的新表 `platform_legacy_codes`（product=zznote；只存激活码的哈希）。
+2. 新版客户端在设置里提供"我是老用户：兑换旧激活码"，输入激活码后调用平台的 `/legacy/redeem`。服务端按哈希核对，检查设备数上限，然后签发本机 Pro 授权（和新购买的一样）。
+3. 旧版的 15 天试用、`localStorage` 里的激活标志全部废弃。新版第一次启动时，如果检测到旧版数据（旧 Electron 的 userData 目录里有 `register` 记录），就提示用户去兑换。
+4. 兑换窗口期：建议长期有效，在后台可以关闭。
+
+## 隐私政策和用户协议
+
+需要发布以下页面，并在应用内引导页和设置里提供链接：
+
+- 隐私政策：说明收集哪些遥测、AI 数据的流向、MCP 权限。
+- 用户协议。
+- 退款说明。
+
+页面放在官网（knownnote.com，或者 runjam_web 承载的产品页），**内容由人工审定**。

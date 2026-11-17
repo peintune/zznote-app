@@ -1,0 +1,124 @@
+/*
+  侧栏样式（UI-01，UI-03 改版）。
+
+  从 `AppSidebar.vue` 外置：组件加上样式超过 300 行上限。
+  所有选择器以 `.zz-sidebar` 开头——外置后不再是 scoped。
+
+  视觉上以「安静的容器」为准：底色和画布同层（canvas），只靠 1px 描边
+  和主内容区分开；操作条里的图标是次要色，hover 才提到主文字色。
+*/
+
+.zz-sidebar {
+  position: relative;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  /* 宽度由内联 style 提供（可拖拽），给个兜底 */
+  min-width: 0;
+  background: var(--zz-bg-canvas);
+  border-right: 1px solid var(--zz-border-subtle);
+  /*
+    visible 而不是 hidden：底栏的弹出菜单是 absolute 定位，会被 hidden 裁掉。
+    纵向滚动由内部的 .body 自己管，所以不会出现内容溢出整栏的情况。
+  */
+  overflow: visible;
+}
+
+/* 拖拽调宽时禁用子树的选择与 hover 抖动 */
+.zz-sidebar.resizing {
+  user-select: none;
+}
+
+.zz-sidebar .header {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  height: 34px;
+  padding: 0 var(--zz-space-2) 0 var(--zz-space-1);
+}
+
+.zz-sidebar .spacer {
+  flex: 1;
+}
+
+.zz-sidebar .icon-button {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border-radius: var(--zz-radius-sm);
+  color: var(--zz-text-tertiary);
+}
+
+.zz-sidebar .icon-button:hover {
+  background: var(--zz-bg-hover);
+  color: var(--zz-text-primary);
+}
+
+.zz-sidebar .icon-button[aria-pressed='true'] {
+  background: var(--zz-bg-active);
+  color: var(--zz-text-primary);
+}
+
+.zz-sidebar .body {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0 var(--zz-space-1) var(--zz-space-2);
+  /* 树在滚动时不要跟着一起被拖拽 */
+  -webkit-user-drag: none;
+}
+
+.zz-sidebar .empty {
+  margin: var(--zz-space-4) var(--zz-space-2);
+  color: var(--zz-text-tertiary);
+  font-size: var(--zz-font-sm);
+  text-align: center;
+  line-height: 1.7;
+}
+
+.zz-sidebar .empty.error {
+  color: var(--zz-danger);
+}
+
+/*
+  调宽手柄：压在右边界上，不占布局宽度（absolute）。
+  3px 的可见线 + 5px 命中区，hover/拖拽时变品牌色。
+*/
+.zz-sidebar .resizer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 5px;
+  height: 100%;
+  cursor: col-resize;
+  z-index: 5;
+  /* 避免拖拽时选中文字 */
+  touch-action: none;
+}
+
+.zz-sidebar .resizer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 1px;
+  height: 100%;
+  background: transparent;
+  transition: background 0.12s ease;
+}
+
+.zz-sidebar .resizer:hover::after,
+.zz-sidebar.resizing .resizer::after {
+  background: var(--zz-brand);
+  width: 2px;
+}
+
+/* 全局：拖拽调宽时整窗不出现文字光标 */
+body.zz-resizing,
+body.zz-resizing * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}

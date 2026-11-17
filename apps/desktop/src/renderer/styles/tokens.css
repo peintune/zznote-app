@@ -1,0 +1,251 @@
+/**
+ * UI-01 设计 token（docs/DESIGN.md 的实现侧）。
+ *
+ * 全部颜色走 CSS 变量，`:root` 一套浅色、`[data-theme='dark']` 一套深色，
+ * `跟随系统` 时由外壳把 `data-theme` 设成系统的实际值。
+ * 组件里**不允许写死颜色**，一律引用这里的 token。
+ */
+
+:root {
+  /* 背景层级：从最底层到浮层 */
+  --zz-bg-canvas: #f7f8fa;
+  --zz-bg-surface: #ffffff;
+  --zz-bg-raised: #ffffff;
+  --zz-bg-overlay: #ffffff;
+  --zz-bg-hover: rgba(31, 35, 41, 0.04);
+  --zz-bg-active: rgba(31, 35, 41, 0.08);
+  --zz-bg-selected: rgba(43, 90, 237, 0.1);
+
+  /* 文字 */
+  --zz-text-primary: #1f2329;
+  --zz-text-secondary: #646a73;
+  --zz-text-tertiary: #8f959e;
+  --zz-text-inverse: #ffffff;
+  --zz-text-link: #2b5aed;
+
+  /* 描边 */
+  --zz-border-subtle: rgba(31, 35, 41, 0.08);
+  --zz-border-default: rgba(31, 35, 41, 0.14);
+  --zz-border-strong: rgba(31, 35, 41, 0.24);
+
+  /* 品牌与语义色 */
+  --zz-brand: #2b5aed;
+  --zz-brand-hover: #1e47c9;
+  --zz-danger: #d4380d;
+  --zz-warning: #d48806;
+  --zz-success: #389e0d;
+
+  /*
+    文件类型色（UI-04）。
+    挑选原则：同族相邻类型用不同色相（表格绿、文档蓝、幻灯片橙），
+    避免「一片蓝」；饱和度都压到中等，密集列表里不刺眼。
+  */
+  --zz-file-markdown: #2b5aed;
+  --zz-file-text: #8f959e;
+  --zz-file-code: #7b4bd8;
+  --zz-file-sheet: #2f9e5f;
+  --zz-file-pdf: #d4380d;
+  --zz-file-doc: #1c6fd4;
+  --zz-file-slide: #d4810a;
+  --zz-file-image: #c2187a;
+  --zz-file-audio: #0a8c93;
+  --zz-file-video: #b0355c;
+  --zz-file-archive: #8a6a2f;
+  --zz-file-plain: #a0a5ad;
+
+  /*
+    语法高亮（UI-04）。lowlight 输出的是 hljs 的类名，
+    这里只给它们配色，不引入任何主题包（主题包会带自己的背景色，和界面冲突）。
+    色相参照常见的浅色代码主题：关键字紫、字符串绿、数字/常量橙、注释灰。
+  */
+  --zz-code-keyword: #a626a4;
+  --zz-code-string: #2f8a34;
+  --zz-code-number: #b76b01;
+  --zz-code-comment: #9aa0a6;
+  --zz-code-function: #3b6ec4;
+  --zz-code-type: #b8860b;
+  --zz-code-variable: #c1440e;
+  --zz-code-tag: #d4380d;
+
+  /* 圆角 */
+  --zz-radius-sm: 4px;
+  --zz-radius-md: 6px;
+  --zz-radius-lg: 10px;
+
+  /* 间距（4 的倍数） */
+  --zz-space-1: 4px;
+  --zz-space-2: 8px;
+  --zz-space-3: 12px;
+  --zz-space-4: 16px;
+  --zz-space-5: 20px;
+  --zz-space-6: 24px;
+  --zz-space-8: 32px;
+
+  /* 字号 */
+  --zz-font-xs: 11px;
+  --zz-font-sm: 12px;
+  --zz-font-md: 13px;
+  --zz-font-lg: 15px;
+  --zz-font-xl: 20px;
+  --zz-font-2xl: 28px;
+
+  /* 布局尺寸 */
+  --zz-titlebar-height: 38px;
+  --zz-tabbar-height: 36px;
+  /*
+    侧栏底栏与编辑器状态栏的高度必须相同（UI-05）。
+    两者并排在同一水平线上，差 6px（曾经是 34 vs 28）会让各自的上边框
+    错开，看起来像两条断开的线——很容易被误认为渲染 bug。
+  */
+  --zz-statusbar-height: 30px;
+  --zz-sidebar-width: 260px;
+  --zz-panel-width: 300px;
+  /*
+    macOS 用 titleBarStyle:'hidden'，红黄绿固定在左上角（trafficLightPosition 16,16）。
+    按钮组右边界约在 x=70，留 78px 让开；其它平台窗口按钮在右上角或由系统绘制，
+    不需要让位，所以默认 0（由 AppShell 在 mac 上加类覆盖）。
+  */
+  --zz-traffic-light-width: 0px;
+
+  /* 阴影 */
+  --zz-shadow-sm: 0 1px 2px rgba(31, 35, 41, 0.06);
+  --zz-shadow-md: 0 4px 12px rgba(31, 35, 41, 0.1);
+  --zz-shadow-lg: 0 8px 24px rgba(31, 35, 41, 0.14);
+
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --zz-bg-canvas: #16171a;
+  --zz-bg-surface: #1f2023;
+  --zz-bg-raised: #26272b;
+  --zz-bg-overlay: #2b2c30;
+  --zz-bg-hover: rgba(255, 255, 255, 0.06);
+  --zz-bg-active: rgba(255, 255, 255, 0.1);
+  --zz-bg-selected: rgba(143, 176, 255, 0.16);
+
+  --zz-text-primary: #e5e6eb;
+  --zz-text-secondary: #a6a9b0;
+  --zz-text-tertiary: #7c8087;
+  --zz-text-inverse: #16171a;
+  --zz-text-link: #8fb0ff;
+
+  --zz-border-subtle: rgba(255, 255, 255, 0.08);
+  --zz-border-default: rgba(255, 255, 255, 0.14);
+  --zz-border-strong: rgba(255, 255, 255, 0.24);
+
+  --zz-brand: #8fb0ff;
+  --zz-brand-hover: #a9c3ff;
+  --zz-danger: #ff7875;
+  --zz-warning: #ffc53d;
+  --zz-success: #73d13d;
+
+  /* 文件类型色（UI-04）：深色下统一提亮，否则在 #1f2023 上糊成一团 */
+  --zz-file-markdown: #8fb0ff;
+  --zz-file-text: #8f959e;
+  --zz-file-code: #b08cff;
+  --zz-file-sheet: #5fd48a;
+  --zz-file-pdf: #ff8f6b;
+  --zz-file-doc: #6fb0ff;
+  --zz-file-slide: #f0b44c;
+  --zz-file-image: #f472b6;
+  --zz-file-audio: #4dd4d9;
+  --zz-file-video: #f0789a;
+  --zz-file-archive: #cba36a;
+  --zz-file-plain: #7c8087;
+
+  /* 语法高亮（UI-04）：深色下提亮并降低饱和，避免在深底上「发光」 */
+  --zz-code-keyword: #c678dd;
+  --zz-code-string: #98c379;
+  --zz-code-number: #d19a66;
+  --zz-code-comment: #6b7278;
+  --zz-code-function: #61afef;
+  --zz-code-type: #e5c07b;
+  --zz-code-variable: #e06c75;
+  --zz-code-tag: #ff8f6b;
+
+  --zz-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --zz-shadow-md: 0 4px 12px rgba(0, 0, 0, 0.5);
+  --zz-shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.6);
+
+  color-scheme: dark;
+}
+
+/* macOS：给标题栏左侧让出红黄绿按钮的位置（UI-03）。 */
+html[data-platform='darwin'] {
+  --zz-traffic-light-width: 78px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--zz-bg-canvas);
+  color: var(--zz-text-primary);
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', sans-serif;
+  font-size: var(--zz-font-md);
+  line-height: 1.6;
+  /* 外壳自己管理滚动，避免整页弹动 */
+  overflow: hidden;
+}
+
+/* 标题栏可拖拽，交互元素要显式排除 */
+.zz-drag {
+  -webkit-app-region: drag;
+}
+
+.zz-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+button {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+:focus-visible {
+  outline: 2px solid var(--zz-brand);
+  outline-offset: 1px;
+}
+
+/* 细滚动条，和外壳的克制风格一致 */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--zz-border-default);
+  border-radius: 5px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--zz-border-strong);
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}

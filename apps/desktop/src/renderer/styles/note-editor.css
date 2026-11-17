@@ -1,0 +1,22 @@
+/*
+  编辑器容器与分栏布局（UI-02 / UI-04）。
+
+  用 `<style scoped src>` 外置：组件加上样式会超过 300 行上限（规则 15）。
+*/
+
+.editor {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--zz-bg-surface);
+  overflow: hidden;
+}
+
+.surface {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  position: relative;
+  overflow: hidden;
+}

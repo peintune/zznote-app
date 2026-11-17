@@ -1,0 +1,248 @@
+/*
+  AI 设置样式（AI-09）。
+
+  外置：组件已有表单、列表、高级折叠三块，内联会超过 300 行上限（规则 15）。
+  风格沿用设置页的 `.field` 约定（标签在上、输入框在下、提示最小字号）。
+*/
+
+.ai-settings {
+  max-width: 560px;
+}
+
+.intro {
+  margin: 0 0 var(--zz-space-4);
+  font-size: var(--zz-font-sm);
+  line-height: 1.7;
+  color: var(--zz-text-secondary);
+}
+
+/* 安全存储不可用是「要用户做选择」的警告，不是错误，所以用中性底色 */
+.warn {
+  margin: 0 0 var(--zz-space-4);
+  padding: var(--zz-space-3);
+  border-radius: var(--zz-radius-md);
+  background: var(--zz-bg-subtle);
+  border-left: 2px solid var(--zz-warning, #ba7517);
+  font-size: var(--zz-font-sm);
+  line-height: 1.7;
+  color: var(--zz-text-secondary);
+}
+
+.error {
+  margin: 0 0 var(--zz-space-3);
+  padding: var(--zz-space-2) var(--zz-space-3);
+  border-radius: var(--zz-radius-md);
+  background: var(--zz-danger-bg, #fdeceb);
+  color: var(--zz-danger-text, #a32d2d);
+  font-size: var(--zz-font-sm);
+  line-height: 1.6;
+}
+
+.notice {
+  margin: 0 0 var(--zz-space-3);
+  padding: var(--zz-space-2) var(--zz-space-3);
+  border-radius: var(--zz-radius-md);
+  background: var(--zz-bg-subtle);
+  color: var(--zz-text-secondary);
+  font-size: var(--zz-font-sm);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zz-space-2);
+  margin-bottom: var(--zz-space-4);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--zz-space-3);
+  padding: var(--zz-space-3);
+  border: 1px solid var(--zz-border-subtle);
+  border-radius: var(--zz-radius-md);
+}
+
+.item-main {
+  display: flex;
+  align-items: baseline;
+  gap: var(--zz-space-2);
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.item-label {
+  font-size: var(--zz-font-md);
+  color: var(--zz-text-primary);
+  font-weight: 500;
+}
+
+.item-model {
+  font-size: var(--zz-font-sm);
+  color: var(--zz-text-tertiary);
+  font-family: var(--zz-font-mono, monospace);
+}
+
+/* 密钥状态：有=绿色调，无=灰。用文字而不是图标，避免「图标含义」二次解释 */
+.item-key {
+  font-size: var(--zz-font-xs);
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: var(--zz-bg-subtle);
+  color: var(--zz-text-tertiary);
+}
+
+.item-key.ok {
+  background: var(--zz-success-bg, #eaf3de);
+  color: var(--zz-success-text, #3b6d11);
+}
+
+.item-actions {
+  display: flex;
+  gap: var(--zz-space-1);
+  flex: 0 0 auto;
+}
+
+.item-actions button {
+  padding: 3px var(--zz-space-2);
+  border-radius: var(--zz-radius-sm);
+  font-size: var(--zz-font-sm);
+  color: var(--zz-text-secondary);
+  border: 1px solid var(--zz-border-subtle);
+}
+
+.item-actions button:hover {
+  background: var(--zz-bg-hover);
+  color: var(--zz-text-primary);
+}
+
+.item-actions .danger:hover {
+  border-color: var(--zz-danger-text, #a32d2d);
+  color: var(--zz-danger-text, #a32d2d);
+  background: transparent;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zz-space-3);
+  padding: var(--zz-space-4);
+  border: 1px solid var(--zz-border-subtle);
+  border-radius: var(--zz-radius-md);
+  background: var(--zz-bg-surface);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.field label {
+  font-size: var(--zz-font-sm);
+  color: var(--zz-text-secondary);
+}
+
+.field input,
+.field select {
+  height: 30px;
+  padding: 0 var(--zz-space-2);
+  border: 1px solid var(--zz-border-default);
+  border-radius: var(--zz-radius-sm);
+  font-size: var(--zz-font-md);
+  color: var(--zz-text-primary);
+  background: var(--zz-bg-surface);
+}
+
+.field input:focus,
+.field select:focus {
+  border-color: var(--zz-brand);
+  outline: none;
+}
+
+.hint {
+  font-size: var(--zz-font-xs);
+  color: var(--zz-text-tertiary);
+  line-height: 1.6;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--zz-space-2);
+  font-size: var(--zz-font-sm);
+  color: var(--zz-text-secondary);
+}
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--zz-space-2);
+  margin-top: var(--zz-space-1);
+}
+
+.form-actions button {
+  height: 30px;
+  padding: 0 var(--zz-space-4);
+  border-radius: var(--zz-radius-md);
+  font-size: var(--zz-font-md);
+}
+
+.ghost {
+  border: 1px solid var(--zz-border-default);
+  color: var(--zz-text-secondary);
+}
+
+.ghost:hover {
+  background: var(--zz-bg-hover);
+  color: var(--zz-text-primary);
+}
+
+.primary {
+  background: var(--zz-brand);
+  color: var(--zz-text-inverse);
+}
+
+.primary:disabled {
+  opacity: 0.5;
+}
+
+.add {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--zz-space-1);
+  height: 30px;
+  margin-bottom: var(--zz-space-4);
+  padding: 0 var(--zz-space-3);
+  border: 1px solid var(--zz-border-default);
+  border-radius: var(--zz-radius-md);
+  font-size: var(--zz-font-sm);
+  color: var(--zz-text-secondary);
+}
+
+.add:hover {
+  background: var(--zz-bg-hover);
+  color: var(--zz-text-primary);
+}
+
+.advanced-toggle {
+  font-size: var(--zz-font-sm);
+  color: var(--zz-text-tertiary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.advanced-toggle:hover {
+  color: var(--zz-text-primary);
+}
+
+.advanced {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zz-space-3);
+  margin-top: var(--zz-space-3);
+  padding: var(--zz-space-3);
+  border-radius: var(--zz-radius-md);
+  background: var(--zz-bg-subtle);
+}

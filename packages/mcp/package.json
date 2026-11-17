@@ -1,0 +1,25 @@
+{
+  "name": "@zznote/mcp",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@zznote/core": "workspace:*",
+    "@zznote/index": "workspace:*",
+    "@zznote/retrieval": "workspace:*",
+    "@zznote/shared": "workspace:*",
+    "zod": "^4.6.7"
+  }
+}

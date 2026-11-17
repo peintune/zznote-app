@@ -1,0 +1,17 @@
+node_modules/
+dist/
+out/
+release/
+*.log
+.DS_Store
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.key
+coverage/
+eval/runs/
+spikes/**/node_modules/
+.zznote/
+.workbuddy/

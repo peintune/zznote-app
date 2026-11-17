@@ -1,0 +1,17 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+
+# pnpm 12 默认不执行依赖的生命周期脚本。显式登记，保证干净克隆的 pnpm i
+# 会下载 Electron 二进制、校验 esbuild 二进制，且不会下载 Playwright 自带浏览器
+# （端到端测试只使用 Playwright 的 _electron 驱动应用自带的 Electron）。
+allowBuilds:
+  electron: true
+  # 只打 nsis，不用 Squirrel.Windows；跳过它的 postinstall 下载。
+  electron-winstaller: false
+  esbuild: true
+  playwright: false
+
+minimumReleaseAgeExclude:
+  - vue-router@5.5.1
+  - dompurify@3.4.18

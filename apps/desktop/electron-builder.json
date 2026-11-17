@@ -1,0 +1,64 @@
+{
+  "appId": "com.taigoodai.znote",
+  "productName": "知周AI笔记",
+  "artifactName": "zznote-${version}-${os}-${arch}.${ext}",
+  "beforePack": "../../scripts/before-pack.cjs",
+  "afterPack": "../../scripts/after-pack.cjs",
+  "directories": {
+    "output": "release"
+  },
+  "extraResources": [
+    {
+      "from": "dist/mcp/zznote-mcp.cjs",
+      "to": "mcp/zznote-mcp.cjs"
+    }
+  ],
+  "asar": true,
+  "files": [
+    "dist/**/*",
+    "package.json",
+    "node_modules/electron-log/**/*",
+    "!node_modules/@zznote/**",
+    "!**/*.map",
+    "!**/node_modules/*/{CHANGELOG.md,README.md,README,readme.md,readme}",
+    "!**/node_modules/*/{test,__tests__,tests,powered-test,example,examples}",
+    "!**/node_modules/.bin",
+    "!**/node_modules/*.d.ts",
+    "!tests/**",
+    "!eval/**",
+    "!docs/**",
+    "!scripts/**",
+    "!src/**",
+    "!spikes/**",
+    "!**/.env*",
+    "!**/*private*.pem",
+    "!**/*.key",
+    "!**/*.{iml,o,hprof,orig,pyc,pyo,rbc,swp,csproj,sln,xproj}",
+    "!**/{.DS_Store,.git,.hg,.svn,CVS,RCS,SCCS,.gitignore,.gitattributes}",
+    "!**/{__pycache__,thumbs.db,.flowconfig,.idea,.vs,.nyc_output}",
+    "!**/{appveyor.yml,.travis.yml,circle.yml}",
+    "!**/{npm-debug.log,yarn.lock,.yarn-integrity,.yarn-metadata.json}"
+  ],
+  "mac": {
+    "category": "public.app-category.productivity",
+    "target": ["dmg", "zip"],
+    "identity": null,
+    "hardenedRuntime": true,
+    "entitlements": "build/entitlements.mac.plist",
+    "entitlementsInherit": "build/entitlements.mac.inherit.plist",
+    "gatekeeperAssess": false,
+    "x64ArchFiles": "*",
+    "notarize": false
+  },
+  "win": {
+    "target": ["nsis"]
+  },
+  "nsis": {
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true
+  },
+  "linux": {
+    "target": ["AppImage", "deb"],
+    "category": "Utility"
+  }
+}

@@ -1,0 +1,286 @@
+<!--
+  应用外壳根组件（UI-01）。
+
+  布局：
+  ┌──────────────────────────────────────────┐
+  │ 标题栏（可拖拽）                          │
+  ├────────┬─────────────────────┬───────────┤
+  │ 侧栏   │ 标签栏 + 笔记区      │ 右侧面板  │
+  └────────┴─────────────────────┴───────────┘
+
+  设置页是覆盖在笔记区之上的视图，不新开窗口——和旧版一致。
+-->
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+
+import { t } from '../i18n/zh-CN';
+import { useTreeStore } from '../stores/tree';
+import { useUiStore } from '../stores/ui';
+import { useFilesStore } from '../stores/files';
+import { useNotes } from '../composables/useNotes';
+import { useNoteOpen } from '../composables/useNoteOpen';
+import { createShortcutHandler } from '../composables/useShortcuts';
+import { useVaultStore } from '../stores/vault';
+import AppPanel from './AppPanel.vue';
+import AskPanel from './AskPanel.vue';
+import AppSidebar from './AppSidebar.vue';
+import AppTabBar from './AppTabBar.vue';
+import AppTitleBar from './AppTitleBar.vue';
+import ExportDialog from './ExportDialog.vue';
+import HistoryDialog from './HistoryDialog.vue';
+import FileViewer from './FileViewer.vue';
+import ImportWizard from './ImportWizard.vue';
+import NoteEditor from './NoteEditor.vue';
+import QuickSearch from './QuickSearch.vue';
+import RenameConfirm from './RenameConfirm.vue';
+import SettingsView from './SettingsView.vue';
+import UnsavedConfirm from './UnsavedConfirm.vue';
+import WelcomeView from './WelcomeView.vue';
+import ZzIcon from './ZzIcon.vue';
+
+const ui = useUiStore();
+const vault = useVaultStore();
+const tree = useTreeStore();
+const files = useFilesStore();
+
+const showSettings = ref(false);
+/** 问笔记面板（AI-08）。 */
+const showAsk = ref(false);
+/**
+ * 侧栏输入框带来的问题（AI-10）。面板挂载时取走并自动提交；
+ * 用 Cmd+J 打开时它是 null，面板保持空白等用户输入。
+ */
+const askSeed = ref<string | null>(null);
+const editorRef = ref<InstanceType<typeof NoteEditor> | null>(null);
+const searchMode = ref<'files' | 'full' | null>(null);
+/** 导入向导是否打开（IMP-01）。 */
+const showImport = ref(false);
+/** 导出对话框的路径列表；`null` 表示关闭（EXP-01）。 */
+const exportPaths = ref<string[] | null>(null);
+
+/**
+ * Markdown 走编辑器，其它类型走查看器。
+ *
+ * 用 `isEditable` 而不是 `isMarkdown`，是因为 `.txt`/代码文件也应该能在编辑器里改
+ * （见 `lib/viewers.ts` 的 canEdit）。但 ED-01 的保真管线只认 Markdown，
+ * 所以非 Markdown 的编辑走查看器里的 textarea。
+ */
+const isMarkdown = computed(() => {
+  const path = vault.activePath;
+  if (!path) return true;
+  return /\.(md|markdown|mdx)$/i.test(path);
+});
+
+onMounted(async () => {
+  await vault.refresh();
+  /*
+    恢复上次打开的标签（UI-06）。
+    `restoreSession` 内部会校验路径是否还存在——笔记可能被外部删除或改名，
+    直接打开会让编辑器报 FILE_NOT_FOUND。
+
+    恢复后要 `tree.reveal`：标签恢复了但左侧树停在收拢状态的话，
+    用户看到的是「编辑器里有内容、树里找不到这篇」，反而更困惑。
+  */
+  const restored = await vault.restoreSession();
+  if (restored > 0) {
+    await tree.load('');
+    if (vault.activePath) await tree.reveal(vault.activePath);
+  }
+  window.addEventListener('keydown', onGlobalKeydown);
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onGlobalKeydown);
+});
+
+/**
+ * 全局快捷键：实现在 composables/useShortcuts.ts（八个分支，60 行）。
+ * 这里只把「外壳能做」的动作注进去。
+ */
+const onGlobalKeydown = createShortcutHandler({
+  openQuickSearch: () => (searchMode.value = 'files'),
+  openFullSearch: () => (searchMode.value = 'full'),
+  toggleAsk: () => {
+    askSeed.value = null;
+    showAsk.value = !showAsk.value;
+  },
+  openSettings: () => (showSettings.value = true),
+  openImport: () => (showImport.value = true),
+  openHistory: () => {
+    if (vault.activePath) notes.historyOpen.value = true;
+  },
+  openDaily: () => void notes.openDaily(),
+  exportCurrent: () => vault.activePath,
+  onExport: (path) => (exportPaths.value = [path]),
+});
+
+/**
+ * 打开/关闭笔记（含未保存拦截，实现见 composables/useNoteOpen.ts）。
+ *
+ * 「必须先过拦截」这个约束需要一个唯一收口点——散在组件里容易被新调用方
+ * 绕过，上一版丢内容正是这么来的。
+ */
+const {
+  unsaved,
+  open: openPath,
+  close: closePath,
+} = useNoteOpen({
+  closeSettings: () => (showSettings.value = false),
+  // 只有编辑器知道怎么把 WYSIWYG 序列化回 Markdown。
+  saveActive: () => editorRef.value?.save() ?? Promise.resolve(),
+});
+
+/** 侧栏输入框回车：带着问题打开面板（AI-10）。 */
+function onSidebarAsk(question: string): void {
+  askSeed.value = question;
+  showAsk.value = true;
+}
+
+/**
+ * 面板里点一条反链/标签笔记（ED-05）与问笔记的引用（AI-08）。
+ *
+ * 打开后如果给了行号就跳过去——「提到了但没链接」的条目没有链接可点，
+ * 跳到命中行是用户唯一能做的动作。
+ */
+function onPanelOpen(relPath: string, line?: number): void {
+  openPath(relPath);
+  if (line !== undefined) {
+    // 等编辑区把新笔记装进去再跳，否则跳的是上一篇的坐标。
+    void nextTick(() => editorRef.value?.gotoLine(line));
+  }
+}
+
+/**
+ * ED-06 的三件事（今日日记 / 快速记录 / 从模板新建）在 composable 里，
+ * 外壳只负责把「打开笔记」与「刷树」这两个能力注进去。
+ */
+const notes = useNotes({
+  open: (relPath) => openPath(relPath),
+  refresh: () => tree.reload(),
+  gotoOffset: (offset) => editorRef.value?.gotoOffset(offset),
+});
+
+/**
+ * 恢复历史后重载当前笔记（ED-06）。
+ *
+ * 磁盘上的内容已经变了，但编辑器里还是旧文本；不重载的话用户一保存
+ * 就会把刚恢复的内容又覆盖回去——这正是「恢复」类操作最经典的坑。
+ */
+async function onHistoryRestored(): Promise<void> {
+  const path = vault.activePath;
+  if (!path) return;
+  // 编辑器里现在是「恢复前」的文本，必须重读磁盘，否则用户一保存又把恢复的内容盖回去。
+  vault.setDirty(path, false);
+  await editorRef.value?.reload();
+}
+
+async function openVault(): Promise<void> {
+  const picked = await window.zz.app.pickDirectory({ title: t('vaultOpen') });
+  if (!picked.ok || !picked.data.path) return;
+  const ok = await vault.open(picked.data.path);
+  if (ok) await tree.load('');
+}
+
+async function refreshTree(): Promise<void> {
+  await tree.reload();
+}
+</script>
+
+<template>
+  <div class="shell">
+    <AppTitleBar @settings="showSettings = true" />
+
+    <QuickSearch v-if="searchMode" :initial-mode="searchMode" @close="searchMode = null" />
+
+    <ImportWizard v-if="showImport" @close="showImport = false" />
+
+    <ExportDialog v-if="exportPaths" :paths="exportPaths" @close="exportPaths = null" />
+
+    <HistoryDialog
+      v-if="notes.historyOpen.value"
+      @close="notes.historyOpen.value = false"
+      @restored="onHistoryRestored"
+    />
+
+    <RenameConfirm
+      v-if="files.pendingRename"
+      :from="files.pendingRename.from"
+      :to="files.pendingRename.to"
+      :edits="files.pendingRename.edits"
+      @confirm="files.confirmRename()"
+      @cancel="files.cancelRename()"
+    />
+
+    <!-- 问笔记（AI-08）：Cmd+J 开合。 -->
+    <AskPanel
+      v-if="showAsk"
+      :key="askSeed ?? ''"
+      :initial-question="askSeed"
+      @close="showAsk = false"
+      @open="(relPath, line) => onPanelOpen(relPath, line)"
+    />
+
+    <!-- 未保存拦截（UI-07）：关标签/切笔记前挡住会丢内容的动作。 -->
+    <UnsavedConfirm
+      v-if="unsaved.pending.value"
+      :title="unsaved.pending.value.title"
+      :file-name="unsaved.pending.value.fileName"
+      @save="unsaved.save"
+      @discard="unsaved.discard"
+      @cancel="unsaved.cancel"
+    />
+
+    <div class="body">
+      <AppSidebar
+        v-show="ui.sidebarVisible && !showSettings"
+        @open="openPath"
+        @ask="onSidebarAsk"
+        @import="showImport = true"
+        @daily="notes.openDaily"
+        @capture="notes.capture"
+        @history="notes.historyOpen.value = vault.activePath !== null"
+        @settings="showSettings = true"
+        @open-vault="openVault"
+      />
+
+      <!--
+        侧栏收起后，左下角浮出「打开侧栏」按钮（UI-04）。
+        原来这个开关在标题栏左上角，被 macOS 的红黄绿压住；移到这里后
+        它正好出现在侧栏本该出现的位置，点一下原地展开。
+      -->
+      <button
+        v-if="!ui.sidebarVisible && !showSettings"
+        class="sidebar-fab zz-no-drag"
+        :title="t('layoutSidebarShow')"
+        @click="ui.toggleSidebar()"
+      >
+        <ZzIcon name="sidebar" :size="15" />
+      </button>
+
+      <main class="main">
+        <template v-if="showSettings">
+          <SettingsView @back="showSettings = false" />
+        </template>
+
+        <template v-else-if="!vault.hasVault">
+          <WelcomeView @open-vault="openVault" @create-note="refreshTree" />
+        </template>
+
+        <template v-else>
+          <AppTabBar @close="closePath" @settings="showSettings = true" />
+          <div class="content">
+            <NoteEditor v-if="isMarkdown" ref="editorRef" />
+            <FileViewer v-else />
+            <AppPanel
+              v-if="ui.panelVisible"
+              @goto="editorRef?.gotoLine($event)"
+              @open="onPanelOpen"
+            />
+          </div>
+        </template>
+      </main>
+    </div>
+  </div>
+</template>
+
+<style scoped src="../styles/shell.css"></style>

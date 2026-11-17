@@ -1,0 +1,179 @@
+/**
+ * Tiptap 编辑器排版与节点样式（ED-04）。
+ *
+ * 独立成文件而不是 SFC 的 `<style scoped>`：
+ * - 规则超过 200 行，留在组件里会把组件推过 300 行上限；
+ * - 这些样式针对 ProseMirror 生成的 DOM（`.tiptap-content` 内部），
+ *   用「命名空间前缀 + 普通选择器」比 `:deep()` 更直观。
+ *
+ * 所有规则都以 `.tiptap-host` 开头，不会泄漏到应用其它部分。
+ */
+
+.tiptap-host {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  /* 分栏下让预览占右半，且能被压缩（否则宽内容把源码挤没） */
+  min-width: 0;
+}
+
+/* 分栏：右侧预览与左侧源码各占一半（UI-04） */
+.surface.split .tiptap-host {
+  flex: 1 1 50%;
+  width: 50%;
+}
+
+/* 编辑器正文排版：与 DESIGN.md 的「正文行高 1.85」一致 */
+.tiptap-host .tiptap-content {
+  min-height: 100%;
+  /*
+    正文限宽（UI-03）：宽屏下不限宽的话一行能到 1000px+，读起来来回摆头。
+    760px 约合 38 个汉字/行，接近印刷品的舒适区间；窄窗口时自动收缩。
+  */
+  max-width: 760px;
+  margin: 0 auto;
+  padding: var(--zz-space-6) var(--zz-space-5) 18vh;
+  outline: none;
+  color: var(--zz-text-primary);
+  font-size: var(--zz-font-lg);
+  line-height: 1.85;
+}
+
+.tiptap-host .tiptap-content > * + * {
+  margin-top: 0.7em;
+}
+
+/*
+  UI-03：把浏览器的 UA 外边距清掉，只留上面那条统一的段间距。
+  不清的话 <p>/<li> 会同时吃到 UA 的 1em 和这里的 0.7em，
+  列表项之间会出现「比段落还宽」的怪缝——这是最直观的「排版不整齐」来源。
+*/
+.tiptap-host .tiptap-content p {
+  margin: 0;
+}
+
+.tiptap-host .tiptap-content li > p {
+  margin: 0;
+}
+
+.tiptap-host .tiptap-content li + li {
+  margin-top: 0.2em;
+}
+
+/* 首块不要上方空白：否则每篇笔记一打开，标题都从中间开始 */
+.tiptap-host .tiptap-content > :first-child {
+  margin-top: 0;
+}
+
+.tiptap-host h1,
+.tiptap-host h2,
+.tiptap-host h3,
+.tiptap-host h4 {
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.tiptap-host h1 {
+  font-size: 1.65em;
+  margin-top: 1.1em;
+}
+
+.tiptap-host h2 {
+  font-size: 1.35em;
+  margin-top: 1em;
+}
+
+.tiptap-host h3 {
+  font-size: 1.15em;
+}
+
+.tiptap-host h4 {
+  font-size: 1em;
+}
+
+.tiptap-host blockquote {
+  margin: 0;
+  padding-left: var(--zz-space-4);
+  border-left: 3px solid var(--zz-border-default);
+  color: var(--zz-text-secondary);
+}
+
+.tiptap-host blockquote > :first-child {
+  margin-top: 0;
+}
+
+.tiptap-host code {
+  padding: 0.1em 0.35em;
+  border-radius: var(--zz-radius-sm);
+  background: var(--zz-bg-hover);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+}
+
+.tiptap-host pre {
+  padding: var(--zz-space-3) var(--zz-space-4);
+  border-radius: var(--zz-radius-md);
+  background: var(--zz-bg-canvas);
+  border: 1px solid var(--zz-border-subtle);
+  overflow-x: auto;
+  /* 代码块的行距跟正文 1.85 会散架，单独收紧 */
+  line-height: 1.65;
+}
+
+.tiptap-host pre code {
+  padding: 0;
+  background: none;
+}
+
+.tiptap-host ul,
+.tiptap-host ol {
+  padding-left: 1.4em;
+  margin: 0;
+}
+
+.tiptap-host hr {
+  border: none;
+  border-top: 1px solid var(--zz-border-default);
+  margin: 1.5em 0;
+}
+
+.tiptap-host a {
+  color: var(--zz-text-link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* 空文档占位（未接 placeholder 扩展时的兜底观感） */
+.tiptap-host .tiptap-content p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: var(--zz-text-tertiary);
+}
+
+/* ---- ED-03：图片 ---- */
+
+.tiptap-host .tiptap-content img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--zz-radius-sm);
+  cursor: zoom-in;
+  /* 选中时显示描边，否则很难看出图片是当前节点 */
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+
+.tiptap-host .tiptap-content img:hover {
+  outline-color: var(--zz-border-default);
+}
+
+.tiptap-host .tiptap-content img.ProseMirror-selectednode {
+  outline-color: var(--zz-brand);
+}
+
+/* 宽度来自 Markdown 的 `|300` 语法，写在 data-width 上 */
+.tiptap-host .tiptap-content img[data-width] {
+  /* width 属性在 renderHTML 里已写成行内样式，这里只管最大宽度 */
+  max-width: 100%;
+}

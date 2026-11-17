@@ -1,0 +1,244 @@
+name: Build & Release
+
+# ported from pasteguana/.github/workflows/build.yml @8252ba8
+# 改动：pnpm workspace、四平台未签名构建、gitleaks 固定版本、PR 只跑 check/e2e。
+# 第三方 Action 全部固定到 commit SHA（见 docs/decisions/0004-m0-03-ci-packaging.md）。
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  GITLEAKS_VERSION: '8.30.1'
+  PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+
+jobs:
+  check:
+    name: Check & unit tests
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.18.0
+          run_install: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Install pinned gitleaks
+        run: |
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" -o /tmp/gitleaks.tar.gz
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          sudo install -m 0755 /tmp/gitleaks /usr/local/bin/gitleaks
+          gitleaks version
+      # check 内部会在检测到 gitleaks 时执行 detect --no-banner --redact。
+      - name: Run checks
+        run: pnpm check
+      - name: Run unit tests
+        run: pnpm test
+      - name: Verify release prerequisites
+        run: node scripts/prepare-release.cjs
+      - name: Scan packaging inputs for secrets
+        run: node -e "require('./scripts/package-security.cjs').checkInputs(process.cwd())"
+
+  e2e:
+    name: Electron smoke (macOS)
+    needs: check
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.18.0
+          run_install: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Playwright Electron smoke test
+        run: pnpm test:e2e
+
+  build:
+    name: ${{ matrix.name }}
+    needs: [check, e2e]
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows x64
+            os: windows-2022
+            platform: win
+            arch: x64
+          - name: macOS Apple Silicon
+            os: macos-15
+            platform: mac
+            arch: arm64
+          - name: macOS Intel
+            os: macos-15-intel
+            platform: mac
+            arch: x64
+          - name: Linux x64
+            os: ubuntu-22.04
+            platform: linux
+            arch: x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.18.0
+          run_install: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      # 签名凭据注入（REL-01）。
+      #
+      # 有证书 → 正式签名 + 公证；没有 → ad-hoc（`CSC_IDENTITY_AUTO_DISCOVERY=false`，
+      # 本地与 fork 的 PR 都不会因缺证书失败）。判断依据是 Secrets 是否存在，
+      # 不是「在哪个分支」——分支判断会让「fork 上永远不签名」变成隐性规则。
+      - name: Configure signing (macOS)
+        if: matrix.platform == 'mac'
+        env:
+          CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [ -n "$CSC_LINK" ]; then
+            echo "CSC_IDENTITY_AUTO_DISCOVERY=true" >> "$GITHUB_ENV"
+            echo "签名：使用 GitHub Secrets 中的 Developer ID 证书"
+            if [ -n "$APPLE_ID" ] && [ -n "$APPLE_APP_SPECIFIC_PASSWORD" ] && [ -n "$APPLE_TEAM_ID" ]; then
+              echo "ZZ_NOTARIZE=true" >> "$GITHUB_ENV"
+              echo "公证：凭据齐全，将提交 notarytool"
+            else
+              echo "公证：凭据不全，只签名不公证"
+            fi
+          else
+            echo "CSC_IDENTITY_AUTO_DISCOVERY=false" >> "$GITHUB_ENV"
+            echo "签名：未配置证书，产出 ad-hoc 包（不可分发给最终用户）"
+          fi
+
+      - name: Configure signing (Windows)
+        if: matrix.platform == 'win'
+        env:
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+        run: |
+          if [ -n "$WIN_CSC_LINK" ]; then
+            echo "CSC_LINK=$WIN_CSC_LINK" >> "$GITHUB_ENV"
+            echo "CSC_KEY_PASSWORD=$WIN_CSC_KEY_PASSWORD" >> "$GITHUB_ENV"
+            echo "签名：使用 GitHub Secrets 中的代码签名证书"
+          else
+            echo "签名：未配置 Windows 证书，产出未签名包"
+          fi
+
+      # dist:<platform> 先跑 pnpm build，再由 beforePack/afterPack 做打包安全扫描。
+      - name: Build installer
+        run: pnpm dist:${{ matrix.platform }} -- --${{ matrix.arch }} --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: ${{ env.CSC_IDENTITY_AUTO_DISCOVERY }}
+
+      # 公证（REL-01）：只有凭据齐全时执行。
+      # 这一步在 electron-builder 之外单独跑，因为 `notarize: true` 需要
+      # `@electron/notarize` 且失败会让整个打包失败——分开能让「签名成功但
+      # 公证失败」的包仍然产出（用户仍可手动右键打开），只是不可直接分发。
+      - name: Notarize (macOS)
+        if: matrix.platform == 'mac' && env.ZZ_NOTARIZE == 'true'
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: node scripts/notarize.cjs
+
+      # 签名后校验：确认产物真的带签名，避免「以为签了其实没签」。
+      - name: Verify signature (macOS)
+        if: matrix.platform == 'mac' && env.CSC_IDENTITY_AUTO_DISCOVERY == 'true'
+        run: |
+          APP=$(find apps/desktop/release -maxdepth 3 -name "*.app" -type d | head -1)
+          if [ -z "$APP" ]; then echo "没有找到 .app 产物"; exit 1; fi
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          echo "--- 签名信息 ---"
+          codesign -dv --verbose=4 "$APP" 2>&1 | grep -E "Authority|TeamIdentifier|flags" || true
+          echo "--- entitlements ---"
+          codesign -d --entitlements - "$APP" 2>&1 | head -20 || true
+      - name: Upload installers
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: zznote-${{ matrix.platform }}-${{ matrix.arch }}
+          path: |
+            apps/desktop/release/*.exe
+            apps/desktop/release/*.dmg
+            apps/desktop/release/*.zip
+            apps/desktop/release/*.AppImage
+            apps/desktop/release/*.deb
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+  release:
+    name: Draft GitHub Release
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [check, build]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download all installers
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: zznote-*
+          path: release-assets
+          merge-multiple: true
+      - name: Generate checksums
+        working-directory: release-assets
+        run: sha256sum -- *.exe *.dmg *.zip *.AppImage *.deb > SHA256SUMS.txt
+      - name: Create or update release draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --json isDraft > "$RUNNER_TEMP/release-state.json"; then
+            node -e 'if (!JSON.parse(require("node:fs").readFileSync(process.argv[1])).isDraft) throw new Error("Refusing to replace a published release")' "$RUNNER_TEMP/release-state.json"
+          else
+            gh release create "$GITHUB_REF_NAME" --verify-tag --draft \
+              --title "知周AI笔记 $GITHUB_REF_NAME" --generate-notes
+          fi
+          gh release upload "$GITHUB_REF_NAME" release-assets/* --clobber
