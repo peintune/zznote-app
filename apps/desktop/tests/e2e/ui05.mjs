@@ -4,11 +4,12 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { _electron as electron } from 'playwright';
 
-const require = createRequire('/Users/hekun/work/code/zznote/zznote-app/apps/desktop/');
-const desktopRoot = '/Users/hekun/work/code/zznote/zznote-app/apps/desktop';
+const require = createRequire(import.meta.url);
+const desktopRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const electronPath = require('electron');
 
 const work = mkdtempSync(path.join(os.tmpdir(), 'zzui05-'));
