@@ -1,15 +1,4 @@
-<!--
-  应用外壳根组件（UI-01）。
-
-  布局：
-  ┌──────────────────────────────────────────┐
-  │ 标题栏（可拖拽）                          │
-  ├────────┬─────────────────────┬───────────┤
-  │ 侧栏   │ 标签栏 + 笔记区      │ 右侧面板  │
-  └────────┴─────────────────────┴───────────┘
-
-  设置页是覆盖在笔记区之上的视图，不新开窗口——和旧版一致。
--->
+<!-- UI-08: 阅读工作台、独立问答纸页与按空间暂时收起的导航。 -->
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 
@@ -44,11 +33,13 @@ const tree = useTreeStore();
 const files = useFilesStore();
 
 const showSettings = ref(false);
-const askSidebar = ref<InstanceType<typeof AskSidebar> | null>(null);
 const askOpen = computed(() => ui.askVisible && !showSettings.value);
+const sidebarFits = computed(
+  () => !askOpen.value || ui.viewportWidth - ui.sidebarWidth - ui.renderedAskWidth >= 360,
+);
 const panelFits = computed(() => {
   if (!askOpen.value) return true;
-  const leftWidth = ui.sidebarVisible ? ui.sidebarWidth : 0;
+  const leftWidth = ui.sidebarVisible && sidebarFits.value ? ui.sidebarWidth : 0;
   return ui.viewportWidth - leftWidth - ui.renderedAskWidth >= 300 + 180;
 });
 const editorRef = ref<InstanceType<typeof NoteEditor> | null>(null);
@@ -100,9 +91,7 @@ onBeforeUnmount(() => {
 const onGlobalKeydown = createShortcutHandler({
   openQuickSearch: () => (searchMode.value = 'files'),
   openFullSearch: () => (searchMode.value = 'full'),
-  toggleAsk: () => {
-    ui.askVisible = !ui.askVisible;
-  },
+  toggleAsk,
   openSettings: () => (showSettings.value = true),
   openImport: () => (showImport.value = true),
   openHistory: () => {
@@ -130,9 +119,11 @@ const {
 });
 
 /** 侧栏输入框回车：带着问题打开面板（AI-10）。 */
-function onSidebarAsk(question: string): void {
-  ui.askVisible = true;
-  askSidebar.value?.start(question);
+function toggleAsk(): void {
+  if (showSettings.value) {
+    showSettings.value = false;
+    ui.askVisible = true;
+  } else ui.askVisible = !ui.askVisible;
 }
 
 /**
@@ -187,9 +178,14 @@ async function refreshTree(): Promise<void> {
 
 <template>
   <div class="shell">
-    <AppTitleBar @settings="showSettings = true" />
+    <AppTitleBar :ask-open="askOpen" @ask="toggleAsk" />
 
-    <QuickSearch v-if="searchMode" :initial-mode="searchMode" @close="searchMode = null" />
+    <QuickSearch
+      v-if="searchMode"
+      :initial-mode="searchMode"
+      @open="openPath"
+      @close="searchMode = null"
+    />
 
     <ImportWizard v-if="showImport" @close="showImport = false" />
 
@@ -226,9 +222,9 @@ async function refreshTree(): Promise<void> {
       :style="{ '--zz-ask-width': `${ui.renderedAskWidth}px` }"
     >
       <AppSidebar
-        v-show="ui.sidebarVisible && !showSettings"
+        v-show="ui.sidebarVisible && sidebarFits && !showSettings"
         @open="openPath"
-        @ask="onSidebarAsk"
+        @search="searchMode = 'files'"
         @import="showImport = true"
         @daily="notes.openDaily"
         @capture="notes.capture"
@@ -243,10 +239,13 @@ async function refreshTree(): Promise<void> {
         它正好出现在侧栏本该出现的位置，点一下原地展开。
       -->
       <button
-        v-if="!ui.sidebarVisible && !showSettings"
+        v-if="(!ui.sidebarVisible || !sidebarFits) && !showSettings"
         class="sidebar-fab zz-no-drag"
         :title="t('layoutSidebarShow')"
-        @click="ui.toggleSidebar()"
+        @click="
+          ui.sidebarVisible = true;
+          if (!sidebarFits) ui.askVisible = false;
+        "
       >
         <ZzIcon name="sidebar" :size="15" />
       </button>
@@ -277,7 +276,6 @@ async function refreshTree(): Promise<void> {
 
       <AskSidebar
         v-show="askOpen"
-        ref="askSidebar"
         :visible="askOpen"
         :width="ui.renderedAskWidth"
         @close="ui.askVisible = false"

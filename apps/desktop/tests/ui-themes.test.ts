@@ -33,6 +33,38 @@ function store() {
 }
 
 describe('五主题偏好', () => {
+  it('本地存储读写被禁用时仍能挂载并在内存中切换主题', async () => {
+    vi.stubGlobal('localStorage', {
+      getItem: () => {
+        throw new DOMException('blocked', 'SecurityError');
+      },
+      setItem: () => {
+        throw new DOMException('blocked', 'SecurityError');
+      },
+    });
+    const ui = store();
+    ui.setColorTheme('lilac');
+    await nextTick();
+    expect(ui.colorTheme).toBe('lilac');
+    expect(document.documentElement.dataset.colorTheme).toBe('lilac');
+  });
+
+  it('写入配额耗尽时保留已读偏好，新的选择仍能即时生效', async () => {
+    vi.stubGlobal('localStorage', {
+      getItem: () => JSON.stringify({ colorTheme: 'graphite', theme: 'dark' }),
+      setItem: () => {
+        throw new DOMException('full', 'QuotaExceededError');
+      },
+    });
+    const ui = store();
+    expect(ui.colorTheme).toBe('graphite');
+    ui.setColorTheme('celadon');
+    await nextTick();
+    expect(document.documentElement.dataset).toMatchObject({
+      colorTheme: 'celadon',
+      theme: 'light',
+    });
+  });
   it('默认青瓷浅色，非法值回退且不注入任意 CSS 属性', () => {
     expect(readAppearance(null)).toEqual({ colorTheme: 'celadon', theme: 'light' });
     expect(readAppearance({ colorTheme: 'unknown', theme: 'invalid' })).toEqual({

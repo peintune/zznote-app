@@ -197,6 +197,12 @@ export class DeepRetriever {
     // 保证「被判定的高分段落」仍排在前面，但未判定的不会被直接丢弃（兜底）。
     const evidence = finalize([...pending.values()], budget.finalTop);
     options.signal?.throwIfAborted();
+    // 图谱查询可能在预算裁剪前收集更多实际命中；报告整个终排池，不改排序。
+    options.onProgress?.({
+      phase: 'candidate',
+      hop: trace.hops.at(-1)?.hop ?? 0,
+      paths: [...new Set([...pending.values()].map((item) => item.path))],
+    });
     options.onProgress?.({
       phase: 'selected',
       hop: trace.hops.at(-1)?.hop ?? 0,

@@ -6,7 +6,7 @@
   --zz-brand: #234c4d;
   --zz-text-primary: #233431;
   --zz-text-secondary: #53685f;
-  --zz-text-tertiary: #63766d;
+  --zz-text-tertiary: #5d6e65;
   --zz-text-inverse: #ffffff;
 }
 
@@ -28,7 +28,7 @@
   --zz-brand: #a04232;
   --zz-text-primary: #302b27;
   --zz-text-secondary: #716157;
-  --zz-text-tertiary: #7a6a5f;
+  --zz-text-tertiary: #76665c;
   --zz-text-inverse: #ffffff;
 }
 
@@ -50,7 +50,7 @@
   --zz-brand: #7c591c;
   --zz-text-primary: #302c26;
   --zz-text-secondary: #6c6255;
-  --zz-text-tertiary: #796e60;
+  --zz-text-tertiary: #71665a;
   --zz-text-inverse: #ffffff;
 }
 
@@ -72,7 +72,7 @@
   --zz-brand: #3155c6;
   --zz-text-primary: #252b35;
   --zz-text-secondary: #5e697b;
-  --zz-text-tertiary: #6d7789;
+  --zz-text-tertiary: #616b7c;
   --zz-text-inverse: #ffffff;
 }
 
@@ -94,7 +94,7 @@
   --zz-brand: #6f537f;
   --zz-text-primary: #342e44;
   --zz-text-secondary: #6c617c;
-  --zz-text-tertiary: #7b6c87;
+  --zz-text-tertiary: #73647e;
   --zz-text-inverse: #ffffff;
 }
 
@@ -115,6 +115,7 @@
   --zz-bg-overlay: var(--zz-bg-surface);
   --zz-bg-hover: color-mix(in srgb, var(--zz-text-primary) 5%, transparent);
   --zz-bg-active: color-mix(in srgb, var(--zz-text-primary) 9%, transparent);
+  --zz-bg-text-selection: color-mix(in srgb, var(--zz-brand) 25%, transparent);
   --zz-bg-selected: color-mix(in srgb, var(--zz-brand) 12%, var(--zz-bg-surface));
   --zz-border-subtle: color-mix(in srgb, var(--zz-text-primary) 9%, transparent);
   --zz-border-default: color-mix(in srgb, var(--zz-text-primary) 18%, transparent);
@@ -153,17 +154,16 @@ html[data-platform='win32'] {
   --zz-success: #32704f;
   --zz-warning: #976313;
   --zz-danger: #b43b36;
+  --zz-code-keyword: #8c298c;
+  --zz-code-string: #326b39;
+  --zz-code-number: #89590a;
+  --zz-code-comment: #68716b;
+  --zz-code-function: #315c9d;
+  --zz-code-type: #805c11;
+  --zz-code-variable: #a13f17;
+  --zz-code-tag: #b43b36;
 }
 
-html {
-  scrollbar-color: var(--zz-border-default) transparent;
-  scrollbar-width: thin;
-}
-@media (forced-colors: active) {
-  html {
-    scrollbar-color: auto;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -171,4 +171,17 @@ html {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Syntax colors remain legible across all ten reading surfaces. */
+
+:root[data-theme='dark'] {
+  --zz-code-keyword: #d697df;
+  --zz-code-string: #b3d09a;
+  --zz-code-number: #e7ba83;
+  --zz-code-comment: #a4aea7;
+  --zz-code-function: #8fbbef;
+  --zz-code-type: #e5c07b;
+  --zz-code-variable: #e89c9c;
+  --zz-code-tag: #ffb59f;
 }

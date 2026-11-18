@@ -122,7 +122,11 @@ export const useUiStore = defineStore('ui', () => {
         askVisible: askVisible.value,
         askWidth: askWidth.value,
       };
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      } catch {
+        // 存储受限时仍保留本次内存偏好，不让外观设置阻止工作台启动。
+      }
     },
     { immediate: true },
   );

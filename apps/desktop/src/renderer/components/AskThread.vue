@@ -3,8 +3,9 @@ import { nextTick, onMounted, ref, watch } from 'vue';
 
 import type { ConversationMessage } from '../composables/useConversation';
 import { t } from '../i18n/zh-CN';
-import type { AskStage } from '../lib/ask-progress';
+import type { AskStage, RetrievalProgress } from '../lib/ask-progress';
 import AskReply from './AskReply.vue';
+import AskRetrieval from './AskRetrieval.vue';
 
 const props = defineProps<{
   messages: ConversationMessage[];
@@ -15,6 +16,7 @@ const props = defineProps<{
   configured: boolean;
   hasVault: boolean;
   error: string | null;
+  retrieval: RetrievalProgress;
 }>();
 
 const emit = defineEmits<{ open: [relPath: string, line?: number] }>();
@@ -38,7 +40,7 @@ watch(
   },
 );
 watch(
-  () => [props.messages, props.pending, props.streamed, props.error],
+  () => [props.messages, props.pending, props.streamed, props.error, props.retrieval],
   async () => {
     await nextTick();
     scrollToLatest();
@@ -54,56 +56,46 @@ function stageHint(): string {
 </script>
 
 <template>
-  <div
-    ref="thread"
-    class="ask-thread"
-    @scroll.passive="onScroll"
-  >
-    <p
-      v-if="error"
-      class="error"
-      role="alert"
-    >
+  <div ref="thread" class="ask-thread" @scroll.passive="onScroll">
+    <p v-if="error" class="error" role="alert">
       {{ error }}
     </p>
-    <template
-      v-for="(message, index) in messages"
-      :key="message.id"
-    >
-      <p
-        v-if="message.role === 'user'"
-        class="question"
-      >
+    <template v-for="(message, index) in messages" :key="message.id">
+      <p v-if="message.role === 'user'" class="question">
         {{ message.content }}
       </p>
-      <AskReply
-        v-else
-        :message="message"
-        :scoped="Boolean(messages[index - 1]?.scope?.file || messages[index - 1]?.scope?.folder)"
-        @open="(path, line) => emit('open', path, line)"
-      />
+      <template v-else>
+        <AskRetrieval
+          v-if="!pending && index === messages.length - 1 && retrieval.candidateCount"
+          :progress="retrieval"
+          :stage="null"
+          :active="false"
+          :stopped="message.status === 'cancelled'"
+        />
+        <AskReply
+          :message="message"
+          :scoped="Boolean(messages[index - 1]?.scope?.file || messages[index - 1]?.scope?.folder)"
+          @open="(path, line) => emit('open', path, line)"
+        />
+      </template>
     </template>
     <template v-if="pending">
       <p class="question">
         {{ pending }}
       </p>
-      <p
-        class="stage-hint"
-        role="status"
-      >
-        {{ stageHint() }}
-      </p>
-      <p
-        v-if="streamed"
-        class="answer streaming"
-      >
+      <AskRetrieval
+        v-if="retrieval.candidateCount"
+        :progress="retrieval"
+        :stage="stage"
+        :active="stage !== null"
+        :stopped="cancelling"
+      />
+      <p v-else class="stage-hint" role="status">{{ stageHint() }}</p>
+      <p v-if="streamed" class="answer streaming">
         {{ streamed }}
       </p>
     </template>
-    <p
-      v-else-if="!error && messages.length === 0"
-      class="empty"
-    >
+    <p v-else-if="!error && messages.length === 0" class="empty">
       {{ !hasVault ? t('convNoVault') : configured ? t('askIdle') : t('askIdleSearchOnly') }}
     </p>
   </div>
@@ -116,16 +108,16 @@ function stageHint(): string {
   flex-direction: column;
   min-height: 0;
   overflow-y: auto;
-  padding: var(--zz-space-3);
+  padding: 20px 16px;
   overflow-wrap: anywhere;
 }
 
 .question {
   align-self: flex-end;
   max-width: 90%;
-  margin: var(--zz-space-2) 0 var(--zz-space-3);
+  margin: 4px 0 24px;
   padding: var(--zz-space-2) var(--zz-space-3);
-  border-radius: var(--zz-radius-md);
+  border-radius: 10px 10px 3px 10px;
   background: var(--zz-bg-selected);
   white-space: pre-wrap;
 }

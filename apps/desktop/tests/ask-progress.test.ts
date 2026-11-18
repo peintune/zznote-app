@@ -12,6 +12,27 @@ import { applyAskEvent, type AskProgress } from '../src/renderer/lib/ask-progres
 const base: AskProgress = { current: 'new', streamed: '', stage: 'retrieve' };
 
 describe('applyAskEvent', () => {
+  it('新的候选文件优先显示，不被首跳已有文件淹没', () => {
+    const first = applyAskEvent(base, {
+      type: 'retrieval',
+      requestId: 'new',
+      phase: 'candidate',
+      hop: 0,
+      paths: Array.from({ length: 32 }, (_, i) => `旧${i}.md`),
+      total: 32,
+    });
+    const second = applyAskEvent(first, {
+      type: 'retrieval',
+      requestId: 'new',
+      phase: 'candidate',
+      hop: 1,
+      paths: ['后续扩展.md'],
+      total: 33,
+    });
+    expect(second.retrieval?.candidates[0]).toBe('后续扩展.md');
+    expect(second.retrieval?.candidates).toHaveLength(32);
+    expect(second.retrieval?.candidateCount).toBe(33);
+  });
   it('实时文件仅合并当前请求，候选去重而最终选用集合会替换', () => {
     const event = {
       type: 'retrieval' as const,

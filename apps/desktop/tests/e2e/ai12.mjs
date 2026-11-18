@@ -109,7 +109,11 @@ try {
   await page.keyboard.press('Meta+j');
   await page.waitForSelector('.ask-sidebar', { timeout: 5000 });
   const dialog = page.locator('.ask-sidebar');
-  const labels = async () => dialog.locator('.scope-bar .choice-text').allInnerTexts();
+  const labels = async () => {
+    if (!(await dialog.locator('.scope-bar').count()))
+      await dialog.locator('.scope-trigger').click();
+    return dialog.locator('.scope-bar .choice-text').allInnerTexts();
+  };
 
   let shown = await labels();
   check(
@@ -117,7 +121,7 @@ try {
     shown.length === 1 && shown[0] === '整个笔记库',
     shown.join('|'),
   );
-  await page.keyboard.press('Escape');
+  await dialog.locator('.ask-header button.close').click();
   await page.waitForTimeout(300);
 
   await page
@@ -141,8 +145,8 @@ try {
 
   // 选「只问这一篇」，提问。
   await dialog.locator('.scope-bar .choice', { hasText: '只问这一篇' }).click();
-  await dialog.locator('.search input').fill('签名证书放在哪里');
-  await dialog.locator('.search input').press('Enter');
+  await dialog.locator('.search textarea').fill('签名证书放在哪里');
+  await dialog.locator('.search textarea').press('Enter');
   await page.waitForSelector('.ask-sidebar .source', { timeout: 15000 });
   const titles = await dialog.locator('.source-path').allInnerTexts();
   console.log(`   界面里选「只问这一篇」: ${JSON.stringify(titles)}`);
@@ -154,10 +158,11 @@ try {
   await page.screenshot({ path: '/tmp/ai12-file-scope.png' });
 
   // 勾选代码。
+  await dialog.locator('.scope-trigger').click();
   await dialog.locator('.code-toggle input').check();
   await dialog.locator('.scope-bar .choice', { hasText: '整个笔记库' }).click();
-  await dialog.locator('.search input').fill('签名证书放在哪里');
-  await dialog.locator('.search input').press('Enter');
+  await dialog.locator('.search textarea').fill('签名证书放在哪里');
+  await dialog.locator('.search textarea').press('Enter');
   await page.waitForFunction(
     () =>
       document.querySelectorAll('.ask-sidebar .reply[data-status="done"]').length === 2 &&

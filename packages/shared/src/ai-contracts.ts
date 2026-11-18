@@ -43,6 +43,8 @@ const ScopePath = z
   .refine(
     (value) =>
       !value.startsWith('/') &&
+      !/^[A-Za-z]:/.test(value) &&
+      !value.includes('\u0000') &&
       !value.includes('\\') &&
       !value.split('/').some((segment) => segment === '..'),
     '范围路径必须是笔记库内的相对路径',

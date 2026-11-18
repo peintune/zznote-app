@@ -27,6 +27,17 @@ afterEach(() => {
 });
 
 describe('推送', () => {
+  it('累计候选超过32条时仍推送后续跳的文件，并保留累计总数', () => {
+    const session = beginAsk('recent-files', emit);
+    session.retrieval({
+      phase: 'candidate',
+      hop: 0,
+      paths: Array.from({ length: 40 }, (_, i) => `旧${i}.md`),
+    });
+    session.retrieval({ phase: 'candidate', hop: 1, paths: ['后续扩展.md'] });
+    expect(events.at(-1)).toMatchObject({ paths: ['后续扩展.md'], total: 41, hop: 1 });
+    session.finish();
+  });
   it('文件进度去重且最多携带32条，保留实际总数，取消后不再推', () => {
     const session = beginAsk('files', emit);
     const paths = Array.from({ length: 40 }, (_, i) => `笔记${i}.md`);

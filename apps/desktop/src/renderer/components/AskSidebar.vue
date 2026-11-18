@@ -39,7 +39,7 @@ const {
   remove,
   clearHistory,
 } = useConversation({ vaultId: currentId, vaultLoading, activePath });
-const { asking, cancelling, streamed, stage, error: askError } = ask;
+const { asking, cancelling, streamed, stage, retrieval, error: askError } = ask;
 const resize = useSidebarResize({
   getWidth: () => props.width,
   setWidth: ui.setAskWidth,
@@ -120,6 +120,7 @@ defineExpose({
 
 <template>
   <aside
+    id="assistant-sidebar"
     class="ask-sidebar"
     :aria-label="t(configured ? 'askTitle' : 'askTitleSearchOnly')"
     @keydown.esc.stop="emit('close')"
@@ -141,118 +142,104 @@ defineExpose({
       @keydown.right.prevent="ui.setAskWidth(width - 16)"
     />
 
-    <header class="ask-header">
-      <h2 :title="heading">
-        {{ heading }}
-      </h2>
-      <button
-        type="button"
-        class="icon-button"
-        :title="t('convNew')"
-        :aria-label="t('convNew')"
-        :disabled="busy || !vaultReady"
-        @click="startNew"
-      >
-        <ZzIcon
-          name="plus"
-          :size="15"
-        />
-      </button>
+    <div class="ask-sheet">
+      <header class="ask-header">
+        <div class="ask-heading">
+          <span class="assistant-label">{{ t('workspaceAssistant') }}</span>
+          <h2 :title="heading">
+            {{ heading }}
+          </h2>
+        </div>
+        <button
+          type="button"
+          class="icon-button"
+          :title="t('convNew')"
+          :aria-label="t('convNew')"
+          :disabled="busy || !vaultReady"
+          @click="startNew"
+        >
+          <ZzIcon name="plus" :size="15" />
+        </button>
 
-      <AskHistoryMenu
-        v-if="visible && !vaultLoading"
-        :key="currentId ?? ''"
-        :items="history"
-        :active-id="activeId"
-        :busy="busy"
-        :disabled="!vaultReady"
-        @load="refreshHistory"
-        @select="
-          (id) => {
-            question = '';
-            void select(id);
-          }
-        "
-        @rename="rename"
-        @remove="remove"
-        @clear="clearHistory"
+        <AskHistoryMenu
+          v-if="visible && !vaultLoading"
+          :key="currentId ?? ''"
+          :items="history"
+          :active-id="activeId"
+          :busy="busy"
+          :disabled="!vaultReady"
+          @load="refreshHistory"
+          @select="
+            (id) => {
+              question = '';
+              void select(id);
+            }
+          "
+          @rename="rename"
+          @remove="remove"
+          @clear="clearHistory"
+        />
+
+        <button
+          type="button"
+          class="close icon-button"
+          :title="t('askClose')"
+          :aria-label="t('askClose')"
+          @click="emit('close')"
+        >
+          <ZzIcon name="close" :size="15" />
+        </button>
+      </header>
+
+      <div v-if="storageRecovered && !recoveryDismissed" class="storage-notice" role="status">
+        <span>{{ t('convRecovered') }}</span>
+        <button
+          type="button"
+          class="icon-button"
+          :title="t('askClose')"
+          :aria-label="t('askClose')"
+          @click="recoveryDismissed = true"
+        >
+          <ZzIcon name="close" :size="13" />
+        </button>
+      </div>
+      <p v-if="storageUnavailable" class="storage-notice" role="status">
+        {{ t('convStorageUnavailable') }}
+      </p>
+      <p v-if="!configured && vault.hasVault && messages.length === 0" class="notice">
+        {{ t('askNoAiHint') }}
+      </p>
+
+      <AskThread
+        id="ask-sidebar-thread"
+        :key="activeId ?? ''"
+        :messages="messages"
+        :pending="pendingQuestion"
+        :streamed="streamed"
+        :stage="stage"
+        :cancelling="cancelling"
+        :configured="configured"
+        :has-vault="vault.hasVault"
+        :error="error ?? askError"
+        :retrieval="retrieval"
+        @open="onOpen"
       />
 
-      <button
-        type="button"
-        class="close icon-button"
-        :title="t('askClose')"
-        :aria-label="t('askClose')"
-        @click="emit('close')"
-      >
-        <ZzIcon
-          name="close"
-          :size="15"
-        />
-      </button>
-    </header>
-
-    <div
-      v-if="storageRecovered && !recoveryDismissed"
-      class="storage-notice"
-      role="status"
-    >
-      <span>{{ t('convRecovered') }}</span>
-      <button
-        type="button"
-        class="icon-button"
-        :title="t('askClose')"
-        :aria-label="t('askClose')"
-        @click="recoveryDismissed = true"
-      >
-        <ZzIcon
-          name="close"
-          :size="13"
-        />
-      </button>
+      <AskComposer
+        ref="composer"
+        v-model:question="question"
+        v-model:scope="scopeChoice"
+        v-model:include-code="includeCode"
+        :active-path="activePath"
+        :busy="busy"
+        :asking="asking"
+        :cancelling="cancelling"
+        :configured="configured"
+        :has-vault="vaultReady"
+        @submit="submit"
+        @stop="ask.cancel"
+      />
     </div>
-    <p
-      v-if="storageUnavailable"
-      class="storage-notice"
-      role="status"
-    >
-      {{ t('convStorageUnavailable') }}
-    </p>
-    <p
-      v-if="!configured && vault.hasVault && messages.length === 0"
-      class="notice"
-    >
-      {{ t('askNoAiHint') }}
-    </p>
-
-    <AskThread
-      id="ask-sidebar-thread"
-      :key="activeId ?? ''"
-      :messages="messages"
-      :pending="pendingQuestion"
-      :streamed="streamed"
-      :stage="stage"
-      :cancelling="cancelling"
-      :configured="configured"
-      :has-vault="vault.hasVault"
-      :error="error ?? askError"
-      @open="onOpen"
-    />
-
-    <AskComposer
-      ref="composer"
-      v-model:question="question"
-      v-model:scope="scopeChoice"
-      v-model:include-code="includeCode"
-      :active-path="activePath"
-      :busy="busy"
-      :asking="asking"
-      :cancelling="cancelling"
-      :configured="configured"
-      :has-vault="vaultReady"
-      @submit="submit"
-      @stop="ask.cancel"
-    />
   </aside>
 </template>
 

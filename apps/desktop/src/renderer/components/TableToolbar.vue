@@ -39,7 +39,8 @@ const buttons: { action: TableAction; label: Parameters<typeof t>[0]; text: stri
       type="button"
       :title="t(item.label)"
       :aria-label="t(item.label)"
-      @mousedown.prevent="emit('action', item.action)"
+      @mousedown.prevent
+      @click="emit('action', item.action)"
     >
       {{ item.text }}
     </button>
@@ -49,7 +50,8 @@ const buttons: { action: TableAction; label: Parameters<typeof t>[0]; text: stri
       class="danger"
       :title="t('tableDelete')"
       :aria-label="t('tableDelete')"
-      @mousedown.prevent="emit('action', 'deleteTable')"
+      @mousedown.prevent
+      @click="emit('action', 'deleteTable')"
     >
       ✕
     </button>

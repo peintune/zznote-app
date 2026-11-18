@@ -20,15 +20,9 @@ function openSource(source: (typeof sources.value)[number] | undefined): void {
 </script>
 
 <template>
-  <article
-    class="reply"
-    :data-status="message.status"
-  >
+  <article class="reply" :data-status="message.status">
     <template v-if="message.status !== 'done'">
-      <p
-        v-if="message.status === 'cancelled' && message.content"
-        class="answer partial"
-      >
+      <p v-if="message.status === 'cancelled' && message.content" class="answer partial">
         {{ message.content }}
       </p>
       <p class="mode-hint">
@@ -37,17 +31,11 @@ function openSource(source: (typeof sources.value)[number] | undefined): void {
     </template>
     <template v-else>
       <template v-if="meta?.mode === 'answer'">
-        <p
-          v-if="meta.degraded"
-          class="degraded"
-        >
+        <p v-if="meta.degraded" class="degraded">
           {{ t('askDegraded') }}
         </p>
         <p class="answer">
-          <template
-            v-for="(part, index) in parts"
-            :key="index"
-          >
+          <template v-for="(part, index) in parts" :key="index">
             <span v-if="part.text">{{ part.text }}</span>
             <button
               v-for="(cite, citeIndex) in part.cites"
@@ -63,64 +51,39 @@ function openSource(source: (typeof sources.value)[number] | undefined): void {
           </template>
         </p>
       </template>
-      <p
-        v-else
-        class="mode-hint"
-      >
+      <p v-else class="mode-hint">
         {{ t('askSearchOnlyHint', { count: String(sources.length) }) }}
       </p>
 
-      <p
-        v-if="sources.length === 0"
-        class="mode-hint"
-      >
+      <p v-if="sources.length === 0" class="mode-hint">
         {{ scoped ? t('askScopedEmpty') : t('askNoEvidence') }}
       </p>
 
-      <section
-        v-for="source in sources"
-        :key="source.index"
-        class="source"
-      >
-        <button
-          type="button"
-          class="source-head"
-          @click="openSource(source)"
-        >
+      <section v-for="source in sources" :key="source.index" class="source">
+        <button type="button" class="source-head" @click="openSource(source)">
           <span class="badge">{{ source.index }}</span>
           <span class="source-title">{{ source.title }}</span>
-          <span
-            class="source-path"
-            :title="source.path"
-          >{{ source.path }}</span>
+          <span class="source-path" :title="source.path">{{ source.path }}</span>
         </button>
-        <p class="source-text">
+        <p v-if="meta?.mode !== 'answer'" class="source-text">
           {{ source.snippet }}
         </p>
+        <details v-else class="source-preview">
+          <summary>{{ t('workspaceSnippet') }}</summary>
+          <p class="source-text">{{ source.snippet }}</p>
+        </details>
       </section>
 
-      <details
-        v-if="hops.length || timings || meta?.rewritten"
-        class="trace"
-      >
+      <details v-if="hops.length || timings || meta?.rewritten" class="trace">
         <summary>{{ t('askTrace') }}</summary>
-        <p
-          v-if="timings"
-          class="trace-timings"
-        >
+        <p v-if="timings" class="trace-timings">
           {{ formatTimings(timings, t) }}
         </p>
-        <p
-          v-if="meta?.rewritten"
-          class="trace-timings"
-        >
+        <p v-if="meta?.rewritten" class="trace-timings">
           {{ t('convRewritten', { question: meta.rewritten }) }}
         </p>
         <ul v-if="hops.length">
-          <li
-            v-for="hop in hops"
-            :key="hop.hop"
-          >
+          <li v-for="hop in hops" :key="hop.hop">
             {{ t('askTraceHop', { hop: String(hop.hop + 1), terms: hop.terms.join(' ') || '—' }) }}
             <span class="trace-count">
               {{

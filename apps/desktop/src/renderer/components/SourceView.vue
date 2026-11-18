@@ -45,7 +45,7 @@ defineExpose({ reveal, offsetOfLine });
 <template>
   <textarea
     ref="area"
-    class="source"
+    class="source resize-none"
     spellcheck="false"
     :value="modelValue"
     @input="emit('update:modelValue', ($event.target as HTMLTextAreaElement).value)"

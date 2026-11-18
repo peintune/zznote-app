@@ -52,7 +52,7 @@ export function applyAskEvent(state: AskProgress, event: AiAskEvent): AskProgres
         hop: event.hop,
         ...(event.phase === 'candidate'
           ? {
-              candidates: [...new Set([...previous.candidates, ...event.paths])].slice(0, 32),
+              candidates: [...new Set([...event.paths, ...previous.candidates])].slice(0, 32),
               candidateCount: event.total,
             }
           : { selected: [...new Set(event.paths)].slice(0, 32), selectedCount: event.total }),

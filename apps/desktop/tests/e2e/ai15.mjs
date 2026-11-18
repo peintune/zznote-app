@@ -113,7 +113,7 @@ try {
   });
   ({ app } = running);
   const { page } = running;
-  await page.locator('.sidebar-ask input').waitFor();
+  await page.getByRole('button', { name: 'AI 助手', exact: true }).waitFor();
   await page.waitForFunction(
     async (text) => {
       const result = await window.zz.ai.ask({ question: text, forceSearch: true });
@@ -142,13 +142,13 @@ try {
   assert.equal(saved.ok, true, JSON.stringify(saved));
 
   const aside = page.locator('.ask-sidebar');
-  const input = aside.locator('.search input');
+  const input = aside.locator('.search textarea');
   const completed = aside.locator('.reply[data-status="done"]');
   const list = () => page.evaluate(() => window.zz.ai.conversation.list({}));
   const history = aside.getByRole('button', { name: '问答历史', exact: true });
   await page.keyboard.press('Meta+j');
   await aside.waitFor();
-  await page.waitForFunction(() => document.activeElement.matches('.ask-sidebar .search input'));
+  await page.waitForFunction(() => document.activeElement.matches('.ask-sidebar .search textarea'));
   assert.equal(await page.getByRole('dialog').count(), 0);
   assert.equal(
     await aside.evaluate((element) => element.previousElementSibling?.matches('main.main')),
@@ -158,8 +158,9 @@ try {
   await aside.waitFor({ state: 'hidden' });
 
   // 左侧入口开新会话并自动提交。引用点开笔记后可继续在同一会话提问。
-  await page.locator('.sidebar-ask input').fill(question);
-  await page.locator('.sidebar-ask input').press('Enter');
+  await page.getByRole('button', { name: 'AI 助手', exact: true }).click();
+  await input.fill(question);
+  await input.press('Enter');
   await completed.first().locator('.cite').click();
   await page.locator('.tabbar .tab.active', { hasText: '霜见协议' }).waitFor();
   assert.equal(await aside.isVisible(), true);
@@ -167,6 +168,7 @@ try {
   assert.equal((await list()).data.length, 1);
   const first = (await list()).data[0];
 
+  await aside.locator('.scope-trigger').click();
   await aside.locator('.scope-bar .choice', { hasText: '只问这一篇' }).click();
   await input.fill(followUp);
   await input.press('Enter');
@@ -191,8 +193,9 @@ try {
   assert.equal(aborted, 1);
   assert.equal((await list()).data[0].messageCount, 6);
 
-  await page.locator('.sidebar-ask input').fill(secondQuestion);
-  await page.locator('.sidebar-ask input').press('Enter');
+  await aside.locator('[title="新建会话"]').click();
+  await input.fill(secondQuestion);
+  await input.press('Enter');
   await completed.first().locator('.cite').waitFor();
   const summaries = (await list()).data;
   assert.equal(summaries.length, 2);
@@ -203,7 +206,9 @@ try {
   await history.click();
   await aside.locator('.history-title', { hasText: question }).click();
   await aside.locator('.reply[data-status="cancelled"]').waitFor();
+  await aside.locator('.scope-trigger').click();
   assert.equal(await aside.locator('input[name="ask-scope"][value="file"]').isChecked(), true);
+  await aside.locator('.scope-trigger').click();
   await history.click();
   await aside
     .locator('.history-row', { hasText: question })

@@ -136,14 +136,14 @@ export function beginAsk(requestId: string | undefined, emit: AskEmit): AskSessi
       if (!requestId || controller.signal.aborted) return;
       const unique = new Set(event.paths);
       if (event.phase === 'candidate') for (const path of unique) candidates.add(path);
-      const paths = event.phase === 'candidate' ? candidates : unique;
+      const paths = [...unique].slice(-32);
       push({
         type: 'retrieval',
         requestId,
         phase: event.phase,
         hop: event.hop,
-        paths: [...paths].slice(0, 32),
-        total: paths.size,
+        paths,
+        total: event.phase === 'candidate' ? candidates.size : unique.size,
       });
     },
 

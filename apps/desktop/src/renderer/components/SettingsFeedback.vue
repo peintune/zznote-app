@@ -78,7 +78,7 @@ async function submit(): Promise<void> {
 
     <textarea
       v-model="content"
-      class="content"
+      class="content resize-none"
       rows="4"
       :placeholder="t('feedbackPlaceholder')"
       :disabled="busy"

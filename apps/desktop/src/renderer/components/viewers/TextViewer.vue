@@ -114,7 +114,7 @@ watch(
       <textarea
         v-if="editable"
         ref="area"
-        class="source"
+        class="source resize-none"
         spellcheck="false"
         :value="content"
         @input="onInput"
@@ -183,7 +183,7 @@ watch(
 
 /* 选区要有底色，但文字仍透明——否则选中时会出现重影 */
 .source::selection {
-  background: var(--zz-bg-selected);
+  background: var(--zz-bg-text-selection);
 }
 
 .meta {

@@ -19,7 +19,7 @@ import { useUiStore } from '../stores/ui';
 import { useVaultStore } from '../stores/vault';
 import ContextMenu from './ContextMenu.vue';
 import FileTreeNode from './FileTreeNode.vue';
-import SidebarAsk from './SidebarAsk.vue';
+import SidebarSearch from './SidebarSearch.vue';
 import SidebarFilter from './SidebarFilter.vue';
 import SidebarFooter from './SidebarFooter.vue';
 // 样式外置（见 styles/sidebar.css 顶部说明）。
@@ -41,8 +41,7 @@ const resize = useSidebarResize({
 
 const emit = defineEmits<{
   open: [path: string];
-  /** AI-10：侧栏顶部输入框回车，带着问题。 */
-  ask: [question: string];
+  search: [];
   import: [];
   /** ED-06：今日日记 / 快速记录 / 历史版本。 */
   daily: [];
@@ -107,8 +106,10 @@ async function onRevealCurrent(): Promise<void> {
     :style="{ width: `${ui.sidebarWidth}px` }"
     :class="{ resizing: resize.dragging.value }"
   >
-    <!-- 问笔记入口（AI-10）：没有笔记库时没有可问的东西，不显示。 -->
-    <SidebarAsk v-if="vault.hasVault" @ask="emit('ask', $event)" />
+    <div class="sidebar-heading">
+      <span>{{ t('workspaceNotes') }}</span>
+    </div>
+    <SidebarSearch v-if="vault.hasVault" @open="emit('search')" />
 
     <div class="header">
       <button class="icon-button" :title="t('treeNewNote')" @click="files.createNote('')">

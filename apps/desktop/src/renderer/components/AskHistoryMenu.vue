@@ -194,7 +194,7 @@ onScopeDispose(closeMenu);
         aria-labelledby="ask-history-heading"
         @cancel.prevent="closeAction"
       >
-        <form @submit.prevent="confirmAction">
+        <form novalidate @submit.prevent="confirmAction">
           <h2 id="ask-history-heading">
             {{
               t(

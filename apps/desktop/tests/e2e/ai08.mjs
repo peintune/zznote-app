@@ -83,8 +83,8 @@ const notice = await dialog.locator('.notice').count();
 check('有「未配置 AI」的说明', notice === 1);
 
 // ---- 3. 提问，得到检索结果 ----
-await dialog.locator('.search input').fill('签名证书放在哪里');
-await dialog.locator('.search input').press('Enter');
+await dialog.locator('.search textarea').fill('签名证书放在哪里');
+await dialog.locator('.search textarea').press('Enter');
 await page.waitForTimeout(3000);
 
 const modeHint = await dialog
@@ -128,7 +128,7 @@ check('Cmd+J 能关闭问答栏', !(await dialog.isVisible()));
 await page.keyboard.press('Meta+j');
 await page.waitForTimeout(600);
 check('再次 Cmd+J 能打开', await dialog.isVisible());
-await dialog.locator('.search input').focus();
+await dialog.locator('.search textarea').focus();
 await page.keyboard.press('Escape');
 await page.waitForTimeout(600);
 check('Esc 关闭面板', !(await dialog.isVisible()));

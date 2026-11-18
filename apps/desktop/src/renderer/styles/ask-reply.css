@@ -4,8 +4,8 @@
 
 .answer {
   margin: 0 0 var(--zz-space-3);
-  font-size: var(--zz-font-md);
-  line-height: 1.75;
+  font-size: 14px;
+  line-height: 1.85;
   color: var(--zz-text-primary);
   white-space: pre-wrap;
 }
@@ -20,7 +20,7 @@
   margin: 0 2px;
   padding: 0 4px;
   border-radius: 4px;
-  background: var(--zz-bg-canvas);
+  background: var(--zz-bg-selected);
   border: 1px solid var(--zz-border-subtle);
   font-size: var(--zz-font-xs);
   color: var(--zz-brand);
@@ -45,9 +45,8 @@
 }
 
 .source {
-  margin-bottom: var(--zz-space-3);
-  border: 1px solid var(--zz-border-subtle);
-  border-radius: var(--zz-radius-md);
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--zz-border-subtle);
   overflow: hidden;
 }
 
@@ -56,9 +55,9 @@
   align-items: center;
   gap: var(--zz-space-2);
   width: 100%;
-  padding: var(--zz-space-2) var(--zz-space-3);
+  padding: 7px 3px;
   text-align: left;
-  background: var(--zz-bg-canvas);
+  background: transparent;
 }
 
 .source-head:hover {
@@ -107,6 +106,15 @@
   white-space: pre-wrap;
   max-height: 140px;
   overflow: hidden;
+}
+
+.source-preview {
+  padding: 0 3px 7px;
+  font-size: var(--zz-font-xs);
+  color: var(--zz-text-secondary);
+}
+.source-preview summary {
+  cursor: pointer;
 }
 
 .trace {

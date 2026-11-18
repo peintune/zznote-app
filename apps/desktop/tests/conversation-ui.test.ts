@@ -64,6 +64,36 @@ afterEach(() => {
 });
 
 describe('问答会话界面', () => {
+  it('提问后刷新会话失败时清除无归属轨迹，不挂到旧回答上', async () => {
+    const { state, conversation, ask, emitProgress } = setup();
+    await state.select('saved');
+    state.messages.value.push({
+      id: 2,
+      role: 'assistant',
+      status: 'done',
+      content: '以前的回答',
+      scope: null,
+      sources: [],
+      meta: null,
+      createdAt: 1,
+    });
+    conversation.get.mockRejectedValueOnce(new Error('read failed'));
+    ask.mockImplementationOnce(async (input) => {
+      emitProgress({
+        type: 'retrieval',
+        requestId: input.requestId,
+        phase: 'candidate',
+        hop: 0,
+        paths: ['新文件.md'],
+        total: 1,
+      });
+      return ok({});
+    });
+    await state.send('新问题');
+    expect(state.messages.value.at(-1)?.content).toBe('以前的回答');
+    expect(state.ask.retrieval.value.candidates).toEqual([]);
+    expect(state.error.value).toBeTruthy();
+  });
   it('恢复上一次的范围选项，无当前笔记时保存实际回退后的范围', async () => {
     const { state, activePath, ask } = setup();
     await state.select('saved');

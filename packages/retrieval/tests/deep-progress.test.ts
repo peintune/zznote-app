@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -66,4 +66,36 @@ it('已取消的请求不发出新的文件进度', async () => {
     }),
   ).rejects.toThrow();
   expect(events).toEqual([]);
+});
+
+it('图谱扩展裁剪候选时，最终证据仍全部计入实际候选轨迹', async () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'zz-graph-progress-'));
+  roots.push(root);
+  mkdirSync(path.join(root, '甲'));
+  mkdirSync(path.join(root, '乙'));
+  writeFileSync(path.join(root, '起点.md'), '# 起点\n\n起点是任务入口。');
+  writeFileSync(path.join(root, '甲/同名.md'), '# 同名\n\n[[起点]] 的联动处理。');
+  writeFileSync(path.join(root, '乙/同名.md'), '# 同名\n\n同名条目的额外说明。');
+  const indexer = new VaultIndexer({ vaultRoot: root });
+  await indexer.reindexAll();
+  const retriever = new DeepRetriever(
+    indexer,
+    async (input) => ({
+      items: input.candidates.map((c) => ({ id: c.id, score: 0.9, role: 'bridge' })),
+      sufficient: false,
+      missing: '',
+      inputTokens: 0,
+    }),
+    { segment: segmentTerms, stopwords: new Set() },
+  );
+  const events: { phase: string; paths: string[] }[] = [];
+  const result = await retriever.retrieve('起点', {
+    budget: { hop0Candidates: 1, expandTerms: 0, maxCandidatesPerHop: 1, maxHops: 1 },
+    ablations: { finalRescore: false },
+    onProgress: (event) => events.push(event),
+  });
+  expect(result.evidence.map((e) => e.path)).toContain('甲/同名.md');
+  expect(result.evidence.map((e) => e.path)).toContain('乙/同名.md');
+  const candidates = new Set(events.filter((e) => e.phase === 'candidate').flatMap((e) => e.paths));
+  for (const item of result.evidence) expect(candidates.has(item.path), item.path).toBe(true);
 });

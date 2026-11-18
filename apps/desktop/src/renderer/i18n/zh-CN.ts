@@ -19,7 +19,7 @@ export const zhCN = {
   ...askProgressMessages,
   ...conversationMessages,
   ...aiJudgeMessages,
-    appName: '知周AI笔记',
+  appName: '知周AI笔记',
   welcomeTitle: '知周AI笔记',
   welcomeHint: '本地优先的 Markdown 笔记应用',
   statusReady: '安全基线已就绪',
@@ -108,8 +108,6 @@ export const zhCN = {
   askTraceHop: '第 {hop} 跳：{terms}',
   askTraceCount: '候选 {candidates} · 新增 {added}',
   askShortcut: '问笔记',
-  askSidebarPlaceholder: '问笔记…',
-  askSidebarTitle: '在笔记里提问或查找（{shortcut}）',
 
   // 相关笔记（AI-07）
   panelRelated: '相关',

@@ -38,6 +38,17 @@
   padding: 0 var(--zz-space-2) 0 var(--zz-space-1);
 }
 
+.sidebar-heading {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 16px;
+  font-family: var(--zz-font-heading);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--zz-text-primary);
+}
+
 .zz-sidebar .spacer {
   flex: 1;
 }

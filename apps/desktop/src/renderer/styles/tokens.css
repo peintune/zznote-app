@@ -249,3 +249,17 @@ button:disabled {
 ::-webkit-scrollbar-track {
   background: transparent;
 }
+
+/* UI-08: standards-based scrollbar styling and fixed editor geometry. */
+html {
+  scrollbar-color: var(--zz-border-default) transparent;
+  scrollbar-width: thin;
+}
+.resize-none {
+  resize: none;
+}
+@media (forced-colors: active) {
+  html {
+    scrollbar-color: auto;
+  }
+}

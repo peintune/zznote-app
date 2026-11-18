@@ -1,0 +1,19 @@
+{
+  "profile": "product-admin",
+  "sourceRoots": ["apps/desktop/src/renderer"],
+  "locale": "zh-CN",
+  "canonicalMap": "UX-CONTRACT.md",
+  "requiredCapabilities": ["Select/Listbox", "Form", "Scrollbar", "CRUD"],
+  "ownership": { "Select/Listbox": "native" },
+  "requiredCommands": ["check", "unit", "build", "e2e"],
+  "commands": {
+    "check": "pnpm check",
+    "unit": "pnpm test",
+    "build": "pnpm build",
+    "e2e": "node apps/desktop/tests/e2e/ui08.mjs"
+  },
+  "evidence": {
+    "crudFullFlow": "apps/desktop/tests/e2e/ai15.mjs",
+    "failurePaths": "apps/desktop/tests/conversation-ui.test.ts"
+  }
+}

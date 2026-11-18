@@ -80,7 +80,6 @@ onMounted(async () => {
         <h2>{{ t('settingsAppearance') }}</h2>
 
         <SettingsAppearance />
-
       </section>
 
       <section v-else-if="active === 'account'">

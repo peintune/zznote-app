@@ -4,7 +4,7 @@
  * 覆盖范围（每条都对应一个真实反馈）：
  * 1. 不同文件类型有不同颜色 + 不同图标；
  * 2. 保存不再报 `An object could not be cloned.`（Proxy 被交给 IPC）；
- * 3. 标题栏没有按钮，侧栏开关在左下角悬浮；
+ * 3. 标题栏只有 AI 入口，侧栏开关在左下角悬浮；
  * 4. 标题栏没有设置按钮；
  * 5. 笔记里的图片能真正加载（相对路径必须映射到 vault 域）；
  * 6. 编辑器模式按钮是中文（不再是 WYSIWYG）；
@@ -206,9 +206,13 @@ await page.waitForTimeout(1200);
 const jsDisk = readFileSync(path.join(vault, 'sample.js'), 'utf8');
 check('代码文件能保存', jsDisk.includes('保存代码'), JSON.stringify(jsDisk.slice(-25)));
 
-// ---- 8. 标题栏无按钮，左下角有悬浮开关 ----
+// ---- 8. 标题栏只有 AI 入口，左下角有悬浮开关 ----
 const titleBtns = await page.locator('.titlebar button').count();
-check('标题栏没有按钮', titleBtns === 0, `${titleBtns} 个`);
+check(
+  '标题栏只有 AI 入口',
+  titleBtns === 1 && (await page.locator('.titlebar .ai-toggle').count()) === 1,
+  `${titleBtns} 个`,
+);
 // 收起侧栏后出现悬浮按钮
 await page.evaluate(() =>
   localStorage.setItem('zznote.ui', JSON.stringify({ sidebarVisible: false })),

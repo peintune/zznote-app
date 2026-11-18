@@ -125,7 +125,13 @@ export function useConversation({ vaultId, vaultLoading, activePath }: Conversat
         activeId.value = id;
         await ask.submit(text, id, scope);
         if (!current()) return;
-        const details = await unwrap(window.zz.ai.conversation.get({ id }));
+        let details: Conversation;
+        try {
+          details = await unwrap(window.zz.ai.conversation.get({ id }));
+        } catch (caught) {
+          if (current()) ask.reset();
+          throw caught;
+        }
         if (current()) applyDetails(details);
       } finally {
         if (current()) pendingQuestion.value = null;

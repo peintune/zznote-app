@@ -262,8 +262,8 @@ check('新提问期间没有收到旧请求的事件', foreign === 0, `${foreign
 await page.keyboard.press('Meta+j');
 await page.waitForSelector('.ask-sidebar', { timeout: 5000 });
 const dialog = page.locator('.ask-sidebar');
-await dialog.locator('.search input').fill('霜见协议握手为什么超时');
-await dialog.locator('.search input').press('Enter');
+await dialog.locator('.search textarea').fill('霜见协议握手为什么超时');
+await dialog.locator('.search textarea').press('Enter');
 
 await page.waitForSelector('.ask-sidebar .answer.streaming', { timeout: 15000 });
 const partial = await dialog.locator('.answer.streaming').innerText();
@@ -301,14 +301,14 @@ await page.waitForTimeout(300);
 await page.keyboard.press('Meta+j');
 await page.waitForSelector('.ask-sidebar', { timeout: 5000 });
 await dialog.locator('[title="新建会话"]').click();
-await dialog.locator('.search input').fill('第一问：握手为什么超时');
-await dialog.locator('.search input').press('Enter');
+await dialog.locator('.search textarea').fill('第一问：握手为什么超时');
+await dialog.locator('.search textarea').press('Enter');
 await page.waitForSelector('.ask-sidebar .answer.streaming', { timeout: 15000 });
 // 第一问还在流式输出时，点「停止」再问第二问。
 await dialog.locator('button.stop').click();
 await dialog.locator('button.stop').waitFor({ state: 'detached' });
-await dialog.locator('.search input').fill('第二问：冰线多少秒');
-await dialog.locator('.search input').press('Enter');
+await dialog.locator('.search textarea').fill('第二问：冰线多少秒');
+await dialog.locator('.search textarea').press('Enter');
 await page.waitForSelector('.ask-sidebar .answer:not(.streaming)', { timeout: 15000 });
 const finalAnswer = await dialog.locator('.reply[data-status="done"] .answer').last().innerText();
 check(
@@ -326,8 +326,8 @@ await page.keyboard.press('Meta+j');
 await page.waitForSelector('.ask-sidebar', { timeout: 5000 });
 await dialog.locator('[title="新建会话"]').click();
 const abortedBeforeUi = state.generateAborted;
-await dialog.locator('.search input').fill('霜见协议握手为什么超时');
-await dialog.locator('.search input').press('Enter');
+await dialog.locator('.search textarea').fill('霜见协议握手为什么超时');
+await dialog.locator('.search textarea').press('Enter');
 await page.waitForSelector('.ask-sidebar .answer.streaming', { timeout: 15000 });
 await dialog.locator('button.stop').click();
 await page.waitForTimeout(1000);

@@ -16,6 +16,8 @@ describe('实时检索事件', () => {
       ['../甲.md'],
       ['/tmp/甲.md'],
       ['a\\b.md'],
+      ['C:/private/note.md'],
+      ['note\u0000.md'],
       Array(33).fill('甲.md'),
       ['x'.repeat(4097)],
     ]) {

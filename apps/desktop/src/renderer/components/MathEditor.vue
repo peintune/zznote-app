@@ -109,7 +109,7 @@ function onKeydown(event: KeyboardEvent): void {
     <textarea
       ref="input"
       v-model="draft"
-      class="source"
+      class="source resize-none"
       :rows="props.kind === 'block' ? 4 : 2"
       spellcheck="false"
       :placeholder="t('mathPlaceholder')"
