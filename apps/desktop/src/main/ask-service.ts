@@ -29,7 +29,7 @@
  * 但**必须让用户看清是哪一档**——把检索结果伪装成「AI 回答」是欺骗。
  */
 
-import { askNotes, type CitationSource } from '@zznote/ai';
+import { askNotes, scoreWithSystemOne, type CitationSource } from '@zznote/ai';
 import {
   DOCUMENT_KINDS,
   VaultIndexer,
@@ -40,9 +40,10 @@ import {
 } from '@zznote/index';
 import { DeepRetriever } from '@zznote/retrieval';
 
-import { generateText, hasAiProvider } from './ai-service';
+import { generateText, hasAiProvider, systemOneTarget } from './ai-service';
 import { beginAsk, type AskEmit, type AskTimings } from './ask-session';
 import { createAiJudge } from './retrieval/ai-judge';
+import { SYSTEMONE_THRESHOLD, createSystemOneJudge } from './retrieval/systemone-judge';
 
 /** 一次提问的结果（IPC 契约见 `shared/ipc.ts` 的 `ai.ask`）。 */
 export interface AskOutcome {
@@ -239,21 +240,43 @@ export async function ask(
       不再逐个等超时），挂在实例上才不会把上一次提问的故障带进这一次。
       判定走 `judge` 用途：`routing.judge` 可以指向便宜模型，这是省钱的关键。
     */
-    const judge = createAiJudge({
-      generate: (messages, generateOptions) =>
-        session.trackJudge(() =>
-          generateText(messages, 'judge', {
-            ...generateOptions,
-            // 用户取消时判定请求也要停，否则取消后还在后台烧 token。
-            signal: session.signal,
-          }),
-        ),
-    });
+    /*
+      判定器按判定服务的**类型**二选一（AI-14）：
+      - `systemone`（JEV）：专用打分接口，只回 0–1 的分数；
+      - 其余：聊天模型按 `judge_evidence` 预设输出 JSON。
+      两者满足同一个 `JudgeFn`，检索层不知道区别。
+    */
+    const jev = await systemOneTarget();
+    const judge = jev
+      ? createSystemOneJudge({
+          target: jev,
+          // 与聊天判定一样计入「判定耗时」、推送「正在判定」阶段，并随取消中断。
+          score: (scoreOptions) =>
+            session.trackJudge(() =>
+              scoreWithSystemOne({ ...scoreOptions, signal: session.signal }),
+            ),
+        })
+      : createAiJudge({
+          generate: (messages, generateOptions) =>
+            session.trackJudge(() =>
+              generateText(messages, 'judge', {
+                ...generateOptions,
+                // 用户取消时判定请求也要停，否则取消后还在后台烧 token。
+                signal: session.signal,
+              }),
+            ),
+        });
     const retriever = new DeepRetriever(indexer, judge, SEGMENTER);
     const result = await askNotes(trimmed, {
       // `DeepRetriever.retrieve` 多一个 options 参数；`askNotes` 只传问题。
       retriever: {
-        retrieve: (q) => retriever.retrieve(q, { signal: session.signal, scope: searchScope }),
+        retrieve: (q) =>
+          retriever.retrieve(q, {
+            signal: session.signal,
+            scope: searchScope,
+            // JEV 的分数与聊天判定的分数不是一个量纲：入选门槛按判定器取（用户定为 0.5）。
+            ...(jev ? { budget: { threshold: SYSTEMONE_THRESHOLD } } : {}),
+          }),
       },
       generate: (messages) => {
         // 检索结束、开始生成：界面据此从「正在检索」切到「正在生成」。

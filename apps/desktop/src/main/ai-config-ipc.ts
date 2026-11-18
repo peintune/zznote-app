@@ -24,6 +24,8 @@
 import type { IpcInput, IpcOutput } from '@zznote/shared';
 import { ZZ_ERROR_CODES, ZzError } from '@zznote/shared';
 
+import { probeSystemOne } from '@zznote/ai';
+
 import { aiSettings } from './ai-service';
 import { handleIpc } from './ipc';
 
@@ -47,6 +49,7 @@ export function aiGetSettings(): IpcOutput<'ai.getSettings'> {
       model: provider.model,
       stream: provider.stream,
       timeout: provider.timeout,
+      kind: provider.kind,
       hasKey: provider.hasKey,
     })),
     routing: pub.routing,
@@ -92,9 +95,48 @@ export async function aiSetRouting(
   return { revision: pub.revision };
 }
 
+/**
+ * 连接测试（AI-14）：只测已保存的判定服务。
+ *
+ * 取凭据走 `credentials()`，所以地址与密钥都在主进程里配对，renderer 传不进来。
+ * 聊天服务不在这里测——那条路径有自己的错误展示，且测试它要真的生成一段文字。
+ */
+export async function aiTestProvider(
+  input: IpcInput<'ai.testProvider'>,
+): Promise<IpcOutput<'ai.testProvider'>> {
+  const settings = requireSettings();
+  const provider = settings.public().providers.find((item) => item.id === input.id);
+  if (!provider) {
+    throw new ZzError(ZZ_ERROR_CODES.ZZ_INVALID_INPUT, '没有找到这个服务，请重新打开设置。');
+  }
+  if (provider.kind !== 'systemone') {
+    throw new ZzError(ZZ_ERROR_CODES.ZZ_INVALID_INPUT, '只有判定服务支持连接测试。');
+  }
+
+  const started = Date.now();
+  try {
+    const { service, key } = await settings.credentialsFor(provider.id);
+    const result = await probeSystemOne({
+      endpoint: service.endpoint,
+      model: service.model,
+      key,
+      timeout: service.timeout,
+    });
+    return { ok: result.ok, message: result.message, ms: Date.now() - started };
+  } catch (caught) {
+    // 取不到密钥（没填、解不开）：这是用户能处理的配置问题，原因本身就是给用户看的。
+    return {
+      ok: false,
+      message: caught instanceof Error ? caught.message : '无法读取服务配置。',
+      ms: Date.now() - started,
+    };
+  }
+}
+
 export const aiConfigHandlers = {
   'ai.getSettings': (raw: unknown) => handleIpc('ai.getSettings', raw, aiGetSettings),
   'ai.saveProvider': (raw: unknown) => handleIpc('ai.saveProvider', raw, aiSaveProvider),
+  'ai.testProvider': (raw: unknown) => handleIpc('ai.testProvider', raw, aiTestProvider),
   'ai.removeProvider': (raw: unknown) => handleIpc('ai.removeProvider', raw, aiRemoveProvider),
   'ai.setRouting': (raw: unknown) => handleIpc('ai.setRouting', raw, aiSetRouting),
 };

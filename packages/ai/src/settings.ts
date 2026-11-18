@@ -20,37 +20,34 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import { resolveEndpoint } from './endpoint';
 import { HOSTED_PROVIDER_ID, HOSTED_SERVICE } from './hosted';
+import {
+  PURPOSES,
+  canServe,
+  validateKey,
+  validateProvider,
+  withKind,
+  type ProviderConfig,
+  type PublicSettings,
+  type Purpose,
+  type SafeStorageLike,
+} from './provider-config';
 
-/** 用途分档（手册 07）。每档有独立的默认模型与参数。 */
-export const PURPOSES = ['chat', 'judge', 'complete', 'organize'] as const;
-export type Purpose = (typeof PURPOSES)[number];
-
-/** 一个 provider 的配置（不含密钥）。 */
-export interface ProviderConfig {
-  /** 用户可读的标识。 */
-  id: string;
-  /** 展示名（`DeepSeek` / `本地 Ollama`）。 */
-  label: string;
-  /** 规范化后的完整端点。 */
-  endpoint: string;
-  model: string;
-  /** 是否流式。 */
-  stream: boolean;
-  /** 总超时（秒）。 */
-  timeout: number;
-}
-
-/** 加密存储的最小接口（Electron `safeStorage` 的子集，便于测试替身）。 */
-export interface SafeStorageLike {
-  /** 系统安全后端是否真的可用。Linux 的 `basic_text` 不算。 */
-  isEncryptionAvailable(): boolean | Promise<boolean>;
-  /** 后端名（可选，用于识别 `basic_text`）。 */
-  getSelectedStorageBackend?(): string;
-  encryptString(plain: string): Buffer;
-  decryptString(encrypted: Buffer): string;
-}
+// 外部一直从 './settings' 导入这些名字；拆文件不该让调用方跟着改。
+export {
+  PROVIDER_KINDS,
+  PURPOSES,
+  canServe,
+  validateKey,
+  validateProvider,
+} from './provider-config';
+export type {
+  ProviderConfig,
+  ProviderKind,
+  PublicSettings,
+  Purpose,
+  SafeStorageLike,
+} from './provider-config';
 
 /** 持久化到磁盘的形状（**含** `encryptedKey`，永不外泄）。 */
 interface StoredSettings {
@@ -58,72 +55,6 @@ interface StoredSettings {
   providers: (ProviderConfig & { encryptedKey?: string })[];
   /** 用途 → provider id 的映射。 */
   routing: Record<Purpose, string>;
-}
-
-/** 对外可见的形状（**不含**密钥）。 */
-export interface PublicSettings {
-  revision: number;
-  providers: (ProviderConfig & { hasKey: boolean })[];
-  routing: Record<Purpose, string>;
-  /** 系统安全存储是否可用；不可用时界面要提示「只能本次运行保存密钥」。 */
-  secure: boolean;
-  /** 读取配置文件时的错误（有值时界面应提示重新保存）。 */
-  error: string;
-}
-
-/** 校验并规范化一个 provider 配置。 */
-export function validateProvider(input: {
-  id?: unknown;
-  label?: unknown;
-  endpoint?: unknown;
-  model?: unknown;
-  stream?: unknown;
-  timeout?: unknown;
-}): ProviderConfig {
-  const endpoint = resolveEndpoint(String(input.endpoint ?? ''));
-  const model = typeof input.model === 'string' ? input.model.trim() : '';
-  if (model === '' || model.length > 200) {
-    throw new Error('请输入 1–200 字的模型名称。');
-  }
-  const timeout = Number(input.timeout);
-  if (!Number.isInteger(timeout) || timeout < 30 || timeout > 600) {
-    throw new Error('总超时应为 30–600 秒。');
-  }
-  if (typeof input.stream !== 'boolean') throw new Error('响应模式无效。');
-
-  // `hosted` 是托管路由的保留 id（AI-02）：用户建的 provider 用它会与
-  // 托管路由冲突（路由表指向它时到底是用户的还是平台的？）。
-  const id = typeof input.id === 'string' && input.id !== '' ? input.id.slice(0, 64) : 'default';
-  if (id === 'hosted') throw new Error('该 id 为内置 AI 保留，请换一个。');
-  const label =
-    typeof input.label === 'string' && input.label.trim() !== ''
-      ? input.label.trim().slice(0, 80)
-      : id;
-
-  return { id, label, endpoint, model, stream: input.stream, timeout };
-}
-
-/** 校验密钥格式（不发出去之前就挡下明显的垃圾）。 */
-export function validateKey(key: unknown): string {
-  if (typeof key !== 'string' || key.length > 4096 || hasControlChar(key)) {
-    throw new Error('API 密钥格式无效。');
-  }
-  return key;
-}
-
-/**
- * 是否含控制字符。
- *
- * 用逐字符判断而不是 `/[\x00-\x1f\x7f]/`：后者会被 ESLint 的 `no-control-regex`
- * 拦下，而这条规则的用意正是「别在正则里写不可见字符」——这里照它的意思做。
- * 控制字符必须拒绝：它们能用于 HTTP header 注入（`\r\n`）。
- */
-function hasControlChar(value: string): boolean {
-  for (const char of value) {
-    const code = char.codePointAt(0) ?? 0;
-    if (code < 0x20 || code === 0x7f) return true;
-  }
-  return false;
 }
 
 /**
@@ -157,7 +88,7 @@ export class AiSettings {
       this.value = {
         revision: typeof raw.revision === 'number' ? raw.revision : 1,
         providers: Array.isArray(raw.providers)
-          ? (raw.providers as StoredSettings['providers'])
+          ? (raw.providers as StoredSettings['providers']).map(withKind)
           : [],
         routing: {
           chat: raw.routing?.chat ?? '',
@@ -220,6 +151,11 @@ export class AiSettings {
       const next = validateProvider(input.provider);
       const others = this.value.providers.filter((provider) => provider.id !== next.id);
       const existing = this.value.providers.find((provider) => provider.id === next.id);
+      // 编辑已有服务不能改它的协议：路由表按旧协议放行过它，悄悄换掉会让
+      // 「回答用的服务」变成只会打分的服务。要换协议就删了重建。
+      if (existing && existing.kind !== next.kind) {
+        throw new Error('不能修改已有服务的类型，请删除后重新添加。');
+      }
 
       let sessionKey = this.sessionKeys.get(next.id) ?? '';
       let encryptedKey = input.clearKey ? undefined : existing?.encryptedKey;
@@ -249,7 +185,7 @@ export class AiSettings {
         revision: this.value.revision + 1,
         providers: [...others, stored],
         // 新 provider 若是第一个，顺手把它设成所有用途的默认。
-        routing: this.reconcileRouting({ ...this.value.routing }, others.length === 0, next.id),
+        routing: this.reconcileRouting({ ...this.value.routing }, others, next),
       };
 
       await this.persist();
@@ -275,6 +211,10 @@ export class AiSettings {
         ) {
           throw new Error(`用途 ${purpose} 指向了不存在的服务。`);
         }
+        const target = this.value.providers.find((provider) => provider.id === id);
+        if (target?.kind === 'systemone' && purpose !== 'judge') {
+          throw new Error('判定服务只能用于「证据判定」，不能生成回答、补全或整理。');
+        }
         next[purpose] = id;
       }
       this.value = { ...this.value, revision: this.value.revision + 1, routing: next };
@@ -289,7 +229,9 @@ export class AiSettings {
       const providers = this.value.providers.filter((provider) => provider.id !== id);
       const routing = { ...this.value.routing };
       for (const purpose of PURPOSES) {
-        if (routing[purpose] === id) routing[purpose] = providers[0]?.id ?? '';
+        if (routing[purpose] === id) {
+          routing[purpose] = providers.find((item) => canServe(item, purpose))?.id ?? '';
+        }
       }
       this.value = { revision: this.value.revision + 1, providers, routing };
       this.sessionKeys.delete(id);
@@ -308,9 +250,18 @@ export class AiSettings {
     purpose: Purpose = 'chat',
     hostedToken?: string,
   ): Promise<{ service: ProviderConfig; key: string }> {
-    const id =
-      this.value.routing[purpose] || this.value.routing.chat || this.value.providers[0]?.id;
+    return this.credentialsFor(this.resolveId(purpose), hostedToken);
+  }
 
+  /**
+   * 按 id 取服务与密钥。`credentials(purpose)` 是它加一步「用途 → id」。
+   *
+   * 单独公开给连接测试用：测试要对准**某一个**已保存的服务，不能被路由表带到别处。
+   */
+  async credentialsFor(
+    id: string | undefined,
+    hostedToken?: string,
+  ): Promise<{ service: ProviderConfig; key: string }> {
     // 托管路由（AI-02）：provider 表里没有它，service 是固定的，鉴权用会话 token。
     // token 每次由调用方传（account-service 管），**不落盘**——存了会在登出后仍被使用。
     if (id === HOSTED_PROVIDER_ID) {
@@ -323,6 +274,7 @@ export class AiSettings {
           model: HOSTED_SERVICE.model,
           stream: HOSTED_SERVICE.stream,
           timeout: HOSTED_SERVICE.timeout,
+          kind: 'chat',
         },
         key: hostedToken,
       };
@@ -356,22 +308,58 @@ export class AiSettings {
       model: provider.model,
       stream: provider.stream,
       timeout: provider.timeout,
+      kind: provider.kind,
     };
     return { service, key };
   }
 
-  /** 路由表里指向已删除 provider 的项要修掉，否则取凭据时会拿到空。 */
+  /**
+   * 一个用途最终用哪个服务的 id。
+   *
+   * 顺序：该用途的路由 → `chat` 的路由 → 第一个**能承担该用途**的服务。
+   * 判定服务（`systemone`）只会出现在 `judge` 的结果里：回退链上
+   * 它不能顶替回答，否则「回答」会被发去一个只会打分的接口。
+   */
+  private resolveId(purpose: Purpose): string | undefined {
+    for (const candidate of [this.value.routing[purpose], this.value.routing.chat]) {
+      if (!candidate) continue;
+      // 内置托管不在 providers 表里，是生成用途的合法目标。
+      if (candidate === HOSTED_PROVIDER_ID) return candidate;
+      const provider = this.value.providers.find((item) => item.id === candidate);
+      if (provider && canServe(provider, purpose)) return provider.id;
+    }
+    return this.value.providers.find((item) => canServe(item, purpose))?.id;
+  }
+
+  /**
+   * 保存服务后修路由表。
+   *
+   * - 第一个**生成类**服务：设成所有生成用途的默认，`judge` 也跟随它
+   *   （「只配一个服务」是最常见的用法）；
+   * - `systemone` 服务：绝不占生成用途；只在 `judge` **没有指向 systemone** 时
+   *   才把 `judge` 指向它——它是为判定而生的，但不覆盖用户已选的另一个判定服务。
+   */
   private reconcileRouting(
     routing: Record<Purpose, string>,
-    firstProvider: boolean,
-    id: string,
+    others: ProviderConfig[],
+    saved: ProviderConfig,
   ): Record<Purpose, string> {
-    if (firstProvider) {
-      for (const purpose of PURPOSES) routing[purpose] = id;
+    if (saved.kind === 'systemone') {
+      const current = others.find((item) => item.id === routing.judge);
+      if (current?.kind !== 'systemone') routing.judge = saved.id;
       return routing;
     }
+    const hadChat = others.some((item) => item.kind === 'chat');
     for (const purpose of PURPOSES) {
-      if (routing[purpose] === '') routing[purpose] = id;
+      if (routing[purpose] === '') routing[purpose] = saved.id;
+    }
+    if (!hadChat) {
+      // 第一个生成类服务：生成用途全部指向它；judge 若已指向判定服务则保留。
+      for (const purpose of PURPOSES) {
+        const holder = others.find((item) => item.id === routing[purpose]);
+        if (purpose === 'judge' && holder?.kind === 'systemone') continue;
+        routing[purpose] = saved.id;
+      }
     }
     return routing;
   }

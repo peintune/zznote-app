@@ -7,12 +7,14 @@
  * 新增文案的规矩：先在这里加 key，再用 `t('key')` 取；组件里不出现中文字面量。
  */
 
+import { aiJudgeMessages } from './zh-CN-ai';
 import { askProgressMessages } from './zh-CN-ask';
 import { editorElementMessages } from './zh-CN-editor';
 
 export const zhCN = {
   ...editorElementMessages,
   ...askProgressMessages,
+  ...aiJudgeMessages,
   // 应用与托盘
   appName: '知周AI笔记',
   welcomeTitle: '知周AI笔记',

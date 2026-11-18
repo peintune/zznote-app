@@ -143,6 +143,9 @@ export interface ZzBridge {
     removeProvider(
       input: IpcInput<'ai.removeProvider'>,
     ): Promise<IpcResult<IpcOutput<'ai.removeProvider'>>>;
+    testProvider(
+      input: IpcInput<'ai.testProvider'>,
+    ): Promise<IpcResult<IpcOutput<'ai.testProvider'>>>;
     setRouting(input: IpcInput<'ai.setRouting'>): Promise<IpcResult<IpcOutput<'ai.setRouting'>>>;
   };
 }

@@ -63,3 +63,43 @@ export function resolveEndpoint(value: string | URL): string {
 
   return url.toString();
 }
+
+/**
+ * 把用户输入的地址规范成 JEV 判定接口 `…/systemone`（AI-14）。
+ *
+ * 安全规则与 `resolveEndpoint` 完全一致（同一把 Key 会发到这个地址），
+ * 只有路径补全不同：
+ * - `https://gw.example.com/v1`            → `.../v1/systemone`
+ * - `https://gw.example.com`               → `.../v1/systemone`
+ * - `https://gw.example.com/v1/systemone`  → 原样
+ *
+ * 用户若把聊天地址（`…/chat/completions`）粘了过来，直接拒绝而不是替他改写：
+ * 那说明他把判定服务当聊天服务了，静默改写会让他以为两者是同一个东西。
+ */
+export function resolveSystemOneEndpoint(value: string | URL): string {
+  let url: URL;
+  try {
+    url = new URL(typeof value === 'string' ? value.trim() : value);
+  } catch {
+    throw new EndpointError('请输入判定服务的完整 HTTPS 地址或基础地址。');
+  }
+
+  const loopback = LOOPBACK.has(url.hostname);
+  const protocolOk = url.protocol === 'https:' || (url.protocol === 'http:' && loopback);
+  if (!protocolOk || url.username || url.password || url.search || url.hash) {
+    throw new EndpointError(
+      '服务地址需要 HTTPS（仅本机地址允许 HTTP）。地址不能包含账号、查询参数或片段。',
+    );
+  }
+
+  const route = url.pathname.replace(/\/+$/, '');
+  if (/\/chat\/completions?$/.test(route)) {
+    throw new EndpointError('判定服务不是聊天接口，请填基础地址（如 https://host/v1）。');
+  }
+  if (!route) {
+    url.pathname = '/v1/systemone';
+  } else if (!/\/systemone$/.test(route)) {
+    url.pathname = `${route}/systemone`;
+  }
+  return url.toString();
+}

@@ -7,6 +7,9 @@
 
 import { z } from 'zod';
 
+/** 服务协议（AI-14）：`chat` 是 OpenAI 兼容聊天接口，`systemone` 是 JEV 判定接口。 */
+export const ProviderKindSchema = z.enum(['chat', 'systemone']);
+
 /** 一次提问里各阶段的耗时（毫秒）。没发生的阶段为 null。 */
 const AskTimingsSchema = z
   .object({
@@ -166,6 +169,7 @@ export const AI_CONTRACTS = {
               model: z.string(),
               stream: z.boolean(),
               timeout: z.number().int(),
+              kind: ProviderKindSchema,
               /** 是否已存过密钥（**不含密钥本身**）。 */
               hasKey: z.boolean(),
             })
@@ -197,6 +201,8 @@ export const AI_CONTRACTS = {
             model: z.string().min(1).max(200),
             stream: z.boolean(),
             timeout: z.number().int().min(30).max(600),
+            /** 缺省 = `chat`。已有服务不能改类型。 */
+            kind: ProviderKindSchema.optional(),
           })
           .strict(),
         /** 新密钥。**只进不出**，空串表示不改。 */
@@ -209,6 +215,26 @@ export const AI_CONTRACTS = {
       })
       .strict(),
     output: z.object({ revision: z.number().int() }).strict(),
+  },
+  /*
+    连接测试（AI-14）。
+
+    只测**已保存**的判定服务（按 id，不收 endpoint/key）：地址与密钥只在主进程里取，
+    renderer 不能借这个通道把任意地址和一个密钥配成一对发出去。
+    发出去的是两条写死的合成文本，不含用户的笔记。
+  */
+  'ai.testProvider': {
+    channel: 'ai.testProvider',
+    input: z.object({ id: z.string().min(1).max(64) }).strict(),
+    output: z
+      .object({
+        ok: z.boolean(),
+        /** 成功时是两条合成样例的分数；失败时是脱敏后的原因。 */
+        message: z.string(),
+        /** 耗时（毫秒）。 */
+        ms: z.number().int().nonnegative(),
+      })
+      .strict(),
   },
   'ai.removeProvider': {
     channel: 'ai.removeProvider',

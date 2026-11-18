@@ -12,16 +12,40 @@
  * Prompt 注册表是 AI-03，deep 检索是 RET-02（见 docs/handbook/07-ai.md）。
  */
 
-export { EndpointError, resolveEndpoint } from './endpoint';
+export { EndpointError, resolveEndpoint, resolveSystemOneEndpoint } from './endpoint';
 export { describeError } from './errors';
 export { IncompleteError, MAX_OUTPUT, MAX_WIRE, generate } from './provider';
 export type { AiService, GenerateOptions, GenerateResult } from './provider';
 export type { ChatMessage, RawToolCallDelta, ToolCall, ToolDefinition } from './types';
 export { MAX_QUEUED, MAX_RUNNING, AiQueue } from './queue';
 export type { AiJob, JobOutcome, Priority, QueueStatus } from './queue';
-export { AiSettings, PURPOSES, validateKey, validateProvider } from './settings';
-export type { ProviderConfig, PublicSettings, Purpose, SafeStorageLike } from './settings';
+export {
+  AiSettings,
+  PROVIDER_KINDS,
+  PURPOSES,
+  canServe,
+  validateKey,
+  validateProvider,
+} from './settings';
+export type {
+  ProviderConfig,
+  ProviderKind,
+  PublicSettings,
+  Purpose,
+  SafeStorageLike,
+} from './settings';
 export { thinkingParameters, thinkingSnapshot } from './thinking';
+export {
+  SYSTEMONE_CANDIDATE_CHARS,
+  SYSTEMONE_MAX_CANDIDATES,
+  SYSTEMONE_PROBE,
+  SystemOneError,
+  buildSystemOneBody,
+  parseSystemOneScores,
+  probeSystemOne,
+  scoreWithSystemOne,
+} from './systemone';
+export type { SystemOneOptions, SystemOneProbeResult } from './systemone';
 export {
   HOSTED_ENDPOINT,
   HOSTED_PROVIDER_ID,

@@ -33,11 +33,36 @@ export function aiSettings(): AiSettings | null {
   return settings;
 }
 
-/** 是否可以真正生成回答（配了 provider 且密钥可解）。 */
+/**
+ * 是否可以真正生成回答（配了**能生成**的 provider）。
+ *
+ * 判定服务（`systemone`）只会打分、不会写回答。只配了它时这里必须返回 false，
+ * 问笔记才会退回纯检索档；否则会走到「回答」那一步，把请求发给一个不会回答的接口。
+ */
 export function hasAiProvider(): boolean {
   if (!settings) return false;
   const pub = settings.public();
-  return pub.providers.length > 0 || pub.routing.chat === 'hosted';
+  return (
+    pub.providers.some((provider) => provider.kind === 'chat') || pub.routing.chat === 'hosted'
+  );
+}
+
+/**
+ * 判定用途当前指向的是不是 JEV 判定服务；是就返回连接信息，否则 `null`（走聊天判定）。
+ *
+ * 取凭据可能抛错（密钥解不开、没填密钥）：不在这里吞掉。让它抛给 `ask()`，
+ * 与聊天判定取不到凭据时同一个行为——用户看到明确原因，而不是悄悄换成另一种判定。
+ */
+export async function systemOneTarget(): Promise<{
+  endpoint: string;
+  model: string;
+  key: string;
+  timeout: number;
+} | null> {
+  if (!settings) return null;
+  const { service, key } = await settings.credentials('judge');
+  if (service.kind !== 'systemone') return null;
+  return { endpoint: service.endpoint, model: service.model, key, timeout: service.timeout };
 }
 
 /** 安全存储是否可用（不可用时界面提示「只能本次运行」）。 */

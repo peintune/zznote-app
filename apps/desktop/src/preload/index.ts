@@ -134,6 +134,7 @@ const bridge: ZzBridge = {
     getSettings: (input) => invoke('ai.getSettings', input),
     saveProvider: (input) => invoke('ai.saveProvider', input),
     removeProvider: (input) => invoke('ai.removeProvider', input),
+    testProvider: (input) => invoke('ai.testProvider', input),
     setRouting: (input) => invoke('ai.setRouting', input),
   },
 };
