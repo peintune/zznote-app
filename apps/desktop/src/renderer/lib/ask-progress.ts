@@ -21,6 +21,19 @@ export interface AskProgress {
   /** 流式到达的回答（累计全文）。 */
   streamed: string;
   stage: AskStage | null;
+  retrieval?: RetrievalProgress;
+}
+
+export interface RetrievalProgress {
+  candidates: string[];
+  selected: string[];
+  candidateCount: number;
+  selectedCount: number;
+  hop: number;
+}
+
+export function emptyRetrieval(): RetrievalProgress {
+  return { candidates: [], selected: [], candidateCount: 0, selectedCount: 0, hop: 0 };
 }
 
 /**
@@ -30,5 +43,21 @@ export interface AskProgress {
 export function applyAskEvent(state: AskProgress, event: AiAskEvent): AskProgress {
   if (event.requestId !== state.current) return state;
   if (event.type === 'text') return { ...state, streamed: event.text };
+  if (event.type === 'retrieval') {
+    const previous = state.retrieval ?? emptyRetrieval();
+    return {
+      ...state,
+      retrieval: {
+        ...previous,
+        hop: event.hop,
+        ...(event.phase === 'candidate'
+          ? {
+              candidates: [...new Set([...previous.candidates, ...event.paths])].slice(0, 32),
+              candidateCount: event.total,
+            }
+          : { selected: [...new Set(event.paths)].slice(0, 32), selectedCount: event.total }),
+      },
+    };
+  }
   return { ...state, stage: event.stage };
 }

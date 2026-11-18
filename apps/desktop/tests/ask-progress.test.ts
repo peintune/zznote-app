@@ -12,6 +12,29 @@ import { applyAskEvent, type AskProgress } from '../src/renderer/lib/ask-progres
 const base: AskProgress = { current: 'new', streamed: '', stage: 'retrieve' };
 
 describe('applyAskEvent', () => {
+  it('实时文件仅合并当前请求，候选去重而最终选用集合会替换', () => {
+    const event = {
+      type: 'retrieval' as const,
+      requestId: 'new',
+      phase: 'candidate' as const,
+      hop: 0,
+      paths: ['a.md', 'a.md', 'b.md'],
+      total: 2,
+    };
+    expect(applyAskEvent(base, { ...event, requestId: 'old' })).toBe(base);
+    const first = applyAskEvent(base, event);
+    expect(first.retrieval?.candidates).toEqual(['a.md', 'b.md']);
+    const selected = applyAskEvent(first, { ...event, phase: 'selected', paths: ['a.md', 'b.md'] });
+    const final = applyAskEvent(selected, {
+      ...event,
+      phase: 'selected',
+      paths: ['b.md'],
+      total: 1,
+    });
+    expect(final.retrieval?.selected).toEqual(['b.md']);
+    expect(final.retrieval?.candidateCount).toBe(2);
+    expect(final.retrieval?.selectedCount).toBe(1);
+  });
   it('当前提问的文字事件更新累计全文', () => {
     const next = applyAskEvent(base, { type: 'text', requestId: 'new', text: '你好' });
     expect(next.streamed).toBe('你好');

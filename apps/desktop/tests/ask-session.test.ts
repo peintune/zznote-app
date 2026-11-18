@@ -27,6 +27,20 @@ afterEach(() => {
 });
 
 describe('推送', () => {
+  it('文件进度去重且最多携带32条，保留实际总数，取消后不再推', () => {
+    const session = beginAsk('files', emit);
+    const paths = Array.from({ length: 40 }, (_, i) => `笔记${i}.md`);
+    session.retrieval({ phase: 'candidate', hop: 0, paths: [...paths, paths[0]!] });
+    session.retrieval({ phase: 'selected', hop: 1, paths: ['笔记2.md'] });
+    expect(events[0]).toMatchObject({ type: 'retrieval', total: 40 });
+    const first = events[0];
+    expect(first?.type === 'retrieval' && first.paths.length).toBe(32);
+    expect(events[1]).toMatchObject({ phase: 'selected', paths: ['笔记2.md'], total: 1 });
+    cancelAsk('files');
+    session.retrieval({ phase: 'candidate', hop: 2, paths: ['迟到.md'] });
+    expect(events).toHaveLength(2);
+    session.finish();
+  });
   it('阶段与文字都带 requestId', () => {
     const session = beginAsk('r1', emit);
     session.stage('retrieve');

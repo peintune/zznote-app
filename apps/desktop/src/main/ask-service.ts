@@ -48,7 +48,7 @@ import {
 import { DeepRetriever } from '@zznote/retrieval';
 
 import { generateText, hasAiProvider, systemOneTarget } from './ai-service';
-import { beginAsk, type AskEmit, type AskTimings } from './ask-session';
+import { beginAsk, type AskEmit, type AskTimings, type AskSession } from './ask-session';
 import { createAiJudge } from './retrieval/ai-judge';
 import { SYSTEMONE_THRESHOLD, createSystemOneJudge } from './retrieval/systemone-judge';
 
@@ -157,6 +157,7 @@ async function searchOnly(
   question: string,
   scope: SearchScope,
   timings: () => AskTimings,
+  session: AskSession,
 ): Promise<AskOutcome> {
   const terms = segmentTerms(question).slice(0, 12);
   // 直接用 `searchFiles` 而不是 `QuickRetriever`：后者只返回路径，没有片段。
@@ -164,6 +165,10 @@ async function searchOnly(
   // PDF/docx 等是二进制，当 UTF-8 读出来是文件结构字节（`2 0 obj << /Length 78 >>`），
   // 用户看到的就是乱码。索引里存的是抽出来的文字，对 Markdown 与二进制文档一视同仁。
   const hits = await indexer.searchFiles(question, 12, scope);
+  session.signal.throwIfAborted();
+  const paths = hits.map((hit) => hit.path);
+  session.retrieval({ phase: 'candidate', hop: 0, paths });
+  session.retrieval({ phase: 'selected', hop: 0, paths });
 
   const sources: CitationSource[] = hits.map((hit, index) => ({
     index: index + 1,
@@ -243,7 +248,13 @@ export async function ask(
   try {
     session.stage('retrieve');
     if (options.forceSearch || !hasAiProvider()) {
-      const result = await searchOnly(indexer, trimmed, searchScope, () => session.finish());
+      const result = await searchOnly(
+        indexer,
+        trimmed,
+        searchScope,
+        () => session.finish(),
+        session,
+      );
       session.signal.throwIfAborted();
       return result;
     }
@@ -298,6 +309,7 @@ export async function ask(
           retriever.retrieve(q, {
             signal: session.signal,
             scope: searchScope,
+            onProgress: (event) => session.retrieval(event),
             // JEV 的分数与聊天判定的分数不是一个量纲：入选门槛按判定器取（用户定为 0.5）。
             ...(jev ? { budget: { threshold: SYSTEMONE_THRESHOLD } } : {}),
           }),

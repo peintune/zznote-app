@@ -90,6 +90,14 @@ describe('问答会话界面', () => {
     expect(state.activeId.value).toBe('created');
     const requestId = ask.mock.calls[0]![0].requestId;
     emitProgress({ type: 'text', requestId, text: '第一次增量' });
+    emitProgress({
+      type: 'retrieval',
+      requestId,
+      phase: 'candidate',
+      hop: 0,
+      paths: ['旧库.md'],
+      total: 1,
+    });
     expect(state.ask.streamed.value).toBe('第一次增量');
 
     vaultLoading.value = true;
@@ -100,11 +108,20 @@ describe('问答会话界面', () => {
     vaultId.value = 'vault-b';
     vaultLoading.value = false;
     emitProgress({ type: 'text', requestId, text: '上一笔记库的文字' });
+    emitProgress({
+      type: 'retrieval',
+      requestId,
+      phase: 'selected',
+      hop: 1,
+      paths: ['旧库.md'],
+      total: 1,
+    });
     settle(ok({}));
     await sending;
     expect(state.activeId.value).toBeNull();
     expect(state.messages.value).toEqual([]);
     expect(state.ask.streamed.value).toBe('');
+    expect(state.ask.retrieval.value.candidates).toEqual([]);
     expect(conversation.get).toHaveBeenCalledTimes(1);
   });
 
@@ -118,8 +135,17 @@ describe('问答会话界面', () => {
     emitProgress({ type: 'text', requestId, text: '部分回答' });
     state.ask.cancel();
     emitProgress({ type: 'text', requestId, text: '迟到回答' });
+    emitProgress({
+      type: 'retrieval',
+      requestId,
+      phase: 'candidate',
+      hop: 2,
+      paths: ['迟到.md'],
+      total: 1,
+    });
     expect(cancelAsk).toHaveBeenCalledWith({ requestId });
     expect(state.ask.streamed.value).toBe('部分回答');
+    expect(state.ask.retrieval.value.candidates).toEqual([]);
     expect(state.busy.value).toBe(true);
     settle(ok({}));
     await sending;

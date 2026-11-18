@@ -1,7 +1,12 @@
 // 提问的请求编号、流式事件和取消（AI-11）。
 import { onScopeDispose, ref } from 'vue';
 
-import { applyAskEvent, type AskProgress, type AskStage } from '../lib/ask-progress';
+import {
+  applyAskEvent,
+  emptyRetrieval,
+  type AskProgress,
+  type AskStage,
+} from '../lib/ask-progress';
 import type { AskScopeInput } from '../lib/ask-scope';
 import { errorText, UiError, unwrap } from '../lib/ipc';
 
@@ -13,16 +18,23 @@ export function useAsk() {
   const error = ref<string | null>(null);
   const streamed = ref('');
   const stage = ref<AskStage | null>(null);
+  const retrieval = ref(emptyRetrieval());
 
   let current: string | null = null;
 
   const unsubscribe = window.zz.ai.onAskProgress((event) => {
     if (cancelling.value) return;
-    const before: AskProgress = { current, streamed: streamed.value, stage: stage.value };
+    const before: AskProgress = {
+      current,
+      streamed: streamed.value,
+      stage: stage.value,
+      retrieval: retrieval.value,
+    };
     const after = applyAskEvent(before, event);
     if (after === before) return;
     streamed.value = after.streamed;
     stage.value = after.stage;
+    if (after.retrieval) retrieval.value = after.retrieval;
   });
 
   function requestCancel(requestId: string): void {
@@ -42,6 +54,7 @@ export function useAsk() {
     error.value = null;
     streamed.value = '';
     stage.value = null;
+    retrieval.value = emptyRetrieval();
   }
 
   onScopeDispose(() => {
@@ -86,5 +99,5 @@ export function useAsk() {
     requestCancel(current);
   }
 
-  return { asking, cancelling, error, streamed, stage, submit, cancel, reset };
+  return { asking, cancelling, error, streamed, stage, retrieval, submit, cancel, reset };
 }

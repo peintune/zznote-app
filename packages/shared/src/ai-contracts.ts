@@ -272,12 +272,22 @@ export const AI_CONTRACTS = {
  * 不进 `IpcContracts`：那张表的每一项都是「请求 → 响应」，启动时会逐项检查是否有处理器。
  * 事件是单向的，渲染进程只能订阅、不能发送，所以单独声明。
  *
- * 只推**文字增量的累计全文**，不推检索片段、不推路径：事件走的是与普通 IPC 同一条
- * 受信通道，但把载荷收到最小，出了问题（日志、错误上报）能带出去的东西也最少。
+ * 推累计全文与阶段；UI-08 按用户要求增加有上限的库内文件名进度。
+ * 仅发请求窗口，不带证据正文，不记录到日志或遥测。
  */
 export const AI_ASK_EVENT_CHANNEL = 'ai.askProgress' as const;
 
 export const AiAskEventSchema = z.discriminatedUnion('type', [
+  z
+    .object({
+      type: z.literal('retrieval'),
+      requestId: z.string().min(1).max(64),
+      phase: z.enum(['candidate', 'selected']),
+      hop: z.number().int().nonnegative(),
+      paths: z.array(ScopePath.min(1)).max(32),
+      total: z.number().int().nonnegative(),
+    })
+    .strict(),
   /** 回答的累计全文（不是增量）。丢一个事件不会让文字残缺。 */
   z
     .object({

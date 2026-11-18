@@ -26,9 +26,9 @@
 
 **Files:** new renderer/lib/color-themes.ts, styles/color-themes.css, components/SettingsAppearance.vue, i18n/zh-CN-workspace.ts; modify stores/ui.ts, main.ts, SettingsView.vue; tests/ui-themes.test.ts.
 **Interfaces:** ColorTheme ID union and COLOR_THEMES configuration; store.colorTheme/setColorTheme(id) controls data-color-theme, existing theme/resolvedTheme controls data-theme. CSS declarations are the sole palette source for previews and runtime.
-- [ ] Write tests for default, malformed preference fallback, all five IDs, palette selection recommended mode, explicit mode override and persisted reload. Run RED.
-- [ ] Implement config/store/CSS/settings preview grid; apply before Vue mount to avoid theme flash, validate unknown values. Run tests GREEN.
-- [ ] Commit task with [UI-08].
+- [x] Write tests for default, malformed preference fallback, all five IDs, palette selection recommended mode, explicit mode override and persisted reload. Run RED.
+- [x] Implement config/store/CSS/settings preview grid; apply before Vue mount to avoid theme flash, validate unknown values. Run tests GREEN.
+- [x] Commit task with [UI-08].
 
 ### Task 2: Honest request-scoped retrieval events
 
@@ -50,3 +50,5 @@
 ## Ledger
 
 - User approved all five directions and asked for implementation with Celadon default; proceed without another design approval round. Native implementation in this session, fresh review at end.
+
+- Task1: 3 theme preference tests RED→GREEN; both type projects pass. CSS preview and runtime share palette declarations; retained existing explicit brightness preferences.

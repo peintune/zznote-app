@@ -13,7 +13,7 @@
  *
  * ## 推送载荷收到最小
  *
- * 事件只带 `requestId` 与回答文字（或阶段名），不带检索片段、路径、问题原文。
+ * 事件带 requestId、回答文字/阶段及 UI-08 有上限的库内文件名，不带证据正文。
  * 规则 13：日志与错误上报里不能出现笔记内容；载荷越小，意外被带出去的东西越少。
  */
 
@@ -62,6 +62,7 @@ export interface AskSession {
   trackRewrite<T>(run: () => Promise<T>): Promise<T>;
   /** 回答文字的累计全文；同时记录首字时间。 */
   text(full: string): void;
+  retrieval(event: { phase: 'candidate' | 'selected'; hop: number; paths: string[] }): void;
   /** 结束并取出耗时。必须调用，否则取消登记会泄漏。 */
   finish(): AskTimings;
 }
@@ -86,6 +87,7 @@ export function beginAsk(requestId: string | undefined, emit: AskEmit): AskSessi
   let judgeMs = 0;
   let rewriteMs = 0;
   let finished = false;
+  const candidates = new Set<string>();
 
   const push = (event: AiAskEvent): void => {
     if (!requestId) return;
@@ -128,6 +130,21 @@ export function beginAsk(requestId: string | undefined, emit: AskEmit): AskSessi
       if (full === '') return;
       firstTokenAt ??= Date.now();
       if (requestId) push({ type: 'text', requestId, text: full });
+    },
+
+    retrieval(event) {
+      if (!requestId || controller.signal.aborted) return;
+      const unique = new Set(event.paths);
+      if (event.phase === 'candidate') for (const path of unique) candidates.add(path);
+      const paths = event.phase === 'candidate' ? candidates : unique;
+      push({
+        type: 'retrieval',
+        requestId,
+        phase: event.phase,
+        hop: event.hop,
+        paths: [...paths].slice(0, 32),
+        total: paths.size,
+      });
     },
 
     finish() {
