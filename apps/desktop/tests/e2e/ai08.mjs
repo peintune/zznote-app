@@ -70,7 +70,7 @@ await page.waitForTimeout(800);
 await page.keyboard.press('Meta+j');
 await page.waitForTimeout(1200);
 
-const dialog = page.locator('[role="dialog"]');
+const dialog = page.locator('.ask-sidebar');
 check('Cmd+J 打开问笔记面板', (await dialog.count()) === 1);
 
 // ---- 2. 未配置 AI 时标题明确说「查找」而不是「问笔记」----
@@ -119,27 +119,30 @@ await page.waitForTimeout(1800);
 const activeTab = await page.locator('.tabbar .tab.active').innerText();
 check('点出处跳到了对应笔记', activeTab.includes('签名') || activeTab.includes('发布'), activeTab);
 
-// 面板应已关闭
-check('跳转后面板关闭', (await page.locator('[role="dialog"]').count()) === 0);
+check('跳转后问答栏保持打开', await dialog.isVisible());
 
 // ---- 6. Esc 关闭 ----
 await page.keyboard.press('Meta+j');
 await page.waitForTimeout(900);
-check('再次 Cmd+J 能打开', (await page.locator('[role="dialog"]').count()) === 1);
+check('Cmd+J 能关闭问答栏', !(await dialog.isVisible()));
+await page.keyboard.press('Meta+j');
+await page.waitForTimeout(600);
+check('再次 Cmd+J 能打开', await dialog.isVisible());
+await dialog.locator('.search input').focus();
 await page.keyboard.press('Escape');
 await page.waitForTimeout(600);
-check('Esc 关闭面板', (await page.locator('[role="dialog"]').count()) === 0);
+check('Esc 关闭面板', !(await dialog.isVisible()));
 
 // ---- 7. 空问题不提交 ----
 await page.keyboard.press('Meta+j');
 await page.waitForTimeout(900);
 const submitDisabled = await page
-  .locator('[role="dialog"] .search button[type="submit"]')
+  .locator('.ask-sidebar .search button[type="submit"]')
   .isDisabled();
 check('空问题时不提交', submitDisabled);
 
 await page.screenshot({ path: '/tmp/ai08-ask.png' });
-await page.locator('[role="dialog"]').screenshot({ path: '/tmp/ai08-panel.png' });
+await page.locator('.ask-sidebar').screenshot({ path: '/tmp/ai08-panel.png' });
 
 await app.close();
 rmSync(work, { recursive: true, force: true });

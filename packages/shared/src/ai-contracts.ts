@@ -11,7 +11,7 @@ import { z } from 'zod';
 export const ProviderKindSchema = z.enum(['chat', 'systemone']);
 
 /** 一次提问里各阶段的耗时（毫秒）。没发生的阶段为 null。 */
-const AskTimingsSchema = z
+export const AskTimingsSchema = z
   .object({
     /** 整次提问。 */
     totalMs: z.number().int().nonnegative(),
@@ -48,7 +48,7 @@ const ScopePath = z
     '范围路径必须是笔记库内的相对路径',
   );
 
-const AskScopeSchema = z
+export const AskScopeSchema = z
   .object({
     /** 只问这一篇（当前笔记）。 */
     file: ScopePath.min(1).optional(),
@@ -74,7 +74,7 @@ export const AI_CONTRACTS = {
     channel: 'ai.ask',
     input: z
       .object({
-        question: z.string().min(1).max(2000),
+        question: z.string().trim().min(1).max(2000),
         /** 强制只检索、不生成（用户手动切换）。 */
         forceSearch: z.boolean().optional(),
         /**
@@ -85,6 +85,8 @@ export const AI_CONTRACTS = {
         requestId: z.string().min(1).max(64).optional(),
         /** 问答范围（AI-12）。缺省 = 整个库、只看文档类。 */
         scope: AskScopeSchema.optional(),
+        /** 主进程生成的会话 id；不接受 renderer 提供历史。 */
+        conversationId: z.uuid().optional(),
       })
       .strict(),
     output: z
@@ -121,6 +123,9 @@ export const AI_CONTRACTS = {
         degraded: z.boolean(),
         /** 各阶段耗时（AI-11）：让「慢在哪」可见。 */
         timings: AskTimingsSchema,
+        conversationId: z.uuid().nullable(),
+        messageId: z.number().int().positive().nullable(),
+        rewritten: z.string().nullable(),
       })
       .strict(),
   },
@@ -144,6 +149,8 @@ export const AI_CONTRACTS = {
         configured: z.boolean(),
         secure: z.boolean(),
         error: z.string(),
+        conversationStorageRecovered: z.boolean().optional(),
+        conversationStorageUnavailable: z.boolean().optional(),
       })
       .strict(),
   },

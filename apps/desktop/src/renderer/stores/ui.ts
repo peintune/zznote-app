@@ -7,13 +7,16 @@
  */
 
 import { defineStore } from 'pinia';
-import { computed, ref, watch } from 'vue';
+import { computed, onScopeDispose, ref, watch } from 'vue';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 /** 编辑器视图模式（ED-02）。 */
 export type EditorMode = 'wysiwyg' | 'source' | 'split';
 
 const STORAGE_KEY = 'zznote.ui';
+export const DEFAULT_ASK_WIDTH = 380;
+const MIN_ASK_WIDTH = 320;
+const MAX_ASK_WIDTH = 640;
 
 interface PersistedUi {
   theme?: ThemeMode;
@@ -21,6 +24,8 @@ interface PersistedUi {
   sidebarVisible?: boolean;
   panelVisible?: boolean;
   sidebarWidth?: number;
+  askVisible?: boolean;
+  askWidth?: number;
 }
 
 /** 读取本地偏好；解析失败时用默认值，不让坏数据阻塞启动。 */
@@ -50,6 +55,21 @@ export const useUiStore = defineStore('ui', () => {
   const panelVisible = ref(persisted.panelVisible ?? false);
   const sidebarWidth = ref(clampWidth(persisted.sidebarWidth ?? 260));
 
+  const askVisible = ref(persisted.askVisible === true);
+  const askWidth = ref(clampAskWidth(persisted.askWidth ?? DEFAULT_ASK_WIDTH));
+  const viewportWidth = ref(window.innerWidth);
+  const askWidthLimit = computed(() =>
+    Math.min(MAX_ASK_WIDTH, Math.floor(viewportWidth.value / 2)),
+  );
+  const renderedAskWidth = computed(() => Math.min(askWidth.value, askWidthLimit.value));
+
+  function updateViewport(): void {
+    viewportWidth.value = window.innerWidth;
+  }
+
+  window.addEventListener('resize', updateViewport);
+  onScopeDispose(() => window.removeEventListener('resize', updateViewport));
+
   /** 系统深色偏好，跟随变化。 */
   const systemDark = ref(systemPrefersDark());
 
@@ -74,7 +94,7 @@ export const useUiStore = defineStore('ui', () => {
 
   // 任一偏好变化都落盘，并同步 DOM。
   watch(
-    [theme, editorMode, sidebarVisible, panelVisible, sidebarWidth],
+    [theme, editorMode, sidebarVisible, panelVisible, sidebarWidth, askVisible, askWidth],
     () => {
       applyTheme();
       const payload: PersistedUi = {
@@ -83,6 +103,8 @@ export const useUiStore = defineStore('ui', () => {
         sidebarVisible: sidebarVisible.value,
         panelVisible: panelVisible.value,
         sidebarWidth: sidebarWidth.value,
+        askVisible: askVisible.value,
+        askWidth: askWidth.value,
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     },
@@ -107,6 +129,10 @@ export const useUiStore = defineStore('ui', () => {
     sidebarWidth.value = clampWidth(value);
   }
 
+  function setAskWidth(value: number): void {
+    askWidth.value = clampAskWidth(Math.min(value, askWidthLimit.value));
+  }
+
   return {
     theme,
     editorMode,
@@ -114,10 +140,16 @@ export const useUiStore = defineStore('ui', () => {
     sidebarVisible,
     panelVisible,
     sidebarWidth,
+    askVisible,
+    askWidth,
+    askWidthLimit,
+    renderedAskWidth,
+    viewportWidth,
     setTheme,
     toggleSidebar,
     togglePanel,
     setSidebarWidth,
+    setAskWidth,
   };
 });
 
@@ -125,4 +157,9 @@ export const useUiStore = defineStore('ui', () => {
 function clampWidth(value: number): number {
   if (!Number.isFinite(value)) return 260;
   return Math.min(400, Math.max(180, Math.round(value)));
+}
+
+function clampAskWidth(value: number): number {
+  if (!Number.isFinite(value)) return DEFAULT_ASK_WIDTH;
+  return Math.min(MAX_ASK_WIDTH, Math.max(MIN_ASK_WIDTH, Math.round(value)));
 }

@@ -5,6 +5,7 @@
 export const PACKAGE_NAME = '@zznote/shared' as const;
 
 export * from './ai-contracts';
+export * from './conversation-contracts';
 export * from './errors';
 export * from './ipc';
 export * from './preload-api';

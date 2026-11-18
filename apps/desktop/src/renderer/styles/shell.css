@@ -63,3 +63,15 @@
   min-height: 0;
   overflow: hidden;
 }
+
+.ask-open {
+  --zz-main-min-width: min(180px, 28vw);
+}
+
+.ask-open > .main {
+  min-width: var(--zz-main-min-width);
+}
+
+.ask-open > .zz-sidebar {
+  max-width: max(0px, calc(100% - var(--zz-ask-width) - var(--zz-main-min-width)));
+}

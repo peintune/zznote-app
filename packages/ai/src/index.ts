@@ -84,6 +84,13 @@ export {
   summarizeNote,
 } from './organize';
 export {
+  ASK_HISTORY_ASSISTANT_CHARS,
+  ASK_HISTORY_MAX_TURNS,
+  ASK_HISTORY_TOTAL_CHARS,
+  ASK_REWRITE_HISTORY_TURNS,
+  ASK_REWRITE_MAX_CHARS,
+  ASK_REWRITE_SHORT_QUESTION_CHARS,
+  ASK_REWRITE_TIMEOUT_MS,
   askEmptyHintFor,
   askNotes,
   askTitleFor,
@@ -91,8 +98,11 @@ export {
   decideMode,
   parseCitations,
   parseIndexList,
+  prepareAskHistory,
   renderEvidence,
+  rewriteAskQuestion,
   segmentAnswer,
+  shouldRewriteQuestion,
   splitSentences,
 } from './ask';
 export {
@@ -117,9 +127,11 @@ export type {
   AnswerSegment,
   AskDeps,
   AskEvidence,
+  AskHistoryTurn,
   AskResult,
   AskRetrieval,
   AskRetriever,
+  AskRewriteOptions,
   AskTrace,
   Citation,
   CitationSource,

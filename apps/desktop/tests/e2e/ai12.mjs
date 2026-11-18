@@ -107,8 +107,8 @@ try {
 
   // ---- 7. 界面：范围选项随打开的笔记变化 ----
   await page.keyboard.press('Meta+j');
-  await page.waitForSelector('[role="dialog"]', { timeout: 5000 });
-  const dialog = page.locator('[role="dialog"]');
+  await page.waitForSelector('.ask-sidebar', { timeout: 5000 });
+  const dialog = page.locator('.ask-sidebar');
   const labels = async () => dialog.locator('.scope-bar .choice-text').allInnerTexts();
 
   let shown = await labels();
@@ -130,7 +130,7 @@ try {
   await page.waitForTimeout(600);
 
   await page.keyboard.press('Meta+j');
-  await page.waitForSelector('[role="dialog"]', { timeout: 5000 });
+  await page.waitForSelector('.ask-sidebar', { timeout: 5000 });
   shown = await labels();
   console.log(`   选项: ${JSON.stringify(shown)}`);
   check('打开子目录里的笔记后有三个选项', shown.length === 3, shown.join('|'));
@@ -143,7 +143,7 @@ try {
   await dialog.locator('.scope-bar .choice', { hasText: '只问这一篇' }).click();
   await dialog.locator('.search input').fill('签名证书放在哪里');
   await dialog.locator('.search input').press('Enter');
-  await page.waitForSelector('[role="dialog"] .source', { timeout: 15000 });
+  await page.waitForSelector('.ask-sidebar .source', { timeout: 15000 });
   const titles = await dialog.locator('.source-path').allInnerTexts();
   console.log(`   界面里选「只问这一篇」: ${JSON.stringify(titles)}`);
   check(
@@ -159,11 +159,18 @@ try {
   await dialog.locator('.search input').fill('签名证书放在哪里');
   await dialog.locator('.search input').press('Enter');
   await page.waitForFunction(
-    () => document.querySelectorAll('[role="dialog"] .source').length >= 4,
+    () =>
+      document.querySelectorAll('.ask-sidebar .reply[data-status="done"]').length === 2 &&
+      document.querySelectorAll('.ask-sidebar .reply[data-status="done"]:last-child .source')
+        .length >= 4,
     null,
     { timeout: 15000 },
   );
-  const withCodeUi = await dialog.locator('.source-path').allInnerTexts();
+  const withCodeUi = await dialog
+    .locator('.reply[data-status="done"]')
+    .last()
+    .locator('.source-path')
+    .allInnerTexts();
   check(
     '界面勾「也搜代码」后代码文件出现',
     withCodeUi.some((p) => p.startsWith('src/')),

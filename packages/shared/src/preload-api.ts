@@ -126,6 +126,26 @@ export interface ZzBridge {
   };
   /** AI-08：问笔记。 */
   ai: {
+    conversation: {
+      list(
+        input: IpcInput<'ai.conversation.list'>,
+      ): Promise<IpcResult<IpcOutput<'ai.conversation.list'>>>;
+      get(
+        input: IpcInput<'ai.conversation.get'>,
+      ): Promise<IpcResult<IpcOutput<'ai.conversation.get'>>>;
+      create(
+        input: IpcInput<'ai.conversation.create'>,
+      ): Promise<IpcResult<IpcOutput<'ai.conversation.create'>>>;
+      rename(
+        input: IpcInput<'ai.conversation.rename'>,
+      ): Promise<IpcResult<IpcOutput<'ai.conversation.rename'>>>;
+      delete(
+        input: IpcInput<'ai.conversation.delete'>,
+      ): Promise<IpcResult<IpcOutput<'ai.conversation.delete'>>>;
+      clear(
+        input: IpcInput<'ai.conversation.clear'>,
+      ): Promise<IpcResult<IpcOutput<'ai.conversation.clear'>>>;
+    };
     ask(input: IpcInput<'ai.ask'>): Promise<IpcResult<IpcOutput<'ai.ask'>>>;
     cancelAsk(input: IpcInput<'ai.cancelAsk'>): Promise<IpcResult<IpcOutput<'ai.cancelAsk'>>>;
     /**

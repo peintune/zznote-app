@@ -9,11 +9,13 @@
 
 import { aiJudgeMessages } from './zh-CN-ai';
 import { askProgressMessages } from './zh-CN-ask';
+import { conversationMessages } from './zh-CN-conv';
 import { editorElementMessages } from './zh-CN-editor';
 
 export const zhCN = {
   ...editorElementMessages,
   ...askProgressMessages,
+  ...conversationMessages,
   ...aiJudgeMessages,
   // 应用与托盘
   appName: '知周AI笔记',
@@ -93,8 +95,6 @@ export const zhCN = {
   askClose: '关闭',
   askPlaceholder: '问点什么，比如「上次那个方案是怎么定的」',
   askSubmit: '提问',
-  askThinking: '思考中',
-  askThinkingHint: '正在检索并生成回答…',
   askSearchingHint: '正在检索…',
   askIdle: '按 Enter 提问。回答会标注出处，点编号可跳到对应笔记。',
   askIdleSearchOnly: '按 Enter 检索。会列出包含相关内容的段落，点标题可跳到那篇笔记。',

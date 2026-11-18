@@ -12,6 +12,8 @@
  *   否则出问题时报不出线索。
  */
 
+import { conversationMessages } from '../i18n/zh-CN-conv';
+
 /** 错误码 → 短文案。键取自 `ZZ_ERROR_CODES`。 */
 const MESSAGES: Record<string, string> = {
   // 保存冲突：这是用户最可能遇到的，也是唯一需要他做决定的
@@ -27,6 +29,9 @@ const MESSAGES: Record<string, string> = {
   // 索引
   ZZ_INDEX_UNAVAILABLE: '索引不可用',
   ZZ_INDEX_FAILED: '索引出错，可在设置里重建',
+
+  ZZ_CONVERSATION_BUSY: conversationMessages.convBusy,
+  ZZ_AI_CANCELLED: conversationMessages.convCancelled,
 
   // 通用
   ZZ_INVALID_INPUT: '输入不合法',

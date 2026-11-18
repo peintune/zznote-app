@@ -118,6 +118,14 @@ const bridge: ZzBridge = {
   },
   // AI-08：问笔记。两档模式由 mode 字段区分，界面不能混淆。
   ai: {
+    conversation: {
+      list: (input) => invoke('ai.conversation.list', input),
+      get: (input) => invoke('ai.conversation.get', input),
+      create: (input) => invoke('ai.conversation.create', input),
+      rename: (input) => invoke('ai.conversation.rename', input),
+      delete: (input) => invoke('ai.conversation.delete', input),
+      clear: (input) => invoke('ai.conversation.clear', input),
+    },
     ask: (input) => invoke('ai.ask', input),
     cancelAsk: (input) => invoke('ai.cancelAsk', input),
     onAskProgress: (listener) => {

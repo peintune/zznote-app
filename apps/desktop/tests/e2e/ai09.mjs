@@ -131,7 +131,7 @@ await page.waitForTimeout(600);
 await page.keyboard.press('Meta+j');
 await page.waitForTimeout(1200);
 const askTitle = await page
-  .locator('[role="dialog"] h2')
+  .locator('.ask-sidebar h2')
   .innerText()
   .catch(() => '');
 console.log(`   问笔记标题: ${JSON.stringify(askTitle)}`);

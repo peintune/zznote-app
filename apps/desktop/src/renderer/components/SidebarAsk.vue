@@ -5,7 +5,7 @@
   得出「没有 AI 问答」的结论是自然的。这里常驻一个输入框，回车即提问。
 
   这个组件**只收集问题**，不碰检索与 AI：回车后把问题交给外壳，由外壳打开
-  问笔记面板并自动提交。这样提问逻辑只有 `AskPanel` 一份，入口再多也不会分叉。
+  问答侧栏并在新会话里提交。
 
   是否配了 AI 影响面板的措辞（「问笔记」还是「在笔记里查找」），不影响入口：
   没配 Key 时检索照样可用，入口不该因此消失（AI-08 的原则）。
@@ -14,11 +14,13 @@
 import { computed, ref } from 'vue';
 
 import { t } from '../i18n/zh-CN';
+import { useVaultStore } from '../stores/vault';
 import ZzIcon from './ZzIcon.vue';
 
 const emit = defineEmits<{ ask: [question: string] }>();
 
 const text = ref('');
+const vault = useVaultStore();
 
 /** 快捷键提示按平台显示：macOS 是 ⌘J，其余是 Ctrl+J。 */
 const shortcut = computed(() =>
@@ -27,7 +29,7 @@ const shortcut = computed(() =>
 
 function submit(): void {
   const question = text.value.trim();
-  if (question === '') return;
+  if (vault.loading || question === '') return;
   emit('ask', question);
   // 提交后清空：问题已经交给面板，输入框留着旧问题会让人以为还没发出去。
   text.value = '';
@@ -42,6 +44,7 @@ function submit(): void {
       class="input"
       :placeholder="t('askSidebarPlaceholder')"
       :title="t('askSidebarTitle', { shortcut })"
+      :disabled="vault.loading"
       maxlength="2000"
       enterkeyhint="send"
     />

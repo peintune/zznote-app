@@ -38,6 +38,43 @@ const okRetrieval: AskRetrieval = {
 };
 
 describe('正常路径', () => {
+  it('用独立问题检索，并在本轮问题前附上没有旧证据和引用的问答历史', async () => {
+    const previous = await askNotes('检索缓存的容量怎么设置？', {
+      retriever: retriever({
+        evidence: [evidence({ path: 'old.md', text: '此段原文只在上一轮证据里' })],
+        trace: okRetrieval.trace,
+      }),
+      generate: async () => '配置 cache.size[1]。',
+    });
+    let retrieved = '';
+    let messages: ChatMessage[] = [];
+    await askNotes('它的默认值呢？', {
+      history: [{ question: '检索缓存的容量怎么设置？', answer: previous.answer }],
+      retrievalQuestion: '检索缓存的默认容量是多少？',
+      retriever: {
+        retrieve: async (query) => {
+          retrieved = query;
+          return okRetrieval;
+        },
+      },
+      generate: async (input) => {
+        messages = input;
+        return '默认值见甲篇[1]。';
+      },
+    });
+
+    expect(retrieved).toBe('检索缓存的默认容量是多少？');
+    expect(messages.map(({ role }) => role)).toEqual(['system', 'user', 'assistant', 'user']);
+    expect(messages[1]?.content).toBe('检索缓存的容量怎么设置？');
+    expect(messages[2]?.content).toBe('配置 cache.size。');
+    expect(messages[3]?.content).toContain('它的默认值呢？');
+    expect(messages[3]?.content).toContain('[1] (a.md) 甲的内容');
+    expect(messages.map(({ content }) => content).join('\n')).not.toMatch(
+      /old\.md|此段原文只在上一轮证据里/,
+    );
+    expect(messages[3]?.content).not.toContain(retrieved);
+  });
+
   it('把证据渲染进 Prompt 并返回引用源', async () => {
     let messages: ChatMessage[] = [];
     const result = await askNotes('缓存策略是什么？', {
@@ -92,9 +129,10 @@ describe('正常路径', () => {
 });
 
 describe('证据不足', () => {
-  it('没有证据时返回固定措辞且不调模型', async () => {
+  it('没有本轮证据时，即使历史有答案也直接返回固定措辞', async () => {
     let called = false;
     const result = await askNotes('问题', {
+      history: [{ question: '上一个问题', answer: '旧答案[1]。' }],
       retriever: retriever({ evidence: [], trace: okRetrieval.trace }),
       generate: async () => {
         called = true;

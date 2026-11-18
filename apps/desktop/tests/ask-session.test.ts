@@ -68,6 +68,16 @@ describe('推送', () => {
 });
 
 describe('取消', () => {
+  it('拒绝同名的进行中请求，旧请求仍可取消', () => {
+    const first = beginAsk('duplicate-request', emit);
+    try {
+      expect(() => beginAsk('duplicate-request', emit)).toThrow();
+      expect(cancelAsk('duplicate-request')).toBe(true);
+      expect(first.signal.aborted).toBe(true);
+    } finally {
+      first.finish();
+    }
+  });
   it('cancelAsk 触发 signal，并返回 found', () => {
     const session = beginAsk('c1', emit);
     expect(session.signal.aborted).toBe(false);
@@ -113,6 +123,17 @@ describe('取消', () => {
 });
 
 describe('阶段耗时', () => {
+  it('追问改写的模型等待不算作本地检索', async () => {
+    const session = beginAsk('rewrite-timing', emit);
+    await session.trackRewrite(async () => {
+      vi.advanceTimersByTime(800);
+    });
+    vi.advanceTimersByTime(25);
+    const timings = session.finish();
+    expect(timings.totalMs).toBe(825);
+    expect(timings.retrieveMs).toBe(25);
+    expect(timings.judgeCalls).toBe(0);
+  });
   it('本地检索、判定、生成分开记录，检索耗时不含等模型的时间', async () => {
     const session = beginAsk('t1', emit);
     session.stage('retrieve');

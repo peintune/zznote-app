@@ -143,11 +143,11 @@ try {
 
   // ---- 4. 界面上能点开 ----
   await page.keyboard.press('Meta+j');
-  await page.waitForSelector('[role="dialog"]', { timeout: 5000 });
-  const dialog = page.locator('[role="dialog"]');
+  await page.waitForSelector('.ask-sidebar', { timeout: 5000 });
+  const dialog = page.locator('.ask-sidebar');
   await dialog.locator('.search input').fill('indemnification clause');
   await dialog.locator('.search input').press('Enter');
-  await page.waitForSelector('[role="dialog"] .source', { timeout: 15000 });
+  await page.waitForSelector('.ask-sidebar .source', { timeout: 15000 });
   const shown = await dialog.locator('.source-path').allInnerTexts();
   check('界面里显示了 PDF 出处', shown.includes('合同.pdf'), shown.join('|'));
   await page.screenshot({ path: '/tmp/ai13-pdf-ask.png' });

@@ -22,7 +22,7 @@ import { useNoteOpen } from '../composables/useNoteOpen';
 import { createShortcutHandler } from '../composables/useShortcuts';
 import { useVaultStore } from '../stores/vault';
 import AppPanel from './AppPanel.vue';
-import AskPanel from './AskPanel.vue';
+import AskSidebar from './AskSidebar.vue';
 import AppSidebar from './AppSidebar.vue';
 import AppTabBar from './AppTabBar.vue';
 import AppTitleBar from './AppTitleBar.vue';
@@ -44,13 +44,13 @@ const tree = useTreeStore();
 const files = useFilesStore();
 
 const showSettings = ref(false);
-/** 问笔记面板（AI-08）。 */
-const showAsk = ref(false);
-/**
- * 侧栏输入框带来的问题（AI-10）。面板挂载时取走并自动提交；
- * 用 Cmd+J 打开时它是 null，面板保持空白等用户输入。
- */
-const askSeed = ref<string | null>(null);
+const askSidebar = ref<InstanceType<typeof AskSidebar> | null>(null);
+const askOpen = computed(() => ui.askVisible && !showSettings.value);
+const panelFits = computed(() => {
+  if (!askOpen.value) return true;
+  const leftWidth = ui.sidebarVisible ? ui.sidebarWidth : 0;
+  return ui.viewportWidth - leftWidth - ui.renderedAskWidth >= 300 + 180;
+});
 const editorRef = ref<InstanceType<typeof NoteEditor> | null>(null);
 const searchMode = ref<'files' | 'full' | null>(null);
 /** 导入向导是否打开（IMP-01）。 */
@@ -101,8 +101,7 @@ const onGlobalKeydown = createShortcutHandler({
   openQuickSearch: () => (searchMode.value = 'files'),
   openFullSearch: () => (searchMode.value = 'full'),
   toggleAsk: () => {
-    askSeed.value = null;
-    showAsk.value = !showAsk.value;
+    ui.askVisible = !ui.askVisible;
   },
   openSettings: () => (showSettings.value = true),
   openImport: () => (showImport.value = true),
@@ -132,8 +131,8 @@ const {
 
 /** 侧栏输入框回车：带着问题打开面板（AI-10）。 */
 function onSidebarAsk(question: string): void {
-  askSeed.value = question;
-  showAsk.value = true;
+  ui.askVisible = true;
+  askSidebar.value?.start(question);
 }
 
 /**
@@ -211,15 +210,6 @@ async function refreshTree(): Promise<void> {
       @cancel="files.cancelRename()"
     />
 
-    <!-- 问笔记（AI-08）：Cmd+J 开合。 -->
-    <AskPanel
-      v-if="showAsk"
-      :key="askSeed ?? ''"
-      :initial-question="askSeed"
-      @close="showAsk = false"
-      @open="(relPath, line) => onPanelOpen(relPath, line)"
-    />
-
     <!-- 未保存拦截（UI-07）：关标签/切笔记前挡住会丢内容的动作。 -->
     <UnsavedConfirm
       v-if="unsaved.pending.value"
@@ -230,7 +220,11 @@ async function refreshTree(): Promise<void> {
       @cancel="unsaved.cancel"
     />
 
-    <div class="body">
+    <div
+      class="body"
+      :class="{ 'ask-open': askOpen }"
+      :style="{ '--zz-ask-width': `${ui.renderedAskWidth}px` }"
+    >
       <AppSidebar
         v-show="ui.sidebarVisible && !showSettings"
         @open="openPath"
@@ -273,12 +267,22 @@ async function refreshTree(): Promise<void> {
             <FileViewer v-else />
             <AppPanel
               v-if="ui.panelVisible"
+              v-show="panelFits"
               @goto="editorRef?.gotoLine($event)"
               @open="onPanelOpen"
             />
           </div>
         </template>
       </main>
+
+      <AskSidebar
+        v-show="askOpen"
+        ref="askSidebar"
+        :visible="askOpen"
+        :width="ui.renderedAskWidth"
+        @close="ui.askVisible = false"
+        @open="onPanelOpen"
+      />
     </div>
   </div>
 </template>

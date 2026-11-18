@@ -64,6 +64,9 @@ describe('检索轨迹过 IPC 契约', () => {
         trace,
         degraded: false,
         timings,
+        conversationId: null,
+        messageId: null,
+        rewritten: null,
       });
       expect(raw.success).toBe(false);
       // 失败路径要指向 trace，而不是别的字段。
@@ -77,6 +80,9 @@ describe('检索轨迹过 IPC 契约', () => {
         trace: contractTrace(trace),
         degraded: false,
         timings,
+        conversationId: null,
+        messageId: null,
+        rewritten: null,
       });
       expect(narrowed.success).toBe(true);
     } finally {

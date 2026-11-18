@@ -10,7 +10,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 
-import { useSidebarResize } from '../composables/useSidebarResize';
+import { DEFAULT_SIDEBAR_WIDTH, useSidebarResize } from '../composables/useSidebarResize';
 import { useTreeMenu } from '../composables/useTreeMenu';
 import { t } from '../i18n/zh-CN';
 import { useFilesStore } from '../stores/files';
@@ -31,7 +31,13 @@ const tree = useTreeStore();
 const files = useFilesStore();
 const ui = useUiStore();
 const menu = useTreeMenu();
-const resize = useSidebarResize();
+const sidebar = ref<HTMLElement | null>(null);
+const resize = useSidebarResize({
+  getWidth: () => sidebar.value?.getBoundingClientRect().width ?? ui.sidebarWidth,
+  setWidth: ui.setSidebarWidth,
+  defaultWidth: DEFAULT_SIDEBAR_WIDTH,
+  direction: 1,
+});
 
 const emit = defineEmits<{
   open: [path: string];
@@ -96,6 +102,7 @@ async function onRevealCurrent(): Promise<void> {
 
 <template>
   <aside
+    ref="sidebar"
     class="sidebar zz-sidebar"
     :style="{ width: `${ui.sidebarWidth}px` }"
     :class="{ resizing: resize.dragging.value }"

@@ -17,7 +17,7 @@
  * 规则 13：日志与错误上报里不能出现笔记内容；载荷越小，意外被带出去的东西越少。
  */
 
-import type { AiAskEvent } from '@zznote/shared';
+import { ZZ_ERROR_CODES, ZzError, type AiAskEvent } from '@zznote/shared';
 
 /** 推送函数：生产环境是 `webContents.send`，测试里是数组 push。 */
 export type AskEmit = (event: AiAskEvent) => void;
@@ -58,6 +58,8 @@ export interface AskSession {
    * 判定耗时单独记，不算进本地检索——否则「检索慢」会被误解成 BM25 慢。
    */
   trackJudge<T>(run: () => Promise<T>): Promise<T>;
+  /** 改写是模型等待，不能算进本地检索耗时。 */
+  trackRewrite<T>(run: () => Promise<T>): Promise<T>;
   /** 回答文字的累计全文；同时记录首字时间。 */
   text(full: string): void;
   /** 结束并取出耗时。必须调用，否则取消登记会泄漏。 */
@@ -71,6 +73,9 @@ export interface AskSession {
  * 保持 `ai.ask` 在没有界面订阅时仍然是一次普通的请求-响应。
  */
 export function beginAsk(requestId: string | undefined, emit: AskEmit): AskSession {
+  if (requestId && running.has(requestId)) {
+    throw new ZzError(ZZ_ERROR_CODES.ZZ_INVALID_INPUT, '提问编号正在使用。');
+  }
   const controller = new AbortController();
   if (requestId) running.set(requestId, controller);
 
@@ -79,6 +84,7 @@ export function beginAsk(requestId: string | undefined, emit: AskEmit): AskSessi
   let firstTokenAt: number | null = null;
   let judgeCalls = 0;
   let judgeMs = 0;
+  let rewriteMs = 0;
   let finished = false;
 
   const push = (event: AiAskEvent): void => {
@@ -109,6 +115,15 @@ export function beginAsk(requestId: string | undefined, emit: AskEmit): AskSessi
       }
     },
 
+    async trackRewrite(run) {
+      const began = Date.now();
+      try {
+        return await run();
+      } finally {
+        rewriteMs += Date.now() - began;
+      }
+    },
+
     text(full) {
       if (full === '') return;
       firstTokenAt ??= Date.now();
@@ -118,14 +133,14 @@ export function beginAsk(requestId: string | undefined, emit: AskEmit): AskSessi
     finish() {
       if (!finished) {
         finished = true;
-        if (requestId) running.delete(requestId);
+        if (requestId && running.get(requestId) === controller) running.delete(requestId);
       }
       const now = Date.now();
       // 检索阶段 = 开始到进入生成（没进入过生成就算到现在），再扣掉等模型的时间。
       const retrievePhase = (generateStartedAt ?? now) - startedAt;
       return {
         totalMs: now - startedAt,
-        retrieveMs: Math.max(0, retrievePhase - judgeMs),
+        retrieveMs: Math.max(0, retrievePhase - judgeMs - rewriteMs),
         judgeCalls,
         judgeMs,
         generateMs: generateStartedAt === null ? null : now - generateStartedAt,

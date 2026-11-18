@@ -29,7 +29,14 @@
  * 但**必须让用户看清是哪一档**——把检索结果伪装成「AI 回答」是欺骗。
  */
 
-import { askNotes, scoreWithSystemOne, type CitationSource } from '@zznote/ai';
+import {
+  askNotes,
+  rewriteAskQuestion,
+  scoreWithSystemOne,
+  type AskHistoryTurn,
+  type CitationSource,
+} from '@zznote/ai';
+import { ZZ_ERROR_CODES, ZzError } from '@zznote/shared';
 import {
   DOCUMENT_KINDS,
   VaultIndexer,
@@ -56,6 +63,7 @@ export interface AskOutcome {
   };
   degraded: boolean;
   timings: AskTimings;
+  rewritten: string | null;
 }
 
 /**
@@ -177,6 +185,7 @@ async function searchOnly(
     },
     degraded: false,
     timings: timings(),
+    rewritten: null,
   };
 }
 
@@ -215,6 +224,8 @@ export interface AskOptions {
   emit?: AskEmit;
   /** 问答范围（AI-12）。 */
   scope?: AskScope;
+  /** 仅由主进程从会话存储读入；IPC 不接受历史。 */
+  history?: readonly AskHistoryTurn[];
 }
 
 /** 问笔记。 */
@@ -232,8 +243,19 @@ export async function ask(
   try {
     session.stage('retrieve');
     if (options.forceSearch || !hasAiProvider()) {
-      return await searchOnly(indexer, trimmed, searchScope, () => session.finish());
+      const result = await searchOnly(indexer, trimmed, searchScope, () => session.finish());
+      session.signal.throwIfAborted();
+      return result;
     }
+
+    const rewritten = await session.trackRewrite(() =>
+      rewriteAskQuestion(trimmed, {
+        history: options.history ?? [],
+        generate: (messages, signal) => generateText(messages, 'chat', { signal }),
+        signal: session.signal,
+      }),
+    );
+    session.signal.throwIfAborted();
 
     /*
       判定器**每次提问新建一个**：它内部有熔断状态（服务不可用时后续判定直接失败，
@@ -268,6 +290,8 @@ export async function ask(
         });
     const retriever = new DeepRetriever(indexer, judge, SEGMENTER);
     const result = await askNotes(trimmed, {
+      history: options.history ?? [],
+      retrievalQuestion: rewritten ?? trimmed,
       // `DeepRetriever.retrieve` 多一个 options 参数；`askNotes` 只传问题。
       retriever: {
         retrieve: (q) =>
@@ -279,6 +303,7 @@ export async function ask(
           }),
       },
       generate: (messages) => {
+        session.signal.throwIfAborted();
         // 检索结束、开始生成：界面据此从「正在检索」切到「正在生成」。
         session.stage('generate');
         return generateText(messages, 'chat', {
@@ -288,6 +313,8 @@ export async function ask(
       },
     });
 
+    session.signal.throwIfAborted();
+
     return {
       mode: 'answer',
       answer: result.answer,
@@ -295,7 +322,11 @@ export async function ask(
       trace: contractTrace(result.trace),
       degraded: result.degraded,
       timings: session.finish(),
+      rewritten,
     };
+  } catch (error) {
+    if (session.signal.aborted) throw new ZzError(ZZ_ERROR_CODES.ZZ_AI_CANCELLED, '已取消。');
+    throw error;
   } finally {
     // 正常返回时 `finish()` 已调用；这里兜底异常与取消路径，保证登记被清掉。
     session.finish();

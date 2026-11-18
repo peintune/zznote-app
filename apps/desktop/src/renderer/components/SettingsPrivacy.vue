@@ -50,6 +50,8 @@ onMounted(load);
       {{ t('telemetryHint') }}
     </p>
 
+    <p class="hint">{{ t('convPrivacy') }}</p>
+
     <p v-if="enabled && queued > 0" class="queued">
       {{ t('telemetryQueued', { count: queued }) }}
     </p>

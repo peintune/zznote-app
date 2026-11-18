@@ -260,12 +260,12 @@ check('新提问期间没有收到旧请求的事件', foreign === 0, `${foreign
 
 // ---- 5. 界面：流式文字出现、停止按钮、耗时 ----
 await page.keyboard.press('Meta+j');
-await page.waitForSelector('[role="dialog"]', { timeout: 5000 });
-const dialog = page.locator('[role="dialog"]');
+await page.waitForSelector('.ask-sidebar', { timeout: 5000 });
+const dialog = page.locator('.ask-sidebar');
 await dialog.locator('.search input').fill('霜见协议握手为什么超时');
 await dialog.locator('.search input').press('Enter');
 
-await page.waitForSelector('[role="dialog"] .answer.streaming', { timeout: 15000 });
+await page.waitForSelector('.ask-sidebar .answer.streaming', { timeout: 15000 });
 const partial = await dialog.locator('.answer.streaming').innerText();
 check(
   '回答还没完成时界面已经有文字',
@@ -275,7 +275,7 @@ check(
 check('提问中显示「停止」按钮', (await dialog.locator('button.stop').count()) === 1);
 await page.screenshot({ path: '/tmp/ai11-streaming.png' });
 
-await page.waitForSelector('[role="dialog"] .answer:not(.streaming)', { timeout: 15000 });
+await page.waitForSelector('.ask-sidebar .answer:not(.streaming)', { timeout: 15000 });
 check('完成后「停止」按钮消失', (await dialog.locator('button.stop').count()) === 0);
 check('完成后引用按钮出现', (await dialog.locator('.answer .cite').count()) >= 1);
 
@@ -299,16 +299,18 @@ await page.screenshot({ path: '/tmp/ai11-done.png' });
 await page.keyboard.press('Escape');
 await page.waitForTimeout(300);
 await page.keyboard.press('Meta+j');
-await page.waitForSelector('[role="dialog"]', { timeout: 5000 });
+await page.waitForSelector('.ask-sidebar', { timeout: 5000 });
+await dialog.locator('[title="新建会话"]').click();
 await dialog.locator('.search input').fill('第一问：握手为什么超时');
 await dialog.locator('.search input').press('Enter');
-await page.waitForSelector('[role="dialog"] .answer.streaming', { timeout: 15000 });
+await page.waitForSelector('.ask-sidebar .answer.streaming', { timeout: 15000 });
 // 第一问还在流式输出时，点「停止」再问第二问。
 await dialog.locator('button.stop').click();
+await dialog.locator('button.stop').waitFor({ state: 'detached' });
 await dialog.locator('.search input').fill('第二问：冰线多少秒');
 await dialog.locator('.search input').press('Enter');
-await page.waitForSelector('[role="dialog"] .answer:not(.streaming)', { timeout: 15000 });
-const finalAnswer = await dialog.locator('.answer').innerText();
+await page.waitForSelector('.ask-sidebar .answer:not(.streaming)', { timeout: 15000 });
+const finalAnswer = await dialog.locator('.reply[data-status="done"] .answer').last().innerText();
 check(
   '连续提问后最终回答是完整的一份，没有重复或拼接',
   finalAnswer.replace(/\s/g, '').replace(/1/g, '') === PIECES.join('').replace('[1]', ''),
@@ -321,11 +323,12 @@ check('「握手依赖」只出现一次（旧回答的碎片没混进来）', o
 await page.keyboard.press('Escape');
 await page.waitForTimeout(300);
 await page.keyboard.press('Meta+j');
-await page.waitForSelector('[role="dialog"]', { timeout: 5000 });
+await page.waitForSelector('.ask-sidebar', { timeout: 5000 });
+await dialog.locator('[title="新建会话"]').click();
 const abortedBeforeUi = state.generateAborted;
 await dialog.locator('.search input').fill('霜见协议握手为什么超时');
 await dialog.locator('.search input').press('Enter');
-await page.waitForSelector('[role="dialog"] .answer.streaming', { timeout: 15000 });
+await page.waitForSelector('.ask-sidebar .answer.streaming', { timeout: 15000 });
 await dialog.locator('button.stop').click();
 await page.waitForTimeout(1000);
 check(

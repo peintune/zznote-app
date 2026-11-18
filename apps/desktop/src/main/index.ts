@@ -21,6 +21,8 @@ import { feedbackHandlers } from './feedback-ipc';
 import { accountHandlers } from './account-ipc';
 import { aiConfigHandlers } from './ai-config-ipc';
 import { aiHandlers } from './ai-ipc';
+import { conversationHandlers } from './conversation-ipc';
+import { initConversationService, closeConversationService } from './conversation-service';
 import { initAiService } from './ai-service';
 import { systemSafeStorage } from './safe-storage';
 import { createTelemetry, coldStartMs } from './telemetry-service';
@@ -91,6 +93,7 @@ if (!app.requestSingleInstanceLock()) {
   void app.whenReady().then(async () => {
     configureLogger();
     await initVaultService();
+    initConversationService(app.getPath('userData'));
     distDir = path.resolve(__dirname, '..');
     registerFileProtocol(path.join(distDir, 'renderer'));
     ensureBuiltinImporters();
@@ -141,6 +144,7 @@ if (!app.requestSingleInstanceLock()) {
       ...legalHandlers,
       ...feedbackHandlers,
       ...aiHandlers,
+      ...conversationHandlers,
       ...aiConfigHandlers,
     });
     const root = activeVaultRoot();
@@ -164,6 +168,7 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.on('before-quit', () => {
+    closeConversationService();
     tray?.destroy();
     tray = null;
     void stopIndexService();

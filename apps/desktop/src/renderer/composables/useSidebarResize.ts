@@ -4,13 +4,10 @@
  * 用 pointer 事件而不是 mouse：pointer 天然带 setPointerCapture，
  * 鼠标拖到编辑器上方甚至窗口边缘时事件也不会丢——这是自绘分隔条最容易踩的坑。
  *
- * 宽度写进 `ui.sidebarWidth`（180–400，localStorage 持久化），
- * 组件只负责在右侧边缘渲染一个 5px 的手柄。
+ * 调用方决定宽度的读写、默认值和拖拽方向。
  */
 
 import { onBeforeUnmount, ref, type Ref } from 'vue';
-
-import { useUiStore } from '../stores/ui';
 
 /** 双击手柄复位到这个宽度（与 DESIGN.md 的默认侧栏宽度一致）。 */
 export const DEFAULT_SIDEBAR_WIDTH = 260;
@@ -24,8 +21,14 @@ export interface SidebarResizeApi {
   reset: () => void;
 }
 
-export function useSidebarResize(): SidebarResizeApi {
-  const ui = useUiStore();
+interface ResizeOptions {
+  getWidth: () => number;
+  setWidth: (value: number) => void;
+  defaultWidth: number;
+  direction: 1 | -1;
+}
+
+export function useSidebarResize(options: ResizeOptions): SidebarResizeApi {
   const dragging = ref(false);
 
   let startX = 0;
@@ -34,15 +37,15 @@ export function useSidebarResize(): SidebarResizeApi {
   let target: HTMLElement | null = null;
 
   function onMove(event: PointerEvent): void {
-    if (!dragging.value) return;
+    if (!dragging.value || event.pointerId !== pointerId) return;
     // 用位移增量而不是「鼠标 x」：手柄不一定贴在最左边，且要支持窗口缩放。
-    ui.setSidebarWidth(startWidth + (event.clientX - startX));
+    options.setWidth(startWidth + options.direction * (event.clientX - startX));
   }
 
-  function onUp(): void {
-    if (!dragging.value) return;
+  function onUp(event?: PointerEvent): void {
+    if (!dragging.value || (event && event.pointerId !== pointerId)) return;
     dragging.value = false;
-    target?.releasePointerCapture?.(pointerId);
+    if (target?.hasPointerCapture(pointerId)) target.releasePointerCapture(pointerId);
     target = null;
     pointerId = -1;
     window.removeEventListener('pointermove', onMove);
@@ -54,11 +57,11 @@ export function useSidebarResize(): SidebarResizeApi {
 
   function start(event: PointerEvent): void {
     // 只响应左键/触控笔；右键拖拽不调宽。
-    if (event.button !== 0) return;
+    if (event.button !== 0 || dragging.value) return;
     event.preventDefault();
     dragging.value = true;
     startX = event.clientX;
-    startWidth = ui.sidebarWidth;
+    startWidth = options.getWidth();
     pointerId = event.pointerId;
     target = event.currentTarget as HTMLElement;
     target.setPointerCapture?.(pointerId);
@@ -71,7 +74,7 @@ export function useSidebarResize(): SidebarResizeApi {
   }
 
   function reset(): void {
-    ui.setSidebarWidth(DEFAULT_SIDEBAR_WIDTH);
+    options.setWidth(options.defaultWidth);
   }
 
   onBeforeUnmount(() => {

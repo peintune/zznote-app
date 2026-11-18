@@ -1,0 +1,138 @@
+.reply {
+  margin-bottom: var(--zz-space-4);
+}
+
+.answer {
+  margin: 0 0 var(--zz-space-3);
+  font-size: var(--zz-font-md);
+  line-height: 1.75;
+  color: var(--zz-text-primary);
+  white-space: pre-wrap;
+}
+
+/* 引用做成小圆角块：可点，但不像正文那样抢眼 */
+.cite {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  margin: 0 2px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--zz-bg-canvas);
+  border: 1px solid var(--zz-border-subtle);
+  font-size: var(--zz-font-xs);
+  color: var(--zz-brand);
+  vertical-align: 1px;
+}
+
+.cite:hover {
+  background: var(--zz-bg-hover);
+  border-color: var(--zz-brand);
+}
+
+.mode-hint,
+.degraded {
+  margin: 0 0 var(--zz-space-3);
+  font-size: var(--zz-font-sm);
+  line-height: 1.6;
+  color: var(--zz-text-tertiary);
+}
+
+.degraded {
+  color: var(--zz-warning);
+}
+
+.source {
+  margin-bottom: var(--zz-space-3);
+  border: 1px solid var(--zz-border-subtle);
+  border-radius: var(--zz-radius-md);
+  overflow: hidden;
+}
+
+.source-head {
+  display: flex;
+  align-items: center;
+  gap: var(--zz-space-2);
+  width: 100%;
+  padding: var(--zz-space-2) var(--zz-space-3);
+  text-align: left;
+  background: var(--zz-bg-canvas);
+}
+
+.source-head:hover {
+  background: var(--zz-bg-hover);
+}
+
+.badge {
+  flex: 0 0 auto;
+  min-width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  border-radius: 3px;
+  background: var(--zz-brand);
+  color: var(--zz-text-inverse);
+  font-size: 10px;
+}
+
+.source-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--zz-font-sm);
+  color: var(--zz-text-primary);
+  font-weight: 500;
+}
+
+.source-path {
+  flex: 0 1 auto;
+  margin-left: auto;
+  font-size: var(--zz-font-xs);
+  color: var(--zz-text-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 40%;
+}
+
+.source-text {
+  margin: 0;
+  padding: var(--zz-space-2) var(--zz-space-3);
+  font-size: var(--zz-font-sm);
+  line-height: 1.7;
+  color: var(--zz-text-secondary);
+  white-space: pre-wrap;
+  max-height: 140px;
+  overflow: hidden;
+}
+
+.trace {
+  margin-top: var(--zz-space-3);
+  font-size: var(--zz-font-xs);
+  color: var(--zz-text-tertiary);
+}
+
+.trace summary {
+  cursor: pointer;
+  padding: var(--zz-space-1) 0;
+}
+
+.trace ul {
+  margin: var(--zz-space-1) 0 0;
+  padding-left: var(--zz-space-4);
+  line-height: 1.8;
+}
+
+.trace-count {
+  margin-left: var(--zz-space-2);
+  opacity: 0.75;
+}
+
+.trace-timings {
+  margin: var(--zz-space-1) 0;
+  color: var(--zz-text-secondary);
+  font-size: var(--zz-font-xs);
+}
