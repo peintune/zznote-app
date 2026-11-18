@@ -1,6 +1,6 @@
 /**
  * M0-03 验收 1 的结构守护：PR 必须触发 check/test，第三方 Action 必须固定 SHA，
- * tag 构建矩阵覆盖四个平台，Release 只能是草稿。
+ * tag 构建矩阵覆盖 macOS/Windows 三个目标，Release 只能是草稿。
  * 语法另由 CI/本地的 actionlint 校验。
  */
 import { readFileSync } from 'node:fs';
@@ -43,8 +43,8 @@ describe('CI workflow', () => {
     for (const name of uses) expect(name).toMatch(/^[\w-]+\/[\w-]+@[0-9a-f]{40}$/);
   });
 
-  it('四平台构建矩阵与打包命令齐全', () => {
-    for (const name of ['Windows x64', 'macOS Apple Silicon', 'macOS Intel', 'Linux x64']) {
+  it('macOS/Windows 三个目标的构建矩阵与打包命令齐全', () => {
+    for (const name of ['Windows x64', 'macOS Apple Silicon', 'macOS Intel']) {
       expect(workflow).toContain(`name: ${name}`);
     }
     expect(workflow).toContain(
@@ -75,12 +75,11 @@ describe('CI workflow', () => {
 });
 
 describe('electron-builder 配置', () => {
-  it('沿用 appId 与中文产品名，目标覆盖三平台的四类产物', () => {
+  it('沿用 appId 与中文产品名，目标覆盖 macOS/Windows 的产物', () => {
     expect(builder.appId).toBe('com.taigoodai.znote');
     expect(builder.productName).toBe('知周AI笔记');
     expect(builder.mac.target).toEqual(['dmg', 'zip']);
     expect(builder.win.target).toEqual(['nsis']);
-    expect(builder.linux.target).toEqual(['AppImage', 'deb']);
     expect(builder.mac.identity).toBeNull();
   });
 
@@ -94,8 +93,8 @@ describe('electron-builder 配置', () => {
     expect(builder.afterPack).toContain('after-pack.cjs');
   });
 
-  it('根命令登记了四个构建/打包入口', () => {
-    for (const script of ['build', 'dist:mac', 'dist:win', 'dist:linux']) {
+  it('根命令登记了构建与 macOS/Windows 打包入口', () => {
+    for (const script of ['build', 'dist:mac', 'dist:win']) {
       expect(pkg.scripts[script]).toBeDefined();
     }
     expect(pkg.scripts['dist:mac']).toContain('electron-builder');

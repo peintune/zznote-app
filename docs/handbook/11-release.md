@@ -3,7 +3,7 @@
 ## 构建
 
 - `pnpm build`：构建 desktop（M0-03 阶段用 esbuild 产出主进程、preload、renderer；其余包是源码直出的占位实现）。UI-01 引入 Vite 后改为先构建所有包再构建 desktop。
-- `pnpm dist:mac` / `dist:win` / `dist:linux`：先 `pnpm build`，再调用 electron-builder；产物输出到 **`apps/desktop/release/`**（不能与 esbuild 的 `dist/` 混用）。配置在 `apps/desktop/electron-builder.json`，用 `files` **白名单**（照搬 pasteguana 的写法），排除 tests、eval、fixtures、`.env`、源码映射文件，以及已被 bundle 的 `@zznote/*` workspace 源码。
+- `pnpm dist:mac` / `dist:win`：先 `pnpm build`，再调用 electron-builder；产物输出到 **`apps/desktop/release/`**（不能与 esbuild 的 `dist/` 混用）。配置在 `apps/desktop/electron-builder.json`，用 `files` **白名单**（照搬 pasteguana 的写法），排除 tests、eval、fixtures、`.env`、源码映射文件，以及已被 bundle 的 `@zznote/*` workspace 源码。
 - `beforePack` / `afterPack`：钩子在根 `scripts/`，调用 `scripts/package-security.cjs`（移植自 pasteguana）。除了扫描条目名与 resources 目录，还会用 `@electron/asar` 逐文件检查 **asar 内的内容**（私钥、.env 里出现过的密钥值及变体）并拒绝符号链接。
 - **不要求代码混淆**。旧版的 javascript-obfuscator 去掉，它会拖慢性能，也挡不住破解；授权安全依靠服务端签名。
 - **不允许出现"按平台手工改源码再打包"**（旧版 main.js 里的那种注释）。平台差异一律用 `process.platform` 判断，或者放进构建配置。
@@ -14,10 +14,10 @@
 |---|---|---|
 | macOS | dmg + zip | arm64、x64（分别打包） |
 | Windows | nsis（安装版）+ portable（可选） | **x64**（旧版只有 ia32，要改）；arm64 尽力支持 |
-| Linux | AppImage + deb | x64 |
 
 - appId 沿用 `com.taigoodai.znote`，保证系统把新旧版本识别为同一个应用。productName 用"知周AI笔记"。
-- **M0-03 只产出未签名包**：`mac.identity: null` + CI 的 `CSC_IDENTITY_AUTO_DISCOVERY=false`。本机已实测产出 macOS arm64 的 dmg + zip；Windows/Linux 与 macOS x64 由 CI 矩阵产出。
+- 发布范围为 macOS 与 Windows，不构建或上传 Linux 安装包。
+- **M0-03 只产出未签名包**：`mac.identity: null` + CI 的 `CSC_IDENTITY_AUTO_DISCOVERY=false`。本机已实测产出 macOS arm64 的 dmg + zip；Windows 与 macOS x64 由 CI 矩阵产出。
 - **需验证**：新版改用 `com.taigoodai.znote` 后，userData 目录名是否和旧版一致。旧数据的检测见 10。
 
 ## 签名和公证（人工准备证书，CI 使用）
@@ -29,7 +29,7 @@
 ## CI（.github/workflows，从 pasteguana build.yml 改）
 
 1. 每个 PR 都跑：`pnpm install --frozen-lockfile`、`pnpm check`（类型检查、lint、依赖方向、固定版本 gitleaks）、`pnpm test`、`prepare-release.cjs` 与打包输入扫描，再在 macOS 15 上跑 Playwright 端到端冒烟测试。
-2. 推送 tag `v*` 时（或手动 `workflow_dispatch`）：四个平台的构建矩阵（未签名）→ 上传产物 → 生成 `SHA256SUMS.txt` → 创建 **GitHub Release 草稿**（人工检查后再发布）。签名公证由 REL-01 接入。
+2. 推送 tag `v*` 时（或手动 `workflow_dispatch`）：macOS arm64、macOS x64、Windows x64 构建矩阵 → 上传产物 → 为 `.exe`、`.dmg`、`.zip` 生成 `SHA256SUMS.txt` → 创建 **GitHub Release 草稿**（人工检查后再发布）。签名公证由 REL-01 接入。
 3. 第三方 Actions 都固定到具体 commit SHA（照搬 pasteguana 并逐个经 GitHub API 核验，见 ADR 0004）。
 4. `scripts/release.sh`（移植）：检查待提交文件名、工作区是否干净、发布前置条件，然后同步两个 package.json 的版本号、打 tag、原子推送；支持 `--dry-run`。
 

@@ -12,7 +12,6 @@
     "build": "pnpm --filter @zznote/desktop build",
     "dist:mac": "pnpm build && pnpm --filter @zznote/desktop exec electron-builder --config electron-builder.json --mac --publish never",
     "dist:win": "pnpm build && pnpm --filter @zznote/desktop exec electron-builder --config electron-builder.json --win --x64 --publish never",
-    "dist:linux": "pnpm build && pnpm --filter @zznote/desktop exec electron-builder --config electron-builder.json --linux --x64 --publish never",
     "check": "node scripts/check.mjs",
     "test": "vitest run --coverage",
     "test:watch": "vitest",

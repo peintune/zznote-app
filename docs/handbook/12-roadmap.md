@@ -56,7 +56,7 @@
 - 依赖：M0-02。范围：`.github/`、`scripts/`、`apps/desktop/electron-builder.json`。参考：11
 - 交付：
   - 从 pasteguana 移植 `build.yml`、`package-security.cjs`、`release.sh`、`prepare-release.cjs`，并改成适合本项目的版本。
-  - 先能产出未签名的四平台安装包。
+  - 先能产出未签名的 macOS arm64/x64 与 Windows x64 安装包。
 - 验收：
   - PR 触发 CI，跑 check 和 test。
   - 在 asar 里放一个假私钥，构建会失败。

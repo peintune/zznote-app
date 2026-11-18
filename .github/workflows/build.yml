@@ -1,7 +1,7 @@
 name: Build & Release
 
 # ported from pasteguana/.github/workflows/build.yml @8252ba8
-# 改动：pnpm workspace、四平台未签名构建、gitleaks 固定版本、PR 只跑 check/e2e。
+# 改动：pnpm workspace、macOS/Windows 三个构建目标、gitleaks 固定版本、PR 只跑 check/e2e。
 # 第三方 Action 全部固定到 commit SHA（见 docs/decisions/0004-m0-03-ci-packaging.md）。
 
 on:
@@ -106,10 +106,6 @@ jobs:
             os: macos-15-intel
             platform: mac
             arch: x64
-          - name: Linux x64
-            os: ubuntu-22.04
-            platform: linux
-            arch: x64
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -204,8 +200,6 @@ jobs:
             apps/desktop/release/*.exe
             apps/desktop/release/*.dmg
             apps/desktop/release/*.zip
-            apps/desktop/release/*.AppImage
-            apps/desktop/release/*.deb
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
@@ -230,7 +224,7 @@ jobs:
           merge-multiple: true
       - name: Generate checksums
         working-directory: release-assets
-        run: sha256sum -- *.exe *.dmg *.zip *.AppImage *.deb > SHA256SUMS.txt
+        run: sha256sum -- *.exe *.dmg *.zip > SHA256SUMS.txt
       - name: Create or update release draft
         env:
           GH_TOKEN: ${{ github.token }}

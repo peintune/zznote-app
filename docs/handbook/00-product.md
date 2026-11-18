@@ -27,7 +27,7 @@
 - AI 整理：自动标签、相关笔记、摘要。
 - MCP Server：只读和读写两种模式，可以限定文件夹范围。
 - 账号、遥测、反馈、本机 Pro 买断、AI 充值包、旧激活码兑换。
-- 平台：macOS（arm64/x64）、Windows x64、Linux（AppImage，尽力支持）。
+- 平台：macOS（arm64/x64）、Windows x64。
 
 **不做（v3.0 的非目标）**：
 

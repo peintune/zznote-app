@@ -30,7 +30,7 @@ pnpm i                    # 安装依赖
 pnpm dev                  # 构建并启动 Electron 应用
 pnpm build                # 构建 desktop（主进程、preload、renderer）
 pnpm dist:mac             # 产出未签名 mac 安装包到 apps/desktop/release/（可追加 -- --arm64 / -- --x64）
-pnpm dist:win             # Windows nsis x64；pnpm dist:linux 产出 AppImage + deb
+pnpm dist:win             # Windows nsis x64
 pnpm check                # 六步：类型检查 → ESLint → Prettier → 依赖方向 → 文件行数 → 密钥扫描
 pnpm test                 # Vitest 跑全仓单元测试，同时校验 core / index / editor 覆盖率四项 ≥ 80%
 ZZNOTE_INDEX_PERF=1 pnpm test  # 额外跑 1 万篇笔记的建索引性能验收（默认只跑 200 篇冒烟）
@@ -67,7 +67,7 @@ docs/decisions/   ADR
 docs/STATUS.md    任务看板
 eval/             检索与 Markdown 往返评测
 scripts/          check、package-security、before/after-pack、prepare-release、release-version、release.sh
-.github/workflows/ CI（PR 检查 / tag 四平台构建 / Release 草稿）
+.github/workflows/ CI（PR 检查 / tag 构建 macOS arm64/x64 与 Windows x64 / Release 草稿）
 ```
 
 **依赖方向**：`shared ← core ← index ← retrieval ← mcp`；`importers` 依赖 `core`；`ai` 依赖 `shared`；`retrieval` 通过注入的 `JudgeFn` 使用 AI，**不能直接 import ai**。`core`、`index`、`retrieval`、`importers` **不能依赖 Electron**（MCP 进程和评测脚本要复用它们）。renderer 只能 import `shared`、`editor`、`preview`，以及 `window.zz`。
