@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "pnpm --filter @zznote/desktop dev",
     "build": "pnpm --filter @zznote/desktop build",
-    "dist:mac": "pnpm build && pnpm --filter @zznote/desktop exec electron-builder --config electron-builder.json --mac --publish never",
+    "dist:mac": "pnpm build && pnpm --filter @zznote/desktop exec electron-builder --config electron-builder.cjs --mac --publish never",
     "dist:win": "pnpm build && pnpm --filter @zznote/desktop exec electron-builder --config electron-builder.json --win --x64 --publish never",
     "check": "node scripts/check.mjs",
     "test": "vitest run --coverage",

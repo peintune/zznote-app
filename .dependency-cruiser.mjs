@@ -67,6 +67,8 @@ export default {
     },
   ],
   options: {
+    // 只分析源码依赖；打包后的大型 CJS 和安装包不应再次解析。
+    exclude: { path: '^(?:apps|packages)/[^/]+/(?:dist|release)(?:/|$)' },
     doNotFollow: { path: 'node_modules' },
     tsConfig: { fileName: 'tsconfig.json' },
     tsPreCompilationDeps: true,

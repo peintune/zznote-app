@@ -4,7 +4,7 @@
 
 - `pnpm build`：构建 desktop（M0-03 阶段用 esbuild 产出主进程、preload、renderer；其余包是源码直出的占位实现）。UI-01 引入 Vite 后改为先构建所有包再构建 desktop。
 - `apps/desktop/scripts/build.mjs` 通过 esbuild 构建 Node 入口，通过 Vite Node API 构建 renderer，避免依赖 Unix/Windows 不同的 `.bin` 启动脚本。
-- `pnpm dist:mac` / `dist:win`：先 `pnpm build`，再调用 electron-builder；产物输出到 **`apps/desktop/release/`**（不能与 esbuild 的 `dist/` 混用）。配置在 `apps/desktop/electron-builder.json`，用 `files` **白名单**（照搬 pasteguana 的写法），排除 tests、eval、fixtures、`.env`、源码映射文件，以及已被 bundle 的 `@zznote/*` workspace 源码。
+- `pnpm dist:mac` / `dist:win`：先 `pnpm build`，再调用 electron-builder；产物输出到 **`apps/desktop/release/`**（不能与 esbuild 的 `dist/` 混用）。基础配置在 `apps/desktop/electron-builder.json`，macOS 通过 `electron-builder.cjs` 根据环境选择签名/公证；使用 `files` **白名单**，排除 tests、eval、fixtures、`.env`、源码映射文件，以及已被 bundle 的 `@zznote/*` workspace 源码。
 - `beforePack` / `afterPack`：钩子在根 `scripts/`，调用 `scripts/package-security.cjs`（移植自 pasteguana）。除了扫描条目名与 resources 目录，还会用 `@electron/asar` 逐文件检查 **asar 内的内容**（私钥、.env 里出现过的密钥值及变体）并拒绝符号链接。
 - **不要求代码混淆**。旧版的 javascript-obfuscator 去掉，它会拖慢性能，也挡不住破解；授权安全依靠服务端签名。
 - **不允许出现"按平台手工改源码再打包"**（旧版 main.js 里的那种注释）。平台差异一律用 `process.platform` 判断，或者放进构建配置。
@@ -18,12 +18,12 @@
 
 - appId 沿用 `com.taigoodai.znote`，保证系统把新旧版本识别为同一个应用。productName 用"知周AI笔记"。
 - 发布范围为 macOS 与 Windows，不构建或上传 Linux 安装包。
-- **M0-03 只产出未签名包**：`mac.identity: null` + CI 的 `CSC_IDENTITY_AUTO_DISCOVERY=false`。本机已实测产出 macOS arm64 的 dmg + zip；Windows 与 macOS x64 由 CI 矩阵产出。
+- macOS 无证书时使用 `identity: "-"` 显式生成 ad-hoc 内部测试包，并保留 hardened runtime。`identity: null` 会跳过签名，不能作为可启动签名的替代。ad-hoc 专用 entitlements 提供 library-validation 例外；正式签名使用不含该例外的 entitlements。所有 macOS 构建都必须通过 `codesign --verify --deep --strict`。
 - **需验证**：新版改用 `com.taigoodai.znote` 后，userData 目录名是否和旧版一致。旧数据的检测见 10。
 
 ## 签名和公证（人工准备证书，CI 使用）
 
-- macOS：Developer ID Application 证书，开启 hardenedRuntime，用 `notarytool` 公证。entitlements 只申请必要的权限（允许 JIT，不需要摄像头和麦克风）。**需验证**：pasteguana 目前只做了 ad-hoc 签名，这里要补上正式签名。
+- macOS：Developer ID Application 证书，开启 hardenedRuntime；证书与 Apple 公证凭据传给实际运行 builder 的步骤。凭据齐全时由 electron-builder 在生成 DMG/ZIP 前公证并 staple，避免只给输出目录里的 app 附加票据、安装包内却还是旧副本。没有证书时的 ad-hoc 包不具备 Developer ID/公证信任，正式对外分发仍需人工配置证书与 Secrets。
 - Windows：EV 或 OV 代码签名证书（也可以用 Azure Trusted Signing），用 electron-builder 的 `signtoolOptions` 或自定义 sign 脚本。
 - 证书和密码都放在 GitHub Secrets，**不进仓库**。
 

@@ -29,7 +29,7 @@ Node ≥ 22.22（推荐 24 LTS；chokidar 6 的 engines 要求，见 ADR 0011）
 pnpm i                    # 安装依赖
 pnpm dev                  # 构建并启动 Electron 应用
 pnpm build                # 构建 desktop（主进程、preload、renderer）
-pnpm dist:mac             # 产出未签名 mac 安装包到 apps/desktop/release/（可追加 -- --arm64 / -- --x64）
+pnpm dist:mac             # mac 安装包（无证书为 ad-hoc 测试包）；可追加 -- --arm64 / -- --x64
 pnpm dist:win             # Windows nsis x64
 pnpm check                # 六步：类型检查 → ESLint → Prettier → 依赖方向 → 文件行数 → 密钥扫描
 pnpm test                 # Vitest 跑全仓单元测试，同时校验 core / index / editor 覆盖率四项 ≥ 80%

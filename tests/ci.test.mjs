@@ -47,9 +47,8 @@ describe('CI workflow', () => {
     for (const name of ['Windows x64', 'macOS Apple Silicon', 'macOS Intel']) {
       expect(workflow).toContain(`name: ${name}`);
     }
-    expect(workflow).toContain(
-      'pnpm dist:${{ matrix.platform }} -- --${{ matrix.arch }} --publish never',
-    );
+    expect(workflow).toContain('pnpm dist:mac -- --${{ matrix.arch }} --publish never');
+    expect(workflow).toContain('pnpm dist:win -- --${{ matrix.arch }} --publish never');
   });
 
   it('签名凭据来自 Secrets，无证书时降级为 ad-hoc（REL-01）', () => {
@@ -63,8 +62,8 @@ describe('CI workflow', () => {
     expect(workflow).toContain('CSC_IDENTITY_AUTO_DISCOVERY=true');
     // 签名后要验证（避免「以为签了其实没签」）。
     expect(workflow).toContain('codesign --verify');
-    // 公证在 electron-builder 之外单独跑（失败不让整包丢失）。
-    expect(workflow).toContain('notarize.cjs');
+    // 凭据传给真正执行 builder 的步骤，公证在生成 dmg/zip 前完成。
+    expect(workflow).toContain('secrets.APPLE_APP_SPECIFIC_PASSWORD');
   });
 
   it('安装包直接上传草稿，再汇总校验和', () => {
@@ -81,7 +80,7 @@ describe('electron-builder 配置', () => {
     expect(builder.productName).toBe('知周AI笔记');
     expect(builder.mac.target).toEqual(['dmg', 'zip']);
     expect(builder.win.target).toEqual(['nsis']);
-    expect(builder.mac.identity).toBeNull();
+    expect(builder.mac.identity).toBe('-');
   });
 
   it('使用 files 白名单，且挂上打包安全钩子', () => {

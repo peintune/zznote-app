@@ -47,7 +47,7 @@ afterEach(() => {
 });
 
 describe('签名配置守卫', () => {
-  it('允许 ad-hoc（identity: null）', () => {
+  it('允许显式跳过签名（identity: null）', () => {
     const root = makeRoot({ mac: { identity: null } });
     expect(() => prepareRelease(root)).not.toThrow();
   });
@@ -102,11 +102,13 @@ describe('仓库里的真实配置', () => {
       readFileSync(path.join(repoRoot, 'apps/desktop/electron-builder.json'), 'utf8'),
     ) as { mac: Record<string, unknown> };
     expect(builder.mac.hardenedRuntime).toBe(true);
-    expect(builder.mac.entitlements).toBe('build/entitlements.mac.plist');
+    expect(builder.mac.entitlements).toBe('../../build/entitlements.mac.adhoc.plist');
     // 子进程继承配置必须有：否则 ELECTRON_RUN_AS_NODE 启动的 MCP 会被系统杀掉。
-    expect(builder.mac.entitlementsInherit).toBe('build/entitlements.mac.inherit.plist');
-    // identity 在仓库里必须是 null（由 CI 环境变量覆盖）。
-    expect(builder.mac.identity).toBeNull();
+    expect(builder.mac.entitlementsInherit).toBe(
+      '../../build/entitlements.mac.adhoc.inherit.plist',
+    );
+    // null 会跳过签名；无证书构建必须显式请求 ad-hoc。
+    expect(builder.mac.identity).toBe('-');
   });
 
   it('主进程与继承 entitlements 都含 allow-jit', () => {

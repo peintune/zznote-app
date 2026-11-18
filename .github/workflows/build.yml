@@ -189,26 +189,27 @@ jobs:
           fi
 
       # dist:<platform> 先跑 pnpm build，再由 beforePack/afterPack 做打包安全扫描。
-      - name: Build installer
-        run: pnpm dist:${{ matrix.platform }} -- --${{ matrix.arch }} --publish never
+      - name: Build installer (macOS)
+        if: matrix.platform == 'mac'
+        run: pnpm dist:mac -- --${{ matrix.arch }} --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: ${{ env.CSC_IDENTITY_AUTO_DISCOVERY }}
-
-      # 公证（REL-01）：只有凭据齐全时执行。
-      # 这一步在 electron-builder 之外单独跑，因为 `notarize: true` 需要
-      # `@electron/notarize` 且失败会让整个打包失败——分开能让「签名成功但
-      # 公证失败」的包仍然产出（用户仍可手动右键打开），只是不可直接分发。
-      - name: Notarize (macOS)
-        if: matrix.platform == 'mac' && env.ZZ_NOTARIZE == 'true'
-        env:
+          CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: node scripts/notarize.cjs
 
-      # 签名后校验：确认产物真的带签名，避免「以为签了其实没签」。
+      - name: Build installer (Windows)
+        if: matrix.platform == 'win'
+        run: pnpm dist:win -- --${{ matrix.arch }} --publish never
+        env:
+          CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+
+      # 包括 ad-hoc 都必须通过校验；公证由 builder 在生成 dmg/zip 之前完成。
       - name: Verify signature (macOS)
-        if: matrix.platform == 'mac' && env.CSC_IDENTITY_AUTO_DISCOVERY == 'true'
+        if: matrix.platform == 'mac'
         run: |
           APP=$(find apps/desktop/release -maxdepth 3 -name "*.app" -type d | head -1)
           if [ -z "$APP" ]; then echo "没有找到 .app 产物"; exit 1; fi
@@ -217,6 +218,7 @@ jobs:
           codesign -dv --verbose=4 "$APP" 2>&1 | grep -E "Authority|TeamIdentifier|flags" || true
           echo "--- entitlements ---"
           codesign -d --entitlements - "$APP" 2>&1 | head -20 || true
+          if [ "${ZZ_NOTARIZE:-false}" = true ]; then xcrun stapler validate "$APP"; fi
       # 直接存入草稿，不通过 Actions artifacts 中转安装包。
       - name: Upload installers to draft
         env:

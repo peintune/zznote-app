@@ -48,8 +48,8 @@ export default tseslint.config(
     },
   },
   {
-    // electron-builder 钩子与 Electron E2E harness 必须是可 require 的 CJS 模块。
-    files: ['scripts/**/*.cjs', 'apps/desktop/tests/e2e/**/*.cjs'],
+    // electron-builder 配置/钩子与 Electron E2E harness 必须是可 require 的 CJS 模块。
+    files: ['scripts/**/*.cjs', 'apps/desktop/*.cjs', 'apps/desktop/tests/e2e/**/*.cjs'],
     rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
 );

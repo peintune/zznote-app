@@ -101,5 +101,6 @@
 | 0069 | [发布范围限定为 macOS 与 Windows](0069-release-platforms.md) | 已接受 |
 | 0070 | [安装包直接上传 GitHub Release 草稿](0070-direct-release-assets.md) | 已接受 |
 | 0071 | [renderer 构建改用 Vite Node API](0071-vite-node-api.md) | 已接受 |
+| 0072 | [修复 macOS 安装包的无效签名](0072-macos-signature.md) | 已接受 |
 
 M0-04 的六份 ADR 共享一份可复现证据目录：[`evidence/`](evidence/)，按 `SPK-1` ~ `SPK-6` 分文件，含实测命令、原始输出、版本与许可证、URL 与 HTTP 状态，以及明确列出的未验证项。
