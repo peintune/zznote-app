@@ -74,6 +74,8 @@
 
 ## 需要人处理的事项
 
+| AI-15 | 问答右侧栏、会话历史与多轮追问 | AI-14 | 进行中 | Codex | feat/AI-15-ask-sidebar | 按 docs/design/AI-15-ask-sidebar.md 开发；基于已含 AI-14 实现的分支，存储/多轮/界面与 IPC 接线分步验证。 |
+
 | 事项 | 状态 |
 |---|---|
 | 吊销旧仓库泄露的 Tiptap Pro token（13-legacy S1） | 待办 |
