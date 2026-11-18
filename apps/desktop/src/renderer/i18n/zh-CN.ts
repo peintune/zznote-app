@@ -10,15 +10,16 @@
 import { aiJudgeMessages } from './zh-CN-ai';
 import { askProgressMessages } from './zh-CN-ask';
 import { conversationMessages } from './zh-CN-conv';
+import { workspaceMessages } from './zh-CN-workspace';
 import { editorElementMessages } from './zh-CN-editor';
 
 export const zhCN = {
+  ...workspaceMessages,
   ...editorElementMessages,
   ...askProgressMessages,
   ...conversationMessages,
   ...aiJudgeMessages,
-  // 应用与托盘
-  appName: '知周AI笔记',
+    appName: '知周AI笔记',
   welcomeTitle: '知周AI笔记',
   welcomeHint: '本地优先的 Markdown 笔记应用',
   statusReady: '安全基线已就绪',

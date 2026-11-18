@@ -8,9 +8,9 @@
 import { onMounted, ref } from 'vue';
 
 import { t } from '../i18n/zh-CN';
-import { useUiStore, type ThemeMode } from '../stores/ui';
 import { useVaultStore } from '../stores/vault';
 import SettingsAccount from './SettingsAccount.vue';
+import SettingsAppearance from './SettingsAppearance.vue';
 import SettingsAi from './SettingsAi.vue';
 import SettingsPrivacy from './SettingsPrivacy.vue';
 import SettingsFeedback from './SettingsFeedback.vue';
@@ -18,7 +18,6 @@ import SettingsLegal from './SettingsLegal.vue';
 import SettingsUpdate from './SettingsUpdate.vue';
 import ZzIcon from './ZzIcon.vue';
 
-const ui = useUiStore();
 const vault = useVaultStore();
 
 const emit = defineEmits<{ back: [] }>();
@@ -39,11 +38,6 @@ type SectionKey = (typeof sections)[number]['key'];
 const active = ref<SectionKey>('appearance');
 
 const versions = ref({ version: '-', electron: '-', node: '-' });
-const themes: { value: ThemeMode; label: string }[] = [
-  { value: 'light', label: t('settingsThemeLight') },
-  { value: 'dark', label: t('settingsThemeDark') },
-  { value: 'system', label: t('settingsThemeSystem') },
-];
 
 onMounted(async () => {
   try {
@@ -85,29 +79,8 @@ onMounted(async () => {
       <section v-if="active === 'appearance'">
         <h2>{{ t('settingsAppearance') }}</h2>
 
-        <div class="field">
-          <label>{{ t('settingsTheme') }}</label>
-          <div class="segmented">
-            <button
-              v-for="item in themes"
-              :key="item.value"
-              :class="{ active: ui.theme === item.value }"
-              @click="ui.setTheme(item.value)"
-            >
-              {{ item.label }}
-            </button>
-          </div>
-        </div>
+        <SettingsAppearance />
 
-        <div class="field">
-          <label>{{ t('settingsLanguage') }}</label>
-          <span class="value">{{ t('settingsLanguageZhCN') }}</span>
-        </div>
-
-        <div class="field">
-          <label>{{ t('settingsRightPanel') }}</label>
-          <input type="checkbox" :checked="ui.panelVisible" @change="ui.togglePanel()" />
-        </div>
       </section>
 
       <section v-else-if="active === 'account'">

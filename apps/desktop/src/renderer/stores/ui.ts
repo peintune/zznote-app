@@ -8,8 +8,9 @@
 
 import { defineStore } from 'pinia';
 import { computed, onScopeDispose, ref, watch } from 'vue';
+import { COLOR_THEMES, readAppearance, type ColorTheme, type ThemeMode } from '../lib/color-themes';
 
-export type ThemeMode = 'light' | 'dark' | 'system';
+export type { ThemeMode } from '../lib/color-themes';
 /** 编辑器视图模式（ED-02）。 */
 export type EditorMode = 'wysiwyg' | 'source' | 'split';
 
@@ -20,6 +21,7 @@ const MAX_ASK_WIDTH = 640;
 
 interface PersistedUi {
   theme?: ThemeMode;
+  colorTheme?: ColorTheme;
   editorMode?: EditorMode;
   sidebarVisible?: boolean;
   panelVisible?: boolean;
@@ -49,7 +51,9 @@ function systemPrefersDark(): boolean {
 export const useUiStore = defineStore('ui', () => {
   const persisted = loadPersisted();
 
-  const theme = ref<ThemeMode>(persisted.theme ?? 'system');
+  const appearance = readAppearance(persisted);
+  const theme = ref<ThemeMode>(appearance.theme);
+  const colorTheme = ref<ColorTheme>(appearance.colorTheme);
   const editorMode = ref<EditorMode>(persisted.editorMode ?? 'wysiwyg');
   const sidebarVisible = ref(persisted.sidebarVisible ?? true);
   const panelVisible = ref(persisted.panelVisible ?? false);
@@ -80,6 +84,7 @@ export const useUiStore = defineStore('ui', () => {
     };
     // Safari/旧 Chromium 只有 addListener，两个都挂上不冲突。
     query.addEventListener?.('change', onChange);
+    onScopeDispose(() => query.removeEventListener?.('change', onChange));
   }
 
   /** 实际生效的明暗。 */
@@ -90,15 +95,26 @@ export const useUiStore = defineStore('ui', () => {
   /** 把主题写到根元素，CSS token 立即生效。 */
   function applyTheme(): void {
     document.documentElement.dataset.theme = resolvedTheme.value;
+    document.documentElement.dataset.colorTheme = colorTheme.value;
   }
 
   // 任一偏好变化都落盘，并同步 DOM。
   watch(
-    [theme, editorMode, sidebarVisible, panelVisible, sidebarWidth, askVisible, askWidth],
+    [
+      theme,
+      colorTheme,
+      editorMode,
+      sidebarVisible,
+      panelVisible,
+      sidebarWidth,
+      askVisible,
+      askWidth,
+    ],
     () => {
       applyTheme();
       const payload: PersistedUi = {
         theme: theme.value,
+        colorTheme: colorTheme.value,
         editorMode: editorMode.value,
         sidebarVisible: sidebarVisible.value,
         panelVisible: panelVisible.value,
@@ -115,6 +131,13 @@ export const useUiStore = defineStore('ui', () => {
 
   function setTheme(value: ThemeMode): void {
     theme.value = value;
+  }
+
+  function setColorTheme(value: ColorTheme): void {
+    const choice = COLOR_THEMES.find((item) => item.id === value);
+    if (!choice) return;
+    colorTheme.value = choice.id;
+    theme.value = choice.mode;
   }
 
   function toggleSidebar(): void {
@@ -135,6 +158,7 @@ export const useUiStore = defineStore('ui', () => {
 
   return {
     theme,
+    colorTheme,
     editorMode,
     resolvedTheme,
     sidebarVisible,
@@ -146,6 +170,7 @@ export const useUiStore = defineStore('ui', () => {
     renderedAskWidth,
     viewportWidth,
     setTheme,
+    setColorTheme,
     toggleSidebar,
     togglePanel,
     setSidebarWidth,

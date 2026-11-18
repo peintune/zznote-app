@@ -1,0 +1,87 @@
+import { createPinia, setActivePinia } from 'pinia';
+import { effectScope, nextTick } from 'vue';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { COLOR_THEMES, readAppearance } from '../src/renderer/lib/color-themes';
+import { useUiStore } from '../src/renderer/stores/ui';
+
+const scopes: ReturnType<typeof effectScope>[] = [];
+let saved: string | null;
+beforeEach(() => {
+  saved = null;
+  vi.stubGlobal('localStorage', {
+    getItem: () => saved,
+    setItem: (_key: string, value: string) => (saved = value),
+  });
+  vi.stubGlobal('document', { documentElement: { dataset: {} } });
+  vi.stubGlobal('window', {
+    innerWidth: 1280,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    matchMedia: () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }),
+  });
+  setActivePinia(createPinia());
+});
+afterEach(() => {
+  for (const scope of scopes.splice(0)) scope.stop();
+  vi.unstubAllGlobals();
+});
+function store() {
+  const scope = effectScope();
+  scopes.push(scope);
+  return scope.run(() => useUiStore())!;
+}
+
+describe('五主题偏好', () => {
+  it('默认青瓷浅色，非法值回退且不注入任意 CSS 属性', () => {
+    expect(readAppearance(null)).toEqual({ colorTheme: 'celadon', theme: 'light' });
+    expect(readAppearance({ colorTheme: 'unknown', theme: 'invalid' })).toEqual({
+      colorTheme: 'celadon',
+      theme: 'light',
+    });
+    expect(readAppearance({ colorTheme: {}, theme: null })).toEqual({
+      colorTheme: 'celadon',
+      theme: 'light',
+    });
+    const ui = store();
+    expect(ui.colorTheme).toBe('celadon');
+    expect(document.documentElement.dataset).toMatchObject({
+      colorTheme: 'celadon',
+      theme: 'light',
+    });
+  });
+
+  it('保留旧版明确选择的明暗模式，颜色默认青瓷', () => {
+    saved = JSON.stringify({ theme: 'dark', sidebarWidth: 300 });
+    const ui = store();
+    expect(ui.theme).toBe('dark');
+    expect(ui.colorTheme).toBe('celadon');
+    expect(ui.sidebarWidth).toBe(300);
+  });
+
+  it('五套主题即时生效并记住，石墨推荐深色且允许随后覆盖', async () => {
+    const ui = store();
+    expect(COLOR_THEMES.map((item) => item.id)).toEqual([
+      'celadon',
+      'vermilion',
+      'graphite',
+      'cobalt',
+      'lilac',
+    ]);
+    for (const item of COLOR_THEMES) {
+      ui.setColorTheme(item.id);
+      await nextTick();
+      expect(document.documentElement.dataset.colorTheme).toBe(item.id);
+      expect(ui.resolvedTheme).toBe(item.mode);
+      expect(JSON.parse(saved!)).toMatchObject({ colorTheme: item.id, theme: item.mode });
+    }
+    ui.setColorTheme('graphite');
+    ui.setTheme('light');
+    await nextTick();
+    expect(document.documentElement.dataset.theme).toBe('light');
+    setActivePinia(createPinia());
+    const restored = store();
+    expect(restored.colorTheme).toBe('graphite');
+    expect(restored.theme).toBe('light');
+  });
+});

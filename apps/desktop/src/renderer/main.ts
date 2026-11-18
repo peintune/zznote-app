@@ -9,7 +9,9 @@ import { createPinia } from 'pinia';
 import { createApp } from 'vue';
 
 import AppShell from './components/AppShell.vue';
+import { applySavedAppearance } from './lib/color-themes';
 import './styles/tokens.css';
+import './styles/color-themes.css';
 
 /**
  * 平台标记先于挂载写进根元素（UI-03）。
@@ -21,6 +23,7 @@ import './styles/tokens.css';
 const ua = navigator.userAgent;
 const platform = ua.includes('Macintosh') ? 'darwin' : ua.includes('Windows') ? 'win32' : 'linux';
 document.documentElement.dataset.platform = platform;
+applySavedAppearance();
 
 const app = createApp(AppShell);
 app.use(createPinia());
