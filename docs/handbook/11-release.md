@@ -3,6 +3,7 @@
 ## 构建
 
 - `pnpm build`：构建 desktop（M0-03 阶段用 esbuild 产出主进程、preload、renderer；其余包是源码直出的占位实现）。UI-01 引入 Vite 后改为先构建所有包再构建 desktop。
+- `apps/desktop/scripts/build.mjs` 通过 esbuild 构建 Node 入口，通过 Vite Node API 构建 renderer，避免依赖 Unix/Windows 不同的 `.bin` 启动脚本。
 - `pnpm dist:mac` / `dist:win`：先 `pnpm build`，再调用 electron-builder；产物输出到 **`apps/desktop/release/`**（不能与 esbuild 的 `dist/` 混用）。配置在 `apps/desktop/electron-builder.json`，用 `files` **白名单**（照搬 pasteguana 的写法），排除 tests、eval、fixtures、`.env`、源码映射文件，以及已被 bundle 的 `@zznote/*` workspace 源码。
 - `beforePack` / `afterPack`：钩子在根 `scripts/`，调用 `scripts/package-security.cjs`（移植自 pasteguana）。除了扫描条目名与 resources 目录，还会用 `@electron/asar` 逐文件检查 **asar 内的内容**（私钥、.env 里出现过的密钥值及变体）并拒绝符号链接。
 - **不要求代码混淆**。旧版的 javascript-obfuscator 去掉，它会拖慢性能，也挡不住破解；授权安全依靠服务端签名。
@@ -29,9 +30,10 @@
 ## CI（.github/workflows，从 pasteguana build.yml 改）
 
 1. 每个 PR 都跑：`pnpm install --frozen-lockfile`、`pnpm check`（类型检查、lint、依赖方向、固定版本 gitleaks）、`pnpm test`、`prepare-release.cjs` 与打包输入扫描，再在 macOS 15 上跑 Playwright 端到端冒烟测试。
-2. 推送 tag `v*` 时（或手动 `workflow_dispatch`）：macOS arm64、macOS x64、Windows x64 构建矩阵 → 上传产物 → 为 `.exe`、`.dmg`、`.zip` 生成 `SHA256SUMS.txt` → 创建 **GitHub Release 草稿**（人工检查后再发布）。签名公证由 REL-01 接入。
+2. 推送 tag `v*` 时（或手动 `workflow_dispatch`）：检查通过后先准备 **GitHub Release 草稿**，macOS arm64、macOS x64、Windows x64 并行构建并直接上传安装包到草稿；五个安装包齐全后，从草稿下载并生成 `SHA256SUMS.txt`，再上传到同一草稿。安装包不经过 Actions artifacts，不占该项存储配额。签名公证由 REL-01 接入；正式发布仍由人工操作。
 3. 第三方 Actions 都固定到具体 commit SHA（照搬 pasteguana 并逐个经 GitHub API 核验，见 ADR 0004）。
 4. `scripts/release.sh`（移植）：检查待提交文件名、工作区是否干净、发布前置条件，然后同步两个 package.json 的版本号、打 tag、原子推送；支持 `--dry-run`。
+5. `scripts/release-assets.mjs` 负责草稿准备、按平台上传与校验和汇总。版本 tag 使用 `v<版本号>`；手动分支构建使用独立的 `build-<run_id>` 预览草稿，并固定到本次提交 SHA。已发布版本拒绝覆盖；重跑复用草稿、替换同名资产，并先撤下旧校验和。部分构建失败时草稿可保留已完成的安装包，但不生成完整校验和，需等待工作流成功后再人工发布。
 
 ## 更新
 

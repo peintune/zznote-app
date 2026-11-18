@@ -67,10 +67,11 @@ describe('CI workflow', () => {
     expect(workflow).toContain('notarize.cjs');
   });
 
-  it('Release 只创建草稿，且生成 SHA256SUMS', () => {
-    expect(workflow).toContain('sha256sum --');
-    expect(workflow).toContain('--verify-tag --draft');
-    expect(workflow).toContain('Refusing to replace a published release');
+  it('安装包直接上传草稿，再汇总校验和', () => {
+    expect(workflow).toContain('node scripts/release-assets.mjs prepare');
+    expect(workflow).toContain('node scripts/release-assets.mjs upload');
+    expect(workflow).toContain('node scripts/release-assets.mjs finalize');
+    expect(workflow).not.toMatch(/uses: actions\/(upload|download)-artifact@/);
   });
 });
 

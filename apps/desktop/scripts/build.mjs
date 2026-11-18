@@ -5,12 +5,12 @@
  * - renderer：Vite → 相对路径的 ESM bundle
  */
 
-import { spawn } from 'node:child_process';
 import { mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { build } from 'esbuild';
+import { build as buildRenderer } from 'vite';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(root, 'dist');
@@ -62,18 +62,10 @@ await Promise.all([
   }),
 ]);
 
-// renderer：交给 Vite（配置在 vite.config.ts）。
-await new Promise((resolve, reject) => {
-  const child = spawn(
-    path.join(root, 'node_modules/.bin/vite'),
-    ['build', '--config', path.join(root, 'vite.config.ts'), '--logLevel', 'warn'],
-    { cwd: root, stdio: 'inherit', env: process.env },
-  );
-  child.on('error', reject);
-  child.on('exit', (code) => {
-    if (code === 0) resolve(undefined);
-    else reject(new Error(`vite build exited with ${code ?? 'unknown'}`));
-  });
+// 使用 Node API：不依赖平台各异的 .bin/vite（Unix shim / Windows .cmd）。
+await buildRenderer({
+  configFile: path.join(root, 'vite.config.ts'),
+  logLevel: 'warn',
 });
 
 console.log('[build] main / preload / workers（esbuild）+ renderer（vite）已生成');
