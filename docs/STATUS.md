@@ -79,6 +79,8 @@
 
 | PLT-09 | 平台实连核查、签到入口与反馈修复 | PLT-08 | 待审 | Codex | feat/PLT-09-online-integration（本地提交，未建 PR） | 实查生产尚无 zznote 产品/签到表/RPC，catalog404；客户端修复全局每日签到、注册后自动领取、默认内置AI登录守卫、草稿保留、反馈框和HTTP201+ok+UUID确认；移除激活码全链路及token规则文案。主进程接通共享平台遥测register→events，持久幂等批次与白名单恢复，默认关闭。check六步/build、160文件2098单测；Electron全套分段验证，首轮侧栏拖拽偶发、提醒遮挡和旧默认检索预期失败，修复后相关用例复验通过（未重新完整串跑）。ADR0079，截图PLT-09-feedback。后端 feat/zznote-online-integration 提交f8e5a8e，70测试/Next构建/Deno check；生产readiness仍FAIL，三迁移/四入口部署待人工或明确授权，Waffo商品未配。见 docs/platform/PLT-09-online-rollout.md。 |
 
+| UI-09 | 悬浮签到、阅读留白与历史恢复登录 | PLT-09 | 进行中 | Codex | feat/UI-09-reading-and-account | 悬浮签到卡可关闭、底栏可读性、图标AI入口、正文边界、历史恢复账号守卫；授权部署PLT-09并核验邮件接口。 |
+
 ## 需要人处理的事项
 
 | 事项 | 状态 |
