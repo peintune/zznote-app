@@ -150,3 +150,5 @@ export type {
 
 /** 包名常量（`tests/workspace.test.ts` 用它验证 workspace 链接）。 */
 export const PACKAGE_NAME = '@zznote/ai' as const;
+
+export { generateHosted } from './hosted-generate';

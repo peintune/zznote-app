@@ -7,12 +7,17 @@
 
 import { ZzError, type IpcInput } from '@zznote/shared';
 
+import { cancelHostedAi } from './ai-service';
 import { accountService } from './account-state';
 import { handleIpc } from './ipc';
 import { track } from './telemetry-state';
 
 /** 账号处理器。 */
 export const accountHandlers = {
+  'account.credits': (raw: unknown) =>
+    handleIpc('account.credits', raw, () => billing(() => requireService().credits())),
+  'account.checkIn': (raw: unknown) =>
+    handleIpc('account.checkIn', raw, () => billing(() => requireService().credits(true))),
   'account.catalog': (raw: unknown) =>
     handleIpc('account.catalog', raw, () => billing(() => requireService().catalog())),
   'account.wallet': (raw: unknown) =>
@@ -46,11 +51,15 @@ export const accountHandlers = {
     handleIpc('account.login', raw, async (input: IpcInput<'account.login'>) => {
       const service = requireService();
       const status = await service.login(input.email, input.code);
+      cancelHostedAi();
       return status;
     }),
 
   'account.logout': (raw: unknown) =>
-    handleIpc('account.logout', raw, async () => requireService().logout()),
+    handleIpc('account.logout', raw, async () => {
+      cancelHostedAi();
+      return requireService().logout();
+    }),
 
   'account.refresh': (raw: unknown) =>
     handleIpc('account.refresh', raw, async () => requireService().refresh()),

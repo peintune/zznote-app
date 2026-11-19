@@ -33,6 +33,7 @@ const tree = useTreeStore();
 const files = useFilesStore();
 
 const showSettings = ref(false);
+const settingsInitial = ref<'ai' | 'appearance'>('appearance');
 const askOpen = computed(() => ui.askVisible && !showSettings.value);
 const sidebarFits = computed(
   () => !askOpen.value || ui.viewportWidth - ui.sidebarWidth - ui.renderedAskWidth >= 360,
@@ -252,7 +253,13 @@ async function refreshTree(): Promise<void> {
 
       <main class="main">
         <template v-if="showSettings">
-          <SettingsView @back="showSettings = false" />
+          <SettingsView
+            :initial="settingsInitial"
+            @back="
+              showSettings = false;
+              settingsInitial = 'appearance';
+            "
+          />
         </template>
 
         <template v-else-if="!vault.hasVault">
@@ -277,6 +284,10 @@ async function refreshTree(): Promise<void> {
       <AskSidebar
         v-show="askOpen"
         :visible="askOpen"
+        @settings="
+          settingsInitial = 'ai';
+          showSettings = true;
+        "
         :width="ui.renderedAskWidth"
         @close="ui.askVisible = false"
         @open="onPanelOpen"

@@ -35,7 +35,8 @@ const sections = [
 
 type SectionKey = (typeof sections)[number]['key'];
 
-const active = ref<SectionKey>('appearance');
+const props = defineProps<{ initial?: 'ai' | 'appearance' }>();
+const active = ref<SectionKey>(props.initial ?? 'appearance');
 
 const versions = ref({ version: '-', electron: '-', node: '-' });
 

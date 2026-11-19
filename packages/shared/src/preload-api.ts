@@ -61,6 +61,8 @@ export interface ZzBridge {
     batch(input: IpcInput<'export.batch'>): Promise<IpcResult<IpcOutput<'export.batch'>>>;
   };
   account: {
+    credits(input: IpcInput<'account.credits'>): Promise<IpcResult<IpcOutput<'account.credits'>>>;
+    checkIn(input: IpcInput<'account.checkIn'>): Promise<IpcResult<IpcOutput<'account.checkIn'>>>;
     catalog(input: IpcInput<'account.catalog'>): Promise<IpcResult<IpcOutput<'account.catalog'>>>;
     wallet(input: IpcInput<'account.wallet'>): Promise<IpcResult<IpcOutput<'account.wallet'>>>;
     ledger(input: IpcInput<'account.ledger'>): Promise<IpcResult<IpcOutput<'account.ledger'>>>;

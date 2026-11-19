@@ -250,7 +250,10 @@ export class AiSettings {
     purpose: Purpose = 'chat',
     hostedToken?: string,
   ): Promise<{ service: ProviderConfig; key: string }> {
-    return this.credentialsFor(this.resolveId(purpose), hostedToken);
+    return this.credentialsFor(
+      this.resolveId(purpose) ?? (hostedToken ? HOSTED_PROVIDER_ID : undefined),
+      hostedToken,
+    );
   }
 
   /**

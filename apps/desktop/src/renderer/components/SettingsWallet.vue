@@ -1,11 +1,28 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, watch } from 'vue';
 import { t } from '../i18n/zh-CN';
 import { unwrap } from '../lib/ipc';
 import { createWalletController } from '../lib/wallet-controller';
+import { useCreditsStore } from '../stores/credits';
+import DailyCheckIn from './DailyCheckIn.vue';
 import { useAccountStore } from '../stores/account';
 
+defineProps<{ compact?: boolean }>();
 const account = useAccountStore();
+const credits = useCreditsStore();
+const pointsPerYuan = computed(() => credits.data.value?.pointsPerYuan);
+const format = (micros: number) =>
+  pointsPerYuan.value
+    ? t('creditsUnit', {
+        points: new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 6 }).format(
+          (micros * pointsPerYuan.value) / 1_000_000,
+        ),
+      })
+    : money(micros);
+async function refreshAll() {
+  await Promise.all([state.refresh(), credits.refresh()]);
+}
+
 const money = (micros: number) =>
   new Intl.NumberFormat('zh-CN', {
     style: 'currency',
@@ -28,24 +45,26 @@ const { catalog, wallet, ledger, ledgerOpen, error, stale, refreshing, busy, pha
   state;
 const ledgerLabel = (kind: string) =>
   t(
-    kind === 'recharge'
-      ? 'walletLedgerRecharge'
-      : kind === 'usage'
-        ? 'walletLedgerUsage'
-        : kind === 'refund'
-          ? 'walletLedgerRefund'
-          : 'walletLedgerOther',
+    kind === 'daily_reward'
+      ? 'creditsDailyReward'
+      : kind === 'recharge'
+        ? 'walletLedgerRecharge'
+        : kind === 'usage'
+          ? 'walletLedgerUsage'
+          : kind === 'refund'
+            ? 'walletLedgerRefund'
+            : 'walletLedgerOther',
   );
 watch(
   [() => account.status.value.signedIn, () => account.status.value.email],
   () => {
     state.reset();
-    void state.refresh();
+    void refreshAll();
   },
   { immediate: true },
 );
 const onFocus = () => {
-  if (account.status.value.signedIn && !busy.value) void state.refresh();
+  if (account.status.value.signedIn && !busy.value) void refreshAll();
 };
 onMounted(() => window.addEventListener('focus', onFocus));
 onBeforeUnmount(() => {
@@ -55,40 +74,55 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="wallet" aria-labelledby="wallet-title">
-    <header class="wallet-heading">
+  <section class="wallet" :class="{ compact }" :aria-label="t('creditsTitle')">
+    <header v-if="!compact" class="wallet-heading">
       <div>
         <p class="wallet-eyebrow">{{ t('walletEyebrow') }}</p>
-        <h3 id="wallet-title">{{ t('walletTitle') }}</h3>
+        <h3 id="wallet-title">{{ t('creditsTitle') }}</h3>
       </div>
-      <button class="wallet-quiet" :disabled="refreshing || busy" @click="state.refresh()">
+      <button class="wallet-quiet" :disabled="refreshing || busy" @click="refreshAll()">
         {{ refreshing ? t('walletRefreshing') : t('walletRefresh') }}
       </button>
     </header>
-    <p class="wallet-intro">{{ t('walletIntro') }}</p>
+    <p v-if="!compact" class="wallet-intro">{{ t('walletIntro') }}</p>
+    <button
+      v-if="compact"
+      class="wallet-quiet compact-refresh"
+      :disabled="refreshing || busy"
+      @click="refreshAll()"
+    >
+      {{ refreshing ? t('walletRefreshing') : t('walletRefresh') }}
+    </button>
     <p v-if="catalog?.mode === 'test'" class="wallet-notice">{{ t('walletTest') }}</p>
     <template v-if="account.status.value.signedIn">
       <div class="wallet-balance">
-        <span>{{ t('walletBalance') }}</span><strong>{{
-          wallet ? money(wallet.availableMicros) : t('walletUnsynced')
+        <span>{{ t('creditsAvailable') }}</span><strong>{{
+          wallet ? format(wallet.availableMicros) : t('walletUnsynced')
         }}</strong>
       </div>
-      <dl v-if="wallet" class="wallet-totals">
+      <dl v-if="wallet && !compact" class="wallet-totals">
         <div>
           <dt>{{ t('walletRechargeTotal') }}</dt>
-          <dd>{{ money(wallet.rechargedMicros) }}</dd>
+          <dd>{{ format(wallet.rechargedMicros) }}</dd>
         </div>
         <div>
           <dt>{{ t('walletSpentTotal') }}</dt>
-          <dd>{{ money(wallet.spentMicros) }}</dd>
+          <dd>{{ format(wallet.spentMicros) }}</dd>
         </div>
       </dl>
       <p v-if="wallet && wallet.reservedMicros > 0" class="wallet-hint">
-        {{ t('walletReserved', { amount: money(wallet.reservedMicros) }) }}
+        {{ t('walletReserved', { amount: format(wallet.reservedMicros) }) }}
       </p>
       <p v-if="stale" class="wallet-notice">{{ t('walletStale') }}</p>
     </template>
     <p v-else class="wallet-notice">{{ t('walletLogin') }}</p>
+    <p v-if="wallet && wallet.availableMicros <= 0" class="wallet-notice">
+      {{ t('creditsInsufficient') }}
+    </p>
+    <DailyCheckIn v-if="account.status.value.signedIn" @claimed="state.refresh()" />
+    <p v-if="account.status.value.signedIn && !pointsPerYuan" class="wallet-hint">
+      {{ t('creditsNeedConfig') }}
+    </p>
     <div v-if="pending" class="wallet-pending" role="status">
       <strong>{{ phase === 'unconfirmed' ? t('walletUnconfirmed') : t('walletWaiting') }}</strong>
       <p>{{ phase === 'unconfirmed' ? t('walletUnconfirmedHint') : t('walletWaitingHint') }}</p>
@@ -107,7 +141,7 @@ onBeforeUnmount(() => {
     </p>
     <div v-if="catalog?.available && catalog.offers.length" class="wallet-offer">
       <div>
-        <strong>{{ catalog.offers[0]?.name }}</strong>
+        <strong>{{ t('creditsRecharge') }}</strong>
         <p>{{ t('walletOfferHint') }}</p>
       </div>
       <button
@@ -123,7 +157,16 @@ onBeforeUnmount(() => {
         "
         @click="state.purchase()"
       >
-        {{ t('walletTopup', { amount: money(catalog.offers[0]!.amountMicros) }) }}
+        {{
+          pointsPerYuan
+            ? t('creditsRechargeOffer', {
+                price: money(catalog.offers[0]!.amountMicros),
+                points: new Intl.NumberFormat('zh-CN').format(
+                  (catalog.offers[0]!.amountMicros * pointsPerYuan) / 1_000_000,
+                ),
+              })
+            : t('walletTopup', { amount: money(catalog.offers[0]!.amountMicros) })
+        }}
       </button>
     </div>
     <p v-else class="wallet-hint">
@@ -158,7 +201,7 @@ onBeforeUnmount(() => {
                 <time>{{ new Date(item.createdAt).toLocaleString('zh-CN') }}</time>
               </td>
               <td :class="{ credit: item.amountMicros > 0 }">
-                {{ item.amountMicros > 0 ? '+' : '' }}{{ money(item.amountMicros) }}
+                {{ item.amountMicros > 0 ? '+' : '' }}{{ format(item.amountMicros) }}
               </td>
             </tr>
           </tbody>

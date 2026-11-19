@@ -113,3 +113,36 @@ describe('托管错误归一', () => {
     expect(describeHostedError(new Error('等待响应超时')).kind).toBe('network');
   });
 });
+
+it('PLT-07 new verified account can use builtin without manually configuring a provider', async () => {
+  const settings = makeSettings();
+  await settings.init();
+  expect((await settings.credentials('chat', 'verified-session')).service.id).toBe('hosted');
+  await settings.saveProvider({
+    provider: {
+      id: 'own',
+      label: 'Own',
+      endpoint: 'https://api.example.com/v1',
+      model: 'm',
+      stream: true,
+      timeout: 60,
+    },
+    key: 'own-key',
+  });
+  expect((await settings.credentials('chat', 'verified-session')).service.id).toBe('own');
+  await settings.saveProvider({
+    provider: {
+      id: 'jev',
+      label: 'JEV',
+      endpoint: 'https://jev.example.com',
+      model: 'jev',
+      kind: 'systemone',
+      stream: false,
+      timeout: 60,
+    },
+    key: 'jev-key',
+  });
+  await settings.setRouting({ judge: 'jev' });
+  expect((await settings.credentials('judge', 'verified-session')).service.id).toBe('jev');
+  expect((await settings.credentials('chat', 'verified-session')).key).not.toBe('verified-session');
+});

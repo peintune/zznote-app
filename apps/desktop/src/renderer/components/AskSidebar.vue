@@ -8,13 +8,14 @@ import { t } from '../i18n/zh-CN';
 import { unwrap } from '../lib/ipc';
 import { DEFAULT_ASK_WIDTH, useUiStore } from '../stores/ui';
 import { useVaultStore } from '../stores/vault';
+import AskAccountBar from './AskAccountBar.vue';
 import AskComposer from './AskComposer.vue';
 import AskHistoryMenu from './AskHistoryMenu.vue';
 import AskThread from './AskThread.vue';
 import ZzIcon from './ZzIcon.vue';
 
 const props = defineProps<{ visible: boolean; width: number }>();
-const emit = defineEmits<{ close: []; open: [relPath: string, line?: number] }>();
+const emit = defineEmits<{ close: []; open: [relPath: string, line?: number]; settings: [] }>();
 
 const ui = useUiStore();
 const vault = useVaultStore();
@@ -47,6 +48,10 @@ const resize = useSidebarResize({
   direction: -1,
 });
 
+const accountBar = ref<InstanceType<typeof AskAccountBar> | null>(null);
+watch(askError, (value) => {
+  if (value && /积分不足|余额不足|登录已过期|登录后使用内置/.test(value)) accountBar.value?.open();
+});
 const question = ref('');
 const composer = ref<InstanceType<typeof AskComposer> | null>(null);
 const configured = ref(false);
@@ -191,6 +196,13 @@ defineExpose({
         </button>
       </header>
 
+      <AskAccountBar
+        ref="accountBar"
+        :visible="visible"
+        :working="asking"
+        @changed="refreshStatus"
+        @settings="emit('settings')"
+      />
       <div v-if="storageRecovered && !recoveryDismissed" class="storage-notice" role="status">
         <span>{{ t('convRecovered') }}</span>
         <button

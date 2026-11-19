@@ -12,6 +12,7 @@
  *   否则出问题时报不出线索。
  */
 
+import { creditsMessages } from '../i18n/zh-CN-credits';
 import { conversationMessages } from '../i18n/zh-CN-conv';
 
 /** 错误码 → 短文案。键取自 `ZZ_ERROR_CODES`。 */
@@ -32,6 +33,9 @@ const MESSAGES: Record<string, string> = {
 
   ZZ_CONVERSATION_BUSY: conversationMessages.convBusy,
   ZZ_AI_CANCELLED: conversationMessages.convCancelled,
+
+  ZZ_AI_CREDITS_REQUIRED: creditsMessages.creditsInsufficient,
+  ZZ_AI_SIGNIN_REQUIRED: creditsMessages.creditsLoginRequired,
 
   // 通用
   ZZ_INVALID_INPUT: '输入不合法',

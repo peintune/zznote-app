@@ -1,3 +1,4 @@
+import { CREDITS_CONTRACTS } from './credits-contracts';
 import { BILLING_CONTRACTS } from './billing-contracts';
 import { z } from 'zod';
 
@@ -60,6 +61,7 @@ export const IpcContracts = {
   ...TELEMETRY_CONTRACTS,
   ...ACCOUNT_CONTRACTS,
   ...BILLING_CONTRACTS,
+  ...CREDITS_CONTRACTS,
   ...UPDATE_CONTRACTS,
   ...LEGAL_CONTRACTS,
   ...FEEDBACK_CONTRACTS,

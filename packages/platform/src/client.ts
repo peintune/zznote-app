@@ -1,3 +1,4 @@
+import { PlatformCreditsSchema } from '@zznote/shared';
 import { parseBillingCatalog, parseLedger, parseWallet } from './billing';
 import type { UpdateInfo, UpdatePlatform } from './update';
 
@@ -100,6 +101,17 @@ export class PlatformClient {
       // 服务端不回传过期时间（会话固定 30 天，见 runjam_web 的 platform_sessions 表）。
       expiresAt: '',
     };
+  }
+
+  async credits(claim = false) {
+    const raw = await this.call(
+      claim ? '/credits/checkin' : '/credits',
+      {},
+      claim ? 'POST' : 'GET',
+    );
+    const result = PlatformCreditsSchema.safeParse(raw);
+    if (!result.success) throw new PlatformError('invalid_response', '积分数据异常，请稍后刷新。');
+    return result.data;
   }
 
   /** PLT-06：公共商品目录与鉴权后的钱包/明细。 */

@@ -197,3 +197,28 @@
     font-size: 28px;
   }
 }
+
+.wallet.compact {
+  position: relative;
+  border: 0;
+  padding: 12px 0 0;
+  margin-top: 12px;
+  border-radius: 0;
+}
+.wallet.compact .compact-refresh {
+  float: right;
+  position: relative;
+  z-index: 1;
+}
+.wallet.compact .wallet-balance strong {
+  font-size: 28px;
+}
+.wallet.compact .wallet-offer {
+  flex-direction: column;
+  align-items: stretch;
+  margin-top: 8px;
+  padding: 14px 0;
+}
+.wallet.compact .wallet-primary {
+  white-space: normal;
+}

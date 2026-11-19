@@ -10,3 +10,5 @@ export * from './conversation-contracts';
 export * from './errors';
 export * from './ipc';
 export * from './preload-api';
+
+export * from './credits-contracts';

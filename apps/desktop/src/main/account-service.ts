@@ -189,6 +189,13 @@ export class AccountService {
     return this.enqueue(() => this.refreshLocked());
   }
 
+  async credits(claim = false) {
+    return this.enqueue(async () => {
+      if (!this.session) throw new Error('请先邮箱登录或注册。');
+      return this.deps.createClient(this.session.token).credits(claim);
+    });
+  }
+
   /** 钱包操作与登录/登出串行，响应不会跨账号提交。 */
   async catalog() {
     return this.deps.createClient().billingCatalog();

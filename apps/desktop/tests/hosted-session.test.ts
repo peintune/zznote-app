@@ -8,6 +8,7 @@ import { installAccount } from '../src/main/account-state';
 import {
   aiSettings,
   closeAiService,
+  cancelHostedAi,
   generateText,
   initAiService,
   systemOneTarget,
@@ -50,16 +51,39 @@ it('PLT-06 uses current main-process session for hosted generation and judge, ne
   });
   await aiSettings()!.setRouting({ chat: 'hosted' });
   expect(await systemOneTarget()).toBeNull();
-  const fetcher = vi.fn(async (_url: string, init: RequestInit) => {
+  const fetcher = vi.fn(async (url: string, init: RequestInit) => {
     expect(new Headers(init.headers).get('Authorization')).toBe('Bearer private-hosted-session');
     return new Response(
-      'data: {"choices":[{"delta":{"content":"回答"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
-      { headers: { 'Content-Type': 'text/event-stream' } },
+      url.endsWith('/quote')
+        ? JSON.stringify({ maxChargeMicros: 100 })
+        : JSON.stringify({ type: 'delta', text: '回答' }) +
+            '\n' +
+            JSON.stringify({
+              type: 'done',
+              chargedMicros: 1,
+              wallet: {
+                availableMicros: 99,
+                rechargedMicros: 100,
+                reservedMicros: 0,
+                spentMicros: 1,
+              },
+            }) +
+            '\n',
     );
   });
   vi.stubGlobal('fetch', fetcher);
   expect(await generateText([{ role: 'user', content: 'test' }])).toBe('回答');
   expect(JSON.stringify(aiSettings()!.public())).not.toContain('private-hosted-session');
+  fetcher.mockImplementation(async (url, init) => {
+    if (url.endsWith('/quote')) return new Response(JSON.stringify({ maxChargeMicros: 100 }));
+    return new Promise<Response>((_resolve, reject) => {
+      init.signal?.addEventListener('abort', () => reject(init.signal?.reason), { once: true });
+    });
+  });
+  const running = generateText([{ role: 'user', content: 'pending' }]);
+  await vi.waitFor(() => expect(fetcher).toHaveBeenCalledTimes(4));
+  cancelHostedAi();
+  await expect(running).rejects.toThrow('登录');
   await account.logout();
   fetcher.mockClear();
   await expect(generateText([{ role: 'user', content: 'test' }])).rejects.toThrow('登录');

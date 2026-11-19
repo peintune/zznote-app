@@ -9,15 +9,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import SettingsWallet from './SettingsWallet.vue';
+import EmailSignIn from './EmailSignIn.vue';
 
 import { t } from '../i18n/zh-CN';
 import { useAccountStore } from '../stores/account';
 
 const account = useAccountStore();
 
-const email = ref('');
-const code = ref('');
-const codeSent = ref(false);
 // 旧激活码兑换（PLT-04）。
 const legacyCode = ref('');
 const legacyMessage = ref('');
@@ -30,10 +28,6 @@ const status = computed(() => account.status.value);
 onMounted(() => {
   void account.refresh();
 });
-
-async function sendCode(): Promise<void> {
-  if (await account.requestCode(email.value)) codeSent.value = true;
-}
 
 /** 旧版激活码兑换：无需登录（机器绑定）。 */
 async function redeemLegacy(): Promise<void> {
@@ -49,13 +43,6 @@ async function redeemLegacy(): Promise<void> {
     await account.refresh();
   } else {
     legacyMessage.value = result.error.message;
-  }
-}
-
-async function login(): Promise<void> {
-  if (await account.login(email.value, code.value)) {
-    code.value = '';
-    codeSent.value = false;
   }
 }
 
@@ -128,40 +115,7 @@ const problemText = computed(() => {
       <p class="hint">{{ t('accountRestoreHint') }}</p>
     </template>
 
-    <!-- 未登录 -->
-    <template v-else>
-      <div class="row">
-        <label class="label" for="account-email">{{ t('accountEmail') }}</label>
-        <input
-          id="account-email"
-          v-model="email"
-          type="email"
-          autocomplete="email"
-          placeholder="you@example.com"
-        />
-        <button class="secondary" :disabled="account.busy.value || email === ''" @click="sendCode">
-          {{ t('accountSendCode') }}
-        </button>
-      </div>
-
-      <div v-if="codeSent" class="row">
-        <label class="label" for="account-code">{{ t('accountCode') }}</label>
-        <input
-          id="account-code"
-          v-model="code"
-          inputmode="numeric"
-          maxlength="6"
-          placeholder="6 位数字"
-        />
-        <button class="primary" :disabled="account.busy.value || code.length !== 6" @click="login">
-          {{ t('accountLogin') }}
-        </button>
-      </div>
-
-      <p v-if="codeSent" class="hint">
-        {{ t('accountCodeSent') }}
-      </p>
-    </template>
+    <EmailSignIn v-else />
 
     <p v-if="account.lastError.value" class="error">
       {{ account.lastError.value }}

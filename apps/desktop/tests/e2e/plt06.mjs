@@ -28,6 +28,18 @@ const server = createServer(async (req, res) => {
         products: available ? { ai10: { name: 'AI 余额充值', amountMicros: 10_000_000 } } : {},
       }),
     );
+  if (route === '/credits')
+    return res.end(
+      JSON.stringify({
+        enabled: false,
+        pointsPerYuan: null,
+        dailyPoints: 0,
+        checkedIn: false,
+        date: '2026-11-19',
+        awardedPoints: 0,
+        wallet,
+      }),
+    );
   if (route === '/auth/code') return res.end('{"sent":true}');
   if (route === '/auth/verify') return res.end('{"token":"private-e2e-session"}');
   if (route === '/pro/restore') return res.end('{"license":null}');
@@ -86,7 +98,7 @@ try {
   await page.locator('#account-email').fill('test@example.com');
   await page.getByRole('button', { name: '发送验证码', exact: true }).click();
   await page.locator('#account-code').fill('123456');
-  await page.getByRole('button', { name: '登录', exact: true }).click();
+  await page.getByRole('button', { name: '验证并登录', exact: true }).click();
   await page.waitForFunction(() =>
     document.querySelector('.wallet-balance strong')?.textContent?.includes('8.00'),
   );
@@ -97,14 +109,14 @@ try {
     'https://checkout.waffo.ai/pay',
   ]);
   assert.equal(calls.filter((c) => c.route === '/checkout').length, 1);
-  const refresh = page.getByRole('button', { name: '刷新余额', exact: true });
+  const refresh = page.getByRole('button', { name: '刷新积分', exact: true });
   wallet.availableMicros += 10_000_000;
   await refresh.click();
   await page.waitForFunction(() => !document.querySelector('.wallet-quiet')?.disabled);
   assert.equal(await page.getByText('等待充值到账', { exact: true }).count(), 1);
   wallet.rechargedMicros += 10_000_000;
   await refresh.click();
-  await page.getByText('账号有充值到账，余额已更新。', { exact: true }).waitFor();
+  await page.getByText('充值积分已到账。', { exact: true }).waitFor();
   await page
     .locator('.wallet')
     .screenshot({ path: '../../docs/design/evidence/PLT-06-wallet.png' });
@@ -132,7 +144,7 @@ try {
   assert.equal((await app.evaluate(() => globalThis.__plt06Opened)).length, 1);
   available = false;
   await refresh.click();
-  await page.getByText('充值暂未开放。你仍可使用已有余额或自备 API Key。').waitFor();
+  await page.getByText('充值暂未开放。可先签到领取免费积分，或配置自己的大模型。').waitFor();
   assert.equal(await page.locator('.wallet-primary').count(), 0);
   await page.locator('.settings .nav-item').filter({ hasText: '账号' }).click();
   await page.getByRole('button', { name: '退出登录', exact: true }).click();

@@ -14,12 +14,26 @@
  * - **AI 回答**（配了 Key）：`DeepRetriever` + `qa_answer`，逐句带引用。
  */
 
+import { ZzError } from '@zznote/shared';
 import { accountService } from './account-state';
 
-import { AiQueue, AiSettings, type ChatMessage, type SafeStorageLike } from '@zznote/ai';
+import {
+  AiQueue,
+  AiSettings,
+  generate,
+  generateHosted,
+  HOSTED_ENDPOINT,
+  type ChatMessage,
+  type SafeStorageLike,
+} from '@zznote/ai';
 
 let settings: AiSettings | null = null;
 let queue: AiQueue | null = null;
+let hostedSession = new AbortController();
+export function cancelHostedAi(): void {
+  hostedSession.abort();
+  hostedSession = new AbortController();
+}
 
 /** 初始化。在 app ready 之后、注册 IPC 之前调用。 */
 export async function initAiService(directory: string, storage: SafeStorageLike): Promise<void> {
@@ -27,7 +41,28 @@ export async function initAiService(directory: string, storage: SafeStorageLike)
   await settings.init();
   // 并发 2 / 排队 8 是 `AiQueue` 的默认值（手册 07）。问笔记是交互式操作，
   // 不该被后台整理任务挤掉，所以用默认优先级 submit。
-  queue = new AiQueue();
+  queue = new AiQueue(async (options) => {
+    if (
+      options.service.endpoint === HOSTED_ENDPOINT &&
+      'id' in options.service &&
+      options.service.id === 'hosted'
+    ) {
+      if (options.key !== accountService()?.hostedToken())
+        throw new Error('登录账号已变化，请重新发送。');
+      const sessionSignal = hostedSession.signal;
+      try {
+        return await generateHosted({
+          ...options,
+          signal: AbortSignal.any([...(options.signal ? [options.signal] : []), sessionSignal]),
+        });
+      } catch (error) {
+        if (sessionSignal.aborted)
+          throw new Error('登录账号已变化，请重新发送。', { cause: error });
+        throw error;
+      }
+    }
+    return generate(options);
+  });
 }
 
 /** 取配置仓库（未初始化时为 null，调用方要判空）。 */
@@ -45,7 +80,9 @@ export function hasAiProvider(): boolean {
   if (!settings) return false;
   const pub = settings.public();
   return (
-    pub.providers.some((provider) => provider.kind === 'chat') || pub.routing.chat === 'hosted'
+    pub.providers.some((provider) => provider.kind === 'chat') ||
+    pub.routing.chat === 'hosted' ||
+    !!accountService()?.hostedToken()
   );
 }
 
@@ -104,13 +141,20 @@ export async function generateText(
     ...(options.onText ? { onText: options.onText } : {}),
   });
   const result = await outcome;
-  if (result.status === 'failed') throw new Error(result.error);
+  if (result.status === 'failed') {
+    if (service.id === 'hosted' && /积分不足|余额不足/.test(result.error))
+      throw new ZzError('ZZ_AI_CREDITS_REQUIRED', 'AI 积分不足，请签到或充值。');
+    if (service.id === 'hosted' && /登录/.test(result.error))
+      throw new ZzError('ZZ_AI_SIGNIN_REQUIRED', '请先邮箱登录或注册。');
+    throw new Error(result.error);
+  }
   if (result.status === 'cancelled') throw new Error('已取消。');
   return result.result.text;
 }
 
 /** 关闭队列（退出时调用，让进行中的请求 abort）。 */
 export function closeAiService(): void {
+  cancelHostedAi();
   queue?.close();
   queue = null;
   settings = null;

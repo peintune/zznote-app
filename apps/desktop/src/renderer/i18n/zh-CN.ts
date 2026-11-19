@@ -1,11 +1,9 @@
 /**
  * 界面文案（AGENTS.md 硬性规则 15：禁止在组件里硬编码字符串）。
- * UI-01 扩展为完整的外壳文案表。
- * 这是纯数据模块，主进程（托盘菜单）与 renderer 都引用它。
  *
- * 新增文案的规矩：先在这里加 key，再用 `t('key')` 取；组件里不出现中文字面量。
  */
 
+import { creditsMessages } from './zh-CN-credits';
 import { walletMessages } from './zh-CN-wallet';
 import { aiJudgeMessages } from './zh-CN-ai';
 import { askProgressMessages } from './zh-CN-ask';
@@ -15,6 +13,7 @@ import { editorElementMessages } from './zh-CN-editor';
 
 export const zhCN = {
   ...walletMessages,
+  ...creditsMessages,
   ...workspaceMessages,
   ...editorElementMessages,
   ...askProgressMessages,
@@ -59,9 +58,9 @@ export const zhCN = {
   // AI 设置（AI-09）
   settingsAi: 'AI 服务',
   aiIntro:
-    '配置一个 OpenAI 兼容的服务，就可以让「问笔记」给出带引用的回答。没有配置时它只做检索，一样能用。',
+    '邮箱登录后即可使用内置 AI，用积分获取带出处的回答。也可配置自己的大模型和 JEV 判定服务。',
   aiNoSecureStorage: '系统安全存储不可用，密钥只能保存在本次运行的内存里，重启后需要重新输入。',
-  aiEmpty: '还没有配置 AI 服务。',
+  aiEmpty: '还没有配置自备服务，邮箱登录后可直接使用内置 AI。',
   aiLabel: '名称',
   aiLabelHint: '给自己看的名字，比如 DeepSeek',
   aiEndpoint: '接口地址',
@@ -101,7 +100,7 @@ export const zhCN = {
   askIdle: '按 Enter 提问。回答会标注出处，点编号可跳到对应笔记。',
   askIdleSearchOnly: '按 Enter 检索。会列出包含相关内容的段落，点标题可跳到那篇笔记。',
   askNoAiHint:
-    '还没有配置 AI 服务，所以这里只做检索：把相关段落找出来给你读。配置后可得到带引用的回答。',
+    '邮箱登录后可使用内置 AI 获得带出处的回答，也可配置自己的大模型。当前可以先检索笔记。',
   askSearchOnlyHint: '找到 {count} 段相关内容。这不是 AI 回答，是原文片段。',
   askNoEvidence: '笔记里没有找到相关内容。换个说法试试，或者先写下相关笔记。',
   askDegraded: '本次为快速检索（判定模型不可用），结果可能不完整。',
