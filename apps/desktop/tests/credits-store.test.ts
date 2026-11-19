@@ -1,9 +1,9 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { IpcContracts } from '@zznote/shared';
-const wallet = { availableMicros: 100000, reservedMicros: 0, rechargedMicros: 0, spentMicros: 0 };
+const wallet = { availableMicros: 1000000, reservedMicros: 0, rechargedMicros: 0, spentMicros: 0 };
 const status = {
   enabled: true,
-  pointsPerYuan: 1000,
+  pointsPerYuan: 100,
   dailyPoints: 100,
   checkedIn: false,
   date: '2026-11-19',

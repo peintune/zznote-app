@@ -103,4 +103,6 @@ export const PLANS = {
 
 AI 助手可以直接邮箱注册/登录并打开积分面板，账号设置复用同一登录组件。支持邮件中的 6–10 位验证码，首次验证即注册。新增严格 IPC `account.credits` / `account.checkIn`，签到不接受金额/日期/用户 id。
 
-共享后端独立分支提供 `GET /zznote/credits` 和 `POST /zznote/credits/checkin`。服务器按北京时间日期与账号生成唯一领取记录，复用原钱包锁和账本，`daily_reward` 可用于正常 AI 预留/扣减；不进入累计充值，从而不会伪装订单到账。prod/test、其他账号和产品均隔离。积分比例与每日赠送数从 `platform_credit_policies` 读取，未配置不赠送、不编造数值。当前赠送按永久账本保留；正式规则待确认，部署步骤见 `docs/platform/PLT-07-daily-credits.md`。
+共享后端独立分支提供 `GET /zznote/credits` 和 `POST /zznote/credits/checkin`。服务器按北京时间日期与账号生成唯一领取记录，复用原钱包锁和账本，`daily_reward` 可用于正常 AI 预留/扣减；不进入累计充值，从而不会伪装订单到账。prod/test、其他账号和产品均隔离。积分比例与每日赠送数从 `platform_credit_policies` 读取，未配置不赠送、不编造数值。当前赠送按永久账本保留；正式规则已由 PLT-08 确认，部署步骤见 `docs/platform/PLT-07-daily-credits.md`。
+
+PLT-08 的后续迁移固定每日 100 积分与每元 100 积分，输入输出合计 20 万 token 扣 100 积分；prod/test 策略随人工应用迁移启用。禁止客户端提交积分金额，禁止为设置此规则改写用户现有账本。已启用支付商品仍需人工核对，迁移不自动改价或启用收银台。

@@ -12,7 +12,7 @@ let claimed = false,
 const requests = [];
 const credits = (awardedPoints = 0) => ({
   enabled: true,
-  pointsPerYuan: 1000,
+  pointsPerYuan: 100,
   dailyPoints: 100,
   checkedIn: claimed,
   date: '2026-11-19',
@@ -56,13 +56,15 @@ const server = createServer(async (req, res) => {
     if (!claimed) {
       claimed = true;
       awards++;
-      wallet.availableMicros += 100000;
+      wallet.availableMicros += 1000000;
       return send(credits(100));
     }
     return send(credits());
   }
   if (req.url === '/ledger')
-    return send({ items: [{ kind: 'daily_reward', amountMicros: 100000, createdAt: Date.now() }] });
+    return send({
+      items: [{ kind: 'daily_reward', amountMicros: 1000000, createdAt: Date.now() }],
+    });
   if (req.url === '/checkout') {
     checkouts++;
     return send({ orderId: 'test-order', checkoutUrl: 'https://checkout.waffo.ai/pay' });
@@ -157,7 +159,7 @@ try {
   await page.waitForFunction(() => !document.querySelector('.ask-sidebar .stop'));
   assert.ok(generated >= 2);
   assert.equal(quoted, generated);
-  assert.ok(wallet.availableMicros < 100000);
+  assert.ok(wallet.availableMicros < 1000000);
   assert.ok(wallet.spentMicros > 0);
   assert.equal(
     requests.some((r) => r.path === '/ai/chat/completions'),
@@ -172,7 +174,7 @@ try {
   dialog = page.locator('.ai-account-dialog');
   await dialog.getByText('积分不足，签到或充值后即可继续使用内置 AI。', { exact: true }).waitFor();
   const recharge = dialog.getByRole('button', {
-    name: '充值 ¥10.00 · 获得 10,000 积分',
+    name: '充值 ¥10.00 · 获得 1,000 积分',
     exact: true,
   });
   const rechargeBox = await recharge.boundingBox(),
