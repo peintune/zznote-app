@@ -1,3 +1,4 @@
+import { platformConfig } from './platform-config';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -105,6 +106,8 @@ if (!app.requestSingleInstanceLock()) {
         userDataDir: app.getPath('userData'),
         appVersion: app.getVersion(),
         initialEnabled: readTelemetryPreference(),
+        platformConfig: platformConfig(),
+        osVersion: process.getSystemVersion(),
       }),
     );
     // 开关变更要落盘，否则重启后用户的选择会丢失。

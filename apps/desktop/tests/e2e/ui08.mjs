@@ -64,6 +64,23 @@ try {
   await page.locator('[data-path="产品设计"]').click();
   await page.locator('[data-path="产品设计/缓存配置.md"]').click();
   await page.waitForSelector('.tiptap-content');
+  const saved = await page.evaluate(
+    (endpoint) =>
+      window.zz.ai.saveProvider({
+        provider: {
+          id: 'ui08-fake',
+          label: 'UI08',
+          endpoint,
+          model: 'fake',
+          stream: true,
+          timeout: 30,
+        },
+        key: '',
+        sessionOnly: true,
+      }),
+    `http://127.0.0.1:${server.address().port}/v1`,
+  );
+  assert.equal(saved.ok, true);
   await page.keyboard.press('Meta+,');
   assert.equal(await page.locator('.theme-option').count(), 5);
   for (const id of ['celadon', 'vermilion', 'graphite', 'cobalt', 'lilac']) {
@@ -115,23 +132,7 @@ try {
   assert.equal(await input.inputValue(), '第一行\n');
   await input.dispatchEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true });
   assert.equal(await aside.locator('.question').count(), 0);
-  const saved = await page.evaluate(
-    (endpoint) =>
-      window.zz.ai.saveProvider({
-        provider: {
-          id: 'ui08-fake',
-          label: 'UI08',
-          endpoint,
-          model: 'fake',
-          stream: true,
-          timeout: 30,
-        },
-        key: '',
-        sessionOnly: true,
-      }),
-    `http://127.0.0.1:${server.address().port}/v1`,
-  );
-  assert.equal(saved.ok, true);
+
   await toggle.click();
   await toggle.click();
   console.log('[ui08] submitting question');

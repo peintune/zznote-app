@@ -150,7 +150,7 @@ describe('多轮问答主进程编排', () => {
 
   it.each([
     { condition: '强制纯检索', withChat: true, forceSearch: true },
-    { condition: '只配置 JEV', withChat: false, forceSearch: false },
+    { condition: '只配置 JEV 并强制纯检索', withChat: false, forceSearch: true },
   ])('$condition 时直接检索，不发模型请求', async ({ withChat, forceSearch }) => {
     const vault = await makeVault(withChat);
     const { mockFetch } = stubProviders();
@@ -159,6 +159,13 @@ describe('多轮问答主进程编排', () => {
 
     expect(result).toMatchObject({ mode: 'search', answer: '', rewritten: null });
     expect(result.sources).toEqual([expect.objectContaining({ path: NOTE })]);
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it('只配 JEV 时问答默认内置 AI，未登录先拒绝且不发送模型请求', async () => {
+    const vault = await makeVault(false);
+    const { mockFetch } = stubProviders();
+    await expect(ask(vault, REWRITTEN)).rejects.toMatchObject({ code: 'ZZ_AI_SIGNIN_REQUIRED' });
     expect(mockFetch).not.toHaveBeenCalled();
   });
 

@@ -12,6 +12,7 @@ watch(
   [() => account.status.value.signedIn, () => account.status.value.email],
   () => {
     generation++;
+    pending = null;
     data.value = null;
     error.value = '';
     busy.value = false;
@@ -19,7 +20,18 @@ watch(
   },
   { flush: 'sync' },
 );
-async function sync(claim = false) {
+let pending: Promise<boolean> | null = null;
+function sync(claim = false): Promise<boolean> {
+  const g = generation;
+  if (pending) return claim ? pending.then(() => (g === generation ? sync(true) : false)) : pending;
+  const work = perform(claim);
+  const tracked = work.finally(() => {
+    if (pending === tracked) pending = null;
+  });
+  pending = tracked;
+  return tracked;
+}
+async function perform(claim = false) {
   if (busy.value || !account.status.value.signedIn) return false;
   const g = generation;
   busy.value = true;

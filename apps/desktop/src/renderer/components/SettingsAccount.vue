@@ -7,7 +7,7 @@
   对买断制工具足够（手册 10 的要求）。
 -->
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted } from 'vue';
 import SettingsWallet from './SettingsWallet.vue';
 import EmailSignIn from './EmailSignIn.vue';
 
@@ -15,10 +15,6 @@ import { t } from '../i18n/zh-CN';
 import { useAccountStore } from '../stores/account';
 
 const account = useAccountStore();
-
-// 旧激活码兑换（PLT-04）。
-const legacyCode = ref('');
-const legacyMessage = ref('');
 
 /** 购买用的 SKU（与 PLT-01 在平台侧配置的一致）。 */
 const PRO_SKU = 'pro-lifetime';
@@ -28,23 +24,6 @@ const status = computed(() => account.status.value);
 onMounted(() => {
   void account.refresh();
 });
-
-/** 旧版激活码兑换：无需登录（机器绑定）。 */
-async function redeemLegacy(): Promise<void> {
-  legacyMessage.value = '';
-  const result = await window.zz.account.redeemLegacy({ code: legacyCode.value });
-  if (result.ok) {
-    legacyCode.value = '';
-    legacyMessage.value = result.data.reused
-      ? '这台设备已兑换过，已恢复 Pro。'
-      : result.data.pro
-        ? '兑换成功，已升级 Pro。'
-        : result.data.error;
-    await account.refresh();
-  } else {
-    legacyMessage.value = result.error.message;
-  }
-}
 
 /** 授权失效的说明（`problem` 是技术原因，要翻成人话）。 */
 const problemText = computed(() => {
@@ -117,29 +96,11 @@ const problemText = computed(() => {
 
     <EmailSignIn v-else />
 
-    <p v-if="account.lastError.value" class="error">
+    <p v-if="status.signedIn && account.lastError.value" class="error">
       {{ account.lastError.value }}
     </p>
 
     <SettingsWallet />
-
-    <!-- 旧版激活码兑换（PLT-04）：机器绑定，登录与否都能用。 -->
-    <div class="legacy">
-      <div class="row">
-        <label class="label" for="legacy-code">我是老用户：兑换旧激活码</label>
-      </div>
-      <div class="row">
-        <input
-          id="legacy-code"
-          v-model="legacyCode"
-          type="text"
-          placeholder="旧版激活码"
-          @keyup.enter="redeemLegacy"
-        />
-        <button class="secondary" :disabled="legacyCode === ''" @click="redeemLegacy">兑换</button>
-      </div>
-      <p v-if="legacyMessage" class="notice">{{ legacyMessage }}</p>
-    </div>
   </section>
 </template>
 

@@ -39,6 +39,7 @@ async function submit(): Promise<void> {
   if (busy.value || content.value.trim() === '') return;
   busy.value = true;
   message.value = '';
+  sent.value = false;
   try {
     const result = await window.zz.feedback.submit({
       type: kind.value,
@@ -56,6 +57,8 @@ async function submit(): Promise<void> {
     } else {
       message.value = result.ok ? result.data.error : result.error.message;
     }
+  } catch {
+    message.value = t('platformFeedbackNetwork');
   } finally {
     busy.value = false;
   }
@@ -76,7 +79,10 @@ async function submit(): Promise<void> {
       </button>
     </div>
 
+    <label for="feedback-content">{{ t('platformFeedbackContent') }}</label>
     <textarea
+      id="feedback-content"
+      :aria-label="t('platformFeedbackContent')"
       v-model="content"
       class="content resize-none"
       rows="4"
@@ -101,7 +107,7 @@ async function submit(): Promise<void> {
       </button>
     </div>
 
-    <p v-if="message" class="message" :class="{ ok: sent }">{{ message }}</p>
+    <p v-if="message" role="status" class="message" :class="{ ok: sent }">{{ message }}</p>
   </div>
 </template>
 
@@ -119,7 +125,7 @@ async function submit(): Promise<void> {
 
 .kind {
   padding: 3px 10px;
-  border: 1px solid var(--zz-border);
+  border: 1px solid var(--zz-border-default);
   border-radius: 12px;
   background: none;
   color: var(--zz-text-secondary);
@@ -128,17 +134,19 @@ async function submit(): Promise<void> {
 }
 
 .kind.active {
-  border-color: var(--zz-accent);
-  color: var(--zz-accent);
+  border-color: var(--zz-brand);
+  color: var(--zz-brand);
 }
 
 .content {
+  box-sizing: border-box;
   width: 100%;
-  padding: 8px;
-  border: 1px solid var(--zz-border);
+  min-height: 148px;
+  padding: 12px;
+  border: 1px solid var(--zz-border-default);
   border-radius: 6px;
-  background: var(--zz-bg-subtle);
-  color: inherit;
+  background: var(--zz-bg-surface);
+  color: var(--zz-text-primary);
   font: inherit;
   font-size: 13px;
   resize: vertical;
@@ -155,10 +163,10 @@ async function submit(): Promise<void> {
   flex: 1;
   min-width: 160px;
   padding: 5px 8px;
-  border: 1px solid var(--zz-border);
+  border: 1px solid var(--zz-border-default);
   border-radius: 6px;
-  background: var(--zz-bg-subtle);
-  color: inherit;
+  background: var(--zz-bg-surface);
+  color: var(--zz-text-primary);
   font-size: 12px;
 }
 
@@ -177,6 +185,28 @@ async function submit(): Promise<void> {
 }
 
 .message.ok {
-  color: var(--zz-success, var(--zz-accent));
+  color: var(--zz-success, var(--zz-brand));
+}
+label {
+  color: var(--zz-text-secondary);
+  font-size: 12px;
+}
+.primary {
+  padding: 8px 14px;
+  border: 1px solid var(--zz-brand);
+  border-radius: 6px;
+  background: var(--zz-brand);
+  color: var(--zz-text-inverse);
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+textarea:focus-visible,
+input:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--zz-brand);
+  outline-offset: 2px;
 }
 </style>

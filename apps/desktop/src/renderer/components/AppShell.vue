@@ -10,6 +10,7 @@ import { useNotes } from '../composables/useNotes';
 import { useNoteOpen } from '../composables/useNoteOpen';
 import { createShortcutHandler } from '../composables/useShortcuts';
 import { useVaultStore } from '../stores/vault';
+import AiAccountCenter from './AiAccountCenter.vue';
 import AppPanel from './AppPanel.vue';
 import AskSidebar from './AskSidebar.vue';
 import AppSidebar from './AppSidebar.vue';
@@ -52,10 +53,7 @@ const exportPaths = ref<string[] | null>(null);
 
 /**
  * Markdown 走编辑器，其它类型走查看器。
- *
- * 用 `isEditable` 而不是 `isMarkdown`，是因为 `.txt`/代码文件也应该能在编辑器里改
- * （见 `lib/viewers.ts` 的 canEdit）。但 ED-01 的保真管线只认 Markdown，
- * 所以非 Markdown 的编辑走查看器里的 textarea。
+ * 非 Markdown 文件走查看器中的编辑器。
  */
 const isMarkdown = computed(() => {
   const path = vault.activePath;
@@ -127,12 +125,6 @@ function toggleAsk(): void {
   } else ui.askVisible = !ui.askVisible;
 }
 
-/**
- * 面板里点一条反链/标签笔记（ED-05）与问笔记的引用（AI-08）。
- *
- * 打开后如果给了行号就跳过去——「提到了但没链接」的条目没有链接可点，
- * 跳到命中行是用户唯一能做的动作。
- */
 function onPanelOpen(relPath: string, line?: number): void {
   openPath(relPath);
   if (line !== undefined) {
@@ -179,6 +171,12 @@ async function refreshTree(): Promise<void> {
 
 <template>
   <div class="shell">
+    <AiAccountCenter
+      @settings="
+        settingsInitial = 'ai';
+        showSettings = true;
+      "
+    />
     <AppTitleBar :ask-open="askOpen" @ask="toggleAsk" />
 
     <QuickSearch

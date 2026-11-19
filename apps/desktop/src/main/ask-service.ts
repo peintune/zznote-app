@@ -47,7 +47,8 @@ import {
 } from '@zznote/index';
 import { DeepRetriever } from '@zznote/retrieval';
 
-import { generateText, hasAiProvider, systemOneTarget } from './ai-service';
+import { accountService } from './account-state';
+import { aiSettings, generateText, hasAiProvider, systemOneTarget } from './ai-service';
 import { beginAsk, type AskEmit, type AskTimings, type AskSession } from './ask-session';
 import { createAiJudge } from './retrieval/ai-judge';
 import { SYSTEMONE_THRESHOLD, createSystemOneJudge } from './retrieval/systemone-judge';
@@ -239,6 +240,15 @@ export async function ask(
   question: string,
   options: AskOptions = {},
 ): Promise<AskOutcome> {
+  if (!options.forceSearch && hasAiProvider()) {
+    const settings = aiSettings()?.public();
+    const builtin =
+      settings &&
+      (settings.routing.chat === 'hosted' ||
+        !settings.providers.some((provider) => provider.kind === 'chat'));
+    if (builtin && !accountService()?.hostedToken())
+      throw new ZzError('ZZ_AI_SIGNIN_REQUIRED', '请先邮箱登录或注册。');
+  }
   const trimmed = question.trim();
   if (trimmed === '') throw new Error('请输入问题。');
   const indexer = readerFor(vaultRoot);

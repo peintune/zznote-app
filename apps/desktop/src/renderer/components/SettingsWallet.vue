@@ -119,7 +119,6 @@ onBeforeUnmount(() => {
     <p v-if="wallet && wallet.availableMicros <= 0" class="wallet-notice">
       {{ t('creditsInsufficient') }}
     </p>
-    <p class="wallet-hint">{{ t('creditsUsageRule') }}</p>
     <DailyCheckIn v-if="account.status.value.signedIn" @claimed="state.refresh()" />
     <p v-if="account.status.value.signedIn && !pointsPerYuan" class="wallet-hint">
       {{ t('creditsNeedConfig') }}

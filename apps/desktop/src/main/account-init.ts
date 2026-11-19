@@ -1,3 +1,4 @@
+import { PLATFORM_BASE } from './platform-config';
 /**
  * 账号服务的启动接线（PLT-03）。
  *
@@ -29,7 +30,6 @@ import { AccountService } from './account-service';
 import { installAccount } from './account-state';
 
 /** 平台基地址（发布时由 `config.release.json` 覆盖）。 */
-const PLATFORM_BASE = 'https://supabase-proxy.runjam.app/functions/v1/platform';
 
 /** 授权文件名。 */
 const LICENSE_FILE = 'device-pro.json';

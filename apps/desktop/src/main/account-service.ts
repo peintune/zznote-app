@@ -243,41 +243,6 @@ export class AccountService {
     });
   }
 
-  /**
-   * 旧版激活码兑换（PLT-04）。
-   *
-   * 无需登录（机器绑定）：直接拿指纹调平台。成功后落盘并更新状态。
-   */
-  async redeemLegacy(code: string): Promise<{ reused: boolean; pro: boolean; error: string }> {
-    return this.enqueue(async () => {
-      const machineId = await this.deps.identity.tryGet();
-      if (machineId === null) {
-        return { reused: false, pro: false, error: '无法读取本机设备标识。' };
-      }
-      try {
-        const result = await this.deps.createClient().redeemLegacy({ machineId, code });
-        if (result.reused) {
-          // 之前已兑换过：本地应该已有授权，只重新验证一次。
-          this.status = { ...this.status, ...this.verify(machineId) };
-          return { reused: true, pro: this.status.pro, error: '' };
-        }
-        if (result.license) {
-          this.license = result.license;
-          this.deps.saveLicense(result.license);
-          this.status = { ...this.status, ...this.verify(machineId) };
-          return { reused: false, pro: this.status.pro, error: '' };
-        }
-        return { reused: false, pro: false, error: '兑换响应异常，请稍后重试。' };
-      } catch (error) {
-        return {
-          reused: false,
-          pro: false,
-          error: error instanceof Error ? error.message : '兑换失败，请稍后重试。',
-        };
-      }
-    });
-  }
-
   /** 内部：拉授权并验签（调用方需已持有锁）。 */
   private async refreshLocked(): Promise<ProStatus> {
     const machineId = await this.deps.identity.tryGet();

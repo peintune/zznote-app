@@ -125,7 +125,6 @@ try {
     };
   }, `http://127.0.0.1:${server.address().port}`);
   await page.getByRole('button', { name: 'AI 助手', exact: true }).click();
-  await page.getByRole('button', { name: '登录 / 注册', exact: true }).click();
   let dialog = page.locator('.ai-account-dialog');
   await dialog.waitFor();
   await dialog.locator('#account-email').fill('new@example.com');

@@ -159,7 +159,7 @@ const removed = await page.evaluate(async () => {
   return { res, configured: after.data?.configured };
 });
 check('删除 provider 成功', removed.res.ok === true);
-check('删除后状态回到未配置', removed.configured === false, String(removed.configured));
+check('删除后默认回到内置 AI', removed.configured === true, String(removed.configured));
 
 await app.close();
 rmSync(work, { recursive: true, force: true });

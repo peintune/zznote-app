@@ -96,6 +96,7 @@ watch([currentId, vaultLoading], () => {
 
 async function submit(): Promise<void> {
   if (!vaultReady.value || busy.value || !question.value.trim()) return;
+  if (!(await accountBar.value?.ensureAccess())) return;
   const text = question.value;
   question.value = '';
   await send(text);
@@ -113,8 +114,12 @@ function onOpen(path: string, line?: number): void {
 }
 
 defineExpose({
-  start(questionText: string) {
+  async start(questionText: string) {
     if (!vaultReady.value) return;
+    if (!(await accountBar.value?.ensureAccess())) {
+      question.value = questionText;
+      return;
+    }
     question.value = '';
     void startQuestion(questionText).then(() => {
       if (document.activeElement === document.body) void focusComposer();

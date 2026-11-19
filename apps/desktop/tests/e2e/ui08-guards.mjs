@@ -45,6 +45,7 @@ try {
     await page.locator('[data-path="当前笔记.md"]').click();
   if (!process.argv.includes('--selection-only')) {
     await page.getByRole('button', { name: 'AI 助手', exact: true }).click();
+    await page.getByRole('button', { name: '关闭账号与积分', exact: true }).click();
     const aside = page.locator('.ask-sidebar');
     await aside.locator('.scope-trigger').click();
     await aside.locator('.scope-bar').waitFor();

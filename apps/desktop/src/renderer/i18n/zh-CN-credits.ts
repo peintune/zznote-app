@@ -1,4 +1,6 @@
 export const creditsMessages = {
+  platformFeedbackContent: '反馈内容',
+  platformFeedbackNetwork: '反馈暂未发送成功，请检查网络后重试。内容已保留。',
   creditsTitle: 'AI 积分',
   creditsLoginTitle: '邮箱登录 / 注册',
   creditsEmailHint: '首次验证邮箱即完成注册。登录后即可使用内置 AI，也能每天签到领取免费积分。',
@@ -10,7 +12,6 @@ export const creditsMessages = {
   creditsRegisterDone: '验证并登录',
   creditsManage: '积分与充值',
   creditsAvailable: '可用积分',
-  creditsUsageRule: '100 积分 = 20 万 token，输入与输出合计计费，永久有效。',
   creditsExchangeRule: '1 元兑换 100 积分。',
   creditsUnit: '{points} 积分',
   creditsCheckIn: '每日签到',

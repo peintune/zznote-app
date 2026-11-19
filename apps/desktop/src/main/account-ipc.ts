@@ -64,15 +64,6 @@ export const accountHandlers = {
   'account.refresh': (raw: unknown) =>
     handleIpc('account.refresh', raw, async () => requireService().refresh()),
 
-  'account.redeemLegacy': (raw: unknown) =>
-    handleIpc('account.redeemLegacy', raw, async (input: IpcInput<'account.redeemLegacy'>) => {
-      const service = requireService();
-      const result = await service.redeemLegacy(input.code);
-      // PLT-05：兑换结果记个数（不记码本身）。
-      track('legacy_redeemed', { reused: String(result.reused) });
-      return result;
-    }),
-
   'account.balance': (raw: unknown) =>
     handleIpc('account.balance', raw, async () => requireService().balance()),
 

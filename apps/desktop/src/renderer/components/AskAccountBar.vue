@@ -4,13 +4,13 @@ import { t } from '../i18n/zh-CN';
 import { unwrap } from '../lib/ipc';
 import { useAccountStore } from '../stores/account';
 import { useCreditsStore } from '../stores/credits';
-import AiAccountDialog from './AiAccountDialog.vue';
+import { useAiAccountUi } from '../stores/ai-account-ui';
 const props = defineProps<{ visible: boolean; working: boolean }>();
 const emit = defineEmits<{ changed: []; settings: [] }>();
 const account = useAccountStore(),
   credits = useCreditsStore();
-const opened = ref(false),
-  custom = ref(false);
+const ui = useAiAccountUi();
+const custom = ref(false);
 async function refresh() {
   await account.refresh();
   try {
@@ -22,12 +22,12 @@ async function refresh() {
   }
   if (account.status.value.signedIn) await credits.refresh();
   emit('changed');
+  if (props.visible && !account.status.value.signedIn && !custom.value) ui.open();
 }
 watch(
   () => props.visible,
   (visible) => {
     if (visible) void refresh();
-    else opened.value = false;
   },
   { immediate: true },
 );
@@ -45,9 +45,18 @@ function points() {
       )
     : null;
 }
+async function ensureAccess(): Promise<boolean> {
+  await refresh();
+  if (!custom.value && !account.status.value.signedIn) {
+    ui.open();
+    return false;
+  }
+  return true;
+}
 defineExpose({
+  ensureAccess,
   open: () => {
-    opened.value = true;
+    ui.open();
   },
 });
 </script>
@@ -59,7 +68,7 @@ defineExpose({
           t('creditsLoginNote')
         }}</small>
       </div>
-      <button @click="opened = true">{{ t('creditsLoginAction') }}</button></template
+      <button @click="ui.open()">{{ t('creditsLoginAction') }}</button></template
     >
     <template v-else
       ><div>
@@ -69,20 +78,8 @@ defineExpose({
             : t('creditsUnit', { points: points()! })
         }}</small>
       </div>
-      <button @click="opened = true">{{ t('creditsManage') }}</button></template
+      <button @click="ui.open()">{{ t('creditsManage') }}</button></template
     >
-    <AiAccountDialog
-      v-if="opened"
-      @close="
-        opened = false;
-        void refresh();
-      "
-      @changed="refresh"
-      @settings="
-        opened = false;
-        emit('settings');
-      "
-    />
   </div>
 </template>
 <style scoped>

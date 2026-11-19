@@ -33,8 +33,13 @@ export type TelemetrySender = (batch: TelemetryBatch) => Promise<void>;
 
 /** 持久化接口（注入便于测试；生产用文件）。 */
 export interface TelemetryStore {
-  load(): { installationId: string; queue: TelemetryEvent[] };
-  save(state: { installationId: string; queue: TelemetryEvent[] }): void;
+  load(): { installationId: string; queue: TelemetryEvent[]; batchId?: string; batchSize?: number };
+  save(state: {
+    installationId: string;
+    queue: TelemetryEvent[];
+    batchId?: string;
+    batchSize?: number;
+  }): void;
 }
 
 /** 队列选项。 */
@@ -43,6 +48,7 @@ export interface TelemetryOptions {
   sender: TelemetrySender;
   /** 遥测是否开启（默认关闭）。 */
   enabled?: boolean;
+  installationId?: () => string;
   /** 应用版本（用于批次元信息）。 */
   appVersion: string;
   /** 平台信息。 */
@@ -63,12 +69,31 @@ export class Telemetry {
   private closed = false;
   private failures = 0;
   private timer: unknown = null;
+  private batch: { id: string; size: number } | null = null;
+  private flushing = false;
+  private generation = 0;
 
   constructor(private readonly options: TelemetryOptions) {
     const loaded = options.store.load();
-    this.installationId = loaded.installationId || randomUUID();
+    this.installationId =
+      (options.enabled ? options.installationId?.() : undefined) ||
+      loaded.installationId ||
+      randomUUID();
     // 只恢复**结构与字段值都合法**的事件：磁盘内容不可信。
-    this.queue = loaded.queue.filter((event) => isRestorable(event)).slice(-MAX_QUEUE);
+    this.queue = loaded.queue
+      .filter((event) => isRestorable(event))
+      .map((event) => ({ ...sanitizeEvent(event.name, event.props)!, time: event.time }))
+      .slice(-MAX_QUEUE);
+    if (
+      loaded.batchId &&
+      /^[a-f0-9-]{36}$/i.test(loaded.batchId) &&
+      Number.isInteger(loaded.batchSize) &&
+      loaded.batchSize! > 0 &&
+      loaded.batchSize! <= MAX_BATCH &&
+      loaded.batchSize! <= this.queue.length &&
+      this.queue.length === loaded.queue.length
+    )
+      this.batch = { id: loaded.batchId, size: loaded.batchSize! };
     this.enabled = options.enabled === true;
     // **关闭时不落盘**：说了关就真的不写。
     // 无条件 persist 会创建一个空文件，用户看到 `telemetry.json` 会觉得
@@ -99,14 +124,23 @@ export class Telemetry {
 
     this.queue.push(event);
     // 超限时丢**最旧**的：近期事件对诊断更有价值。
-    if (this.queue.length > MAX_QUEUE) this.queue = this.queue.slice(-MAX_QUEUE);
+    if (this.queue.length > MAX_QUEUE) {
+      // 已发送但尚未确认的批次必须保持内容稳定，避免幂等键对应不同事件。
+      if (this.batch) this.queue.splice(this.batch.size, 1);
+      else this.queue = this.queue.slice(-MAX_QUEUE);
+    }
     this.persist();
     this.scheduleFlush(0);
   }
 
   /** 打开/关闭遥测。关闭时**立刻清空队列并落盘**。 */
   setEnabled(enabled: boolean): void {
+    this.generation++;
     this.enabled = enabled;
+    if (enabled) {
+      this.installationId = this.options.installationId?.() ?? this.installationId;
+      this.persist();
+    } else this.batch = null;
     if (!enabled) {
       this.queue = [];
       this.failures = 0;
@@ -118,22 +152,33 @@ export class Telemetry {
 
   /** 立刻尝试上报（用户点「立即发送」或在退出前调用）。 */
   async flush(): Promise<void> {
-    if (!this.enabled || this.closed || this.queue.length === 0) return;
+    if (!this.enabled || this.closed || this.flushing || this.queue.length === 0) return;
 
-    const batch = this.queue.slice(0, MAX_BATCH);
+    this.flushing = true;
+    const g = this.generation;
+    if (!this.batch)
+      this.batch = { id: randomUUID(), size: Math.min(this.queue.length, MAX_BATCH) };
+    this.persist();
+    const batch = this.queue.slice(0, this.batch.size);
     try {
       await this.options.sender({
-        batch_id: randomUUID(),
+        batch_id: this.batch.id,
         events: batch,
       });
+      if (g !== this.generation || this.closed) return;
+      this.batch = null;
       // 成功后只删掉这一批（期间的其它事件要保留）。
       this.queue = this.queue.slice(batch.length);
       this.failures = 0;
       this.persist();
       if (this.queue.length > 0) this.scheduleFlush(0);
     } catch {
+      if (g !== this.generation || this.closed) return;
       this.failures += 1;
       this.scheduleFlush(this.nextDelay());
+    } finally {
+      this.flushing = false;
+      if (g !== this.generation && this.enabled && this.queue.length) this.scheduleFlush(0);
     }
   }
 
@@ -168,7 +213,11 @@ export class Telemetry {
   }
 
   private persist(): void {
-    this.options.store.save({ installationId: this.installationId, queue: this.queue });
+    this.options.store.save({
+      installationId: this.installationId,
+      queue: this.queue,
+      ...(this.batch ? { batchId: this.batch.id, batchSize: this.batch.size } : {}),
+    });
   }
 }
 
@@ -200,10 +249,18 @@ export function createFileStore(
       const raw = read();
       if (!raw) return { installationId: '', queue: [] };
       try {
-        const parsed = JSON.parse(raw) as { installationId?: unknown; queue?: unknown };
+        const parsed = JSON.parse(raw) as {
+          installationId?: unknown;
+          queue?: unknown;
+          batchId?: unknown;
+          batchSize?: unknown;
+        };
         return {
           installationId: typeof parsed.installationId === 'string' ? parsed.installationId : '',
           queue: Array.isArray(parsed.queue) ? (parsed.queue as TelemetryEvent[]) : [],
+          ...(typeof parsed.batchId === 'string' && typeof parsed.batchSize === 'number'
+            ? { batchId: parsed.batchId, batchSize: parsed.batchSize }
+            : {}),
         };
       } catch {
         // 文件坏了就从零开始，不要把异常抛到启动路径上。

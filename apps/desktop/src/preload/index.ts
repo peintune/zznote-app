@@ -91,7 +91,6 @@ const bridge: ZzBridge = {
     logout: (input) => invoke('account.logout', input),
     refresh: (input) => invoke('account.refresh', input),
     balance: (input) => invoke('account.balance', input),
-    redeemLegacy: (input) => invoke('account.redeemLegacy', input),
     createOrder: (input) => invoke('account.createOrder', input),
   },
   feedback: {

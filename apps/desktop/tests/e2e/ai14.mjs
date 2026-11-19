@@ -126,16 +126,16 @@ try {
   check('保存判定服务成功', onlyJev.ok === true, JSON.stringify(onlyJev).slice(0, 120));
   const statusOnlyJev = await page.evaluate(async () => (await window.zz.ai.status({})).data);
   check(
-    '只配了判定服务：ai.status 不算「已配置回答」',
-    statusOnlyJev.configured === false,
+    '只配判定服务仍有默认内置 AI',
+    statusOnlyJev.configured === true,
     JSON.stringify(statusOnlyJev),
   );
-  const searchOnly = await ask('霜见协议握手为什么超时');
-  check(
-    '只配判定服务时问笔记退回纯检索档',
-    searchOnly.data?.mode === 'search',
-    searchOnly.data?.mode,
+  const unsigned = await ask('霜见协议握手为什么超时');
+  check('默认内置 AI 未登录时返回登录引导', unsigned.error?.code === 'ZZ_AI_SIGNIN_REQUIRED');
+  const searchOnly = await page.evaluate(() =>
+    window.zz.ai.ask({ question: '霜见协议握手为什么超时', forceSearch: true }),
   );
+  check('显式本地检索不受登录限制', searchOnly.data?.mode === 'search', searchOnly.data?.mode);
   check(
     '纯检索档没有向判定服务或聊天服务发请求',
     state.systemone.length === 0 && state.chat.length === 0,

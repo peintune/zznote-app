@@ -70,20 +70,9 @@ export function aiSettings(): AiSettings | null {
   return settings;
 }
 
-/**
- * 是否可以真正生成回答（配了**能生成**的 provider）。
- *
- * 判定服务（`systemone`）只会打分、不会写回答。只配了它时这里必须返回 false，
- * 问笔记才会退回纯检索档；否则会走到「回答」那一步，把请求发给一个不会回答的接口。
- */
+/** 已初始化时默认提供内置回答服务；未登录由问答入口引导登录。 */
 export function hasAiProvider(): boolean {
-  if (!settings) return false;
-  const pub = settings.public();
-  return (
-    pub.providers.some((provider) => provider.kind === 'chat') ||
-    pub.routing.chat === 'hosted' ||
-    !!accountService()?.hostedToken()
-  );
+  return settings !== null;
 }
 
 /**

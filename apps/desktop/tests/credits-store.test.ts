@@ -60,3 +60,21 @@ it('PLT-07 discards an old-account credit response and stops displaying wallet o
   expect(store.data.value).toBeNull();
   expect(store.notice.value).toBe(0);
 });
+it('PLT-09 queues the requested check-in after login wallet refresh', async () => {
+  const { store, credits, checkIn } = await setup();
+  let finish!: (value: { ok: true; data: typeof status }) => void;
+  credits.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const refresh = store.refresh();
+  const claim = store.checkIn();
+  expect(checkIn).not.toHaveBeenCalled();
+  finish({ ok: true, data: status });
+  await refresh;
+  expect(await claim).toBe(true);
+  expect(checkIn).toHaveBeenCalledTimes(1);
+  expect(store.notice.value).toBe(100);
+});

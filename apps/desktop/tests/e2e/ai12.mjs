@@ -7,13 +7,14 @@
  * 2. **勾「也搜代码和网页」后代码才出现**；
  * 3. **只问这一篇**：结果只有当前打开的那篇，即使别的笔记里也有答案；
  * 4. **当前文件夹**按目录边界：「笔记」不含「笔记本」；
- * 5. **没配 AI 的只检索路径同样受范围约束**（这条最容易漏：它走的是另一个检索器）；
+ * 5. **显式本地检索路径同样受范围约束**（这条最容易漏：它走的是另一个检索器）；
  * 6. 界面上选项随当前打开的笔记变化，关掉笔记后「只问这一篇」回退为整个库。
  *
- * 不配 AI：走 `search` 档，断言的是**检索范围**，与模型无关，所以不需要假服务。
+ * IPC 显式本地检索验证范围；界面使用本地假模型验证出处。
  */
 /* eslint-disable no-undef -- page.evaluate 在浏览器上下文执行 */
 import { launchApp, seedNote } from './harness.mjs';
+import { chatFixture } from './chat-fixture.mjs';
 
 const check = (label, ok, detail = '') => {
   console.log(`${ok ? '✅' : '❌'} ${label}${detail ? ' — ' + detail : ''}`);
@@ -33,11 +34,12 @@ const { page, close } = await launchApp({
 
 const ask = (scope) =>
   page.evaluate(
-    (input) => window.zz.ai.ask({ question: '签名证书放在哪里', ...input }),
+    (input) => window.zz.ai.ask({ question: '签名证书放在哪里', forceSearch: true, ...input }),
     scope === undefined ? {} : { scope },
   );
 const paths = (result) => (result.data?.sources ?? []).map((source) => source.path).sort();
 
+let closeProvider;
 try {
   await page.waitForSelector('.sidebar .row', { timeout: 20000 });
   await page.waitForTimeout(4000);
@@ -89,7 +91,7 @@ try {
 
   // ---- 5. 范围内没有就是没有，不去范围外找 ----
   const none = await page.evaluate(() =>
-    window.zz.ai.ask({ question: '重新申请', scope: { file: '笔记/发布.md' } }),
+    window.zz.ai.ask({ question: '重新申请', forceSearch: true, scope: { file: '笔记/发布.md' } }),
   );
   check(
     '「重新申请」只在别的笔记里：只问发布.md 时不返回别的笔记',
@@ -105,7 +107,8 @@ try {
     bad.error?.code,
   );
 
-  // ---- 7. 界面：范围选项随打开的笔记变化 ----
+  closeProvider = await chatFixture(page);
+  // ---- 7. 自配模型界面的范围选项及问答出处 ----
   await page.keyboard.press('Meta+j');
   await page.waitForSelector('.ask-sidebar', { timeout: 5000 });
   const dialog = page.locator('.ask-sidebar');
@@ -183,6 +186,7 @@ try {
   );
   await page.screenshot({ path: '/tmp/ai12-with-code.png' });
 } finally {
+  if (closeProvider) await closeProvider();
   await close();
 }
 

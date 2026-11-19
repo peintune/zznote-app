@@ -100,14 +100,14 @@ describe('判定服务（systemone，AI-14）', () => {
     await expect(settings.setRouting({ judge: 'jev' })).resolves.toBeDefined();
   });
 
-  it('只配了判定服务时：判定能用，回答明确报「请先配置」而不是发去判定接口', async () => {
+  it('只配判定服务时回答走内置 AI，未登录引导登录', async () => {
     const settings = new AiSettings(tempDir(), memoryStorage());
     await settings.init();
     const saved = await settings.saveProvider({ provider: jev, sessionOnly: true, key: 'k' });
     expect(saved.routing.judge).toBe('jev');
     // 判定服务不占生成用途。
     expect(saved.routing.chat).toBe('');
-    await expect(settings.credentials('chat')).rejects.toThrow('请先在设置');
+    await expect(settings.credentials('chat')).rejects.toThrow('先登录账号');
     expect((await settings.credentials('judge')).service.kind).toBe('systemone');
   });
 
@@ -150,7 +150,7 @@ describe('判定服务（systemone，AI-14）', () => {
     expect(after.routing.chat).toBe('');
     expect(after.routing.complete).toBe('');
     expect(after.routing.judge).toBe('jev');
-    await expect(settings.credentials('chat')).rejects.toThrow('请先在设置');
+    await expect(settings.credentials('chat')).rejects.toThrow('先登录账号');
   });
 
   it('不能改已有服务的类型', async () => {

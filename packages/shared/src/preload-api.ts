@@ -74,9 +74,6 @@ export interface ZzBridge {
     logout(input: IpcInput<'account.logout'>): Promise<IpcResult<IpcOutput<'account.logout'>>>;
     refresh(input: IpcInput<'account.refresh'>): Promise<IpcResult<IpcOutput<'account.refresh'>>>;
     balance(input: IpcInput<'account.balance'>): Promise<IpcResult<IpcOutput<'account.balance'>>>;
-    redeemLegacy(
-      input: IpcInput<'account.redeemLegacy'>,
-    ): Promise<IpcResult<IpcOutput<'account.redeemLegacy'>>>;
     createOrder(
       input: IpcInput<'account.createOrder'>,
     ): Promise<IpcResult<IpcOutput<'account.createOrder'>>>;

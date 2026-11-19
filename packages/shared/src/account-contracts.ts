@@ -67,12 +67,6 @@ export const ACCOUNT_CONTRACTS = {
     input: z.object({}).strict(),
     output: z.object({ micros: z.number().int(), currency: z.string() }).strict(),
   },
-  /** 旧版激活码兑换（PLT-04）。无需登录（机器绑定）。 */
-  'account.redeemLegacy': {
-    channel: 'account.redeemLegacy',
-    input: z.object({ code: z.string().min(1).max(200) }).strict(),
-    output: z.object({ reused: z.boolean(), pro: z.boolean(), error: z.string() }).strict(),
-  },
   /** 下单：**返回的地址已由主进程校验过域名**，renderer 直接打开即可。 */
   'account.createOrder': {
     channel: 'account.createOrder',
