@@ -76,6 +76,8 @@
 | PLT-06 | AI 钱包与充值 | PLT-01~03, AI-02, UI-08 | 待审 | Codex | feat/PLT-06-ai-wallet（本地提交，未建 PR） | 账号页钱包、预留/累计收支、真实平台套餐、浏览器收银台、4 秒/2 分钟到账检查、重开/手动刷新、100 条明细、切账号废弃旧响应；三条严格 IPC 与 ZZ_BILLING_FAILED，15 秒超时/拒重定向。AI 设置显式选择内置服务，每次主进程读取当前会话；修复磁盘 base64 会话读取。check 六步/build/155 文件 2082 单测、plt06/ai09/ai14/ui08 Electron 通过；三项变异验证抓住回归。ADR 0076。未执行真实支付或生产配置，金额差异及开放前核对见 docs/platform/PLT-06-payment-readiness.md；基于 UI-08 待审分支，按前置顺序合并。 |
 | PLT-07 | AI 注册引导与每日签到积分 | PLT-06 | 待审 | Codex | feat/PLT-07-ai-onboarding-credits（本地提交，未建 PR） | AI 助手直接邮箱登录/注册与积分面板；6–10 位 OTP；无自备聊天服务时注册后默认内置 AI，保留 BYOK/JEV；复用 pasteguana quote→generate NDJSON 与真实收据，账号变化中止内置任务。服务端签到按账号/北京时间日期幂等记入同一钱包，积分不足打开签到/充值；紧凑弹窗实测充值按钮直接可见。check 六步/build/157 文件 2090 单测，plt07/plt06/ai09/ai14/ui08 Electron 通过（UI08 重载快捷键时序曾超时，独立复跑通过）。ADR 0077。runjam_web 独立分支 feat/zznote-ai-daily-credits 提交 ab6a90b，66 后端测试与 Deno check 通过。未部署/未实际发信扣款；每日数量/兑换比例/有效期待用户确认，生产操作仍由人工执行，见 docs/platform/PLT-07-daily-credits.md。 |
 
+| PLT-08 | 签到及 token 积分定价 | PLT-07 | 进行中 | Codex | feat/PLT-08-credit-pricing | 用户确认：每日 100 积分，1 元 100 积分，永久有效；100 积分对应输入输出合计 20 万 token，独立服务端计费。 |
+
 ## 需要人处理的事项
 
 | 事项 | 状态 |
