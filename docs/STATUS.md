@@ -77,6 +77,8 @@
 | PLT-07 | AI 注册引导与每日签到积分 | PLT-06 | 待审 | Codex | feat/PLT-07-ai-onboarding-credits（本地提交，未建 PR） | AI 助手直接邮箱登录/注册与积分面板；6–10 位 OTP；无自备聊天服务时注册后默认内置 AI，保留 BYOK/JEV；复用 pasteguana quote→generate NDJSON 与真实收据，账号变化中止内置任务。服务端签到按账号/北京时间日期幂等记入同一钱包，积分不足打开签到/充值；紧凑弹窗实测充值按钮直接可见。check 六步/build/157 文件 2090 单测，plt07/plt06/ai09/ai14/ui08 Electron 通过（UI08 重载快捷键时序曾超时，独立复跑通过）。ADR 0077。runjam_web 独立分支 feat/zznote-ai-daily-credits 提交 ab6a90b，66 后端测试与 Deno check 通过。未部署/未实际发信扣款；每日数量/兑换比例/有效期已由 PLT-08 确认，生产操作仍由人工执行，见 docs/platform/PLT-07-daily-credits.md。 |
 | PLT-08 | 签到及 token 积分定价 | PLT-07 | 待审 | Codex | feat/PLT-08-credit-pricing（本地提交，未建 PR） | 每日 100 积分、每元 100 积分、永久有效，合计输入输出 20 万 token 扣 100 积分（每 token 5 微元）；知周专属费率与结算校验，不影响其他产品或自备模型。迁移写入 prod/test 已确认策略，修正未启用 ai10 种子为 ¥10/1000 积分，不启用收银台。check 六步/build/157 文件 2090 单测、注册签到问答充值 Electron 通过；ADR0078。后端 feat/zznote-credit-pricing 提交1639a13，69 项测试和 Deno 校验通过。未执行生产迁移/部署/真实支付，按开放说明由人工执行。 |
 
+| PLT-09 | 平台实连核查、签到入口与反馈修复 | PLT-08 | 进行中 | Codex | feat/PLT-09-online-integration | 核查线上路由/迁移，修正遥测协议与反馈回执、默认 AI 登录引导、左下角每日签到，移除 token 文案及激活码。 |
+
 ## 需要人处理的事项
 
 | 事项 | 状态 |
