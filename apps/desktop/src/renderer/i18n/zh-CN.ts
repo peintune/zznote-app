@@ -1,12 +1,12 @@
 /**
  * 界面文案（AGENTS.md 硬性规则 15：禁止在组件里硬编码字符串）。
- *
- * UI-01 扩展为完整的外壳文案表：布局、欢迎页、设置、主题、标签页、面板。
+ * UI-01 扩展为完整的外壳文案表。
  * 这是纯数据模块，主进程（托盘菜单）与 renderer 都引用它。
  *
  * 新增文案的规矩：先在这里加 key，再用 `t('key')` 取；组件里不出现中文字面量。
  */
 
+import { walletMessages } from './zh-CN-wallet';
 import { aiJudgeMessages } from './zh-CN-ai';
 import { askProgressMessages } from './zh-CN-ask';
 import { conversationMessages } from './zh-CN-conv';
@@ -14,6 +14,7 @@ import { workspaceMessages } from './zh-CN-workspace';
 import { editorElementMessages } from './zh-CN-editor';
 
 export const zhCN = {
+  ...walletMessages,
   ...workspaceMessages,
   ...editorElementMessages,
   ...askProgressMessages,

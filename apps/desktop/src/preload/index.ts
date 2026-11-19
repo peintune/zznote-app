@@ -80,6 +80,9 @@ const bridge: ZzBridge = {
     restore: (input) => invoke('history.restore', input),
   },
   account: {
+    catalog: (input) => invoke('account.catalog', input),
+    wallet: (input) => invoke('account.wallet', input),
+    ledger: (input) => invoke('account.ledger', input),
     status: (input) => invoke('account.status', input),
     requestCode: (input) => invoke('account.requestCode', input),
     login: (input) => invoke('account.login', input),

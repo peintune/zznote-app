@@ -3,6 +3,8 @@
  * 界面按 code 显示中文提示，message 只用于日志和调试，不展示原始技术细节。
  */
 export const ZZ_ERROR_CODES = {
+  /** 钱包读取或充值失败；message 为面向用户的支付提示。 */
+  ZZ_BILLING_FAILED: 'ZZ_BILLING_FAILED',
   ZZ_INVALID_INPUT: 'ZZ_INVALID_INPUT',
   ZZ_CHANNEL_NOT_FOUND: 'ZZ_CHANNEL_NOT_FOUND',
   ZZ_PATH_OUTSIDE_VAULT: 'ZZ_PATH_OUTSIDE_VAULT',

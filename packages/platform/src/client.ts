@@ -1,3 +1,4 @@
+import { parseBillingCatalog, parseLedger, parseWallet } from './billing';
 import type { UpdateInfo, UpdatePlatform } from './update';
 
 /**
@@ -99,6 +100,17 @@ export class PlatformClient {
       // 服务端不回传过期时间（会话固定 30 天，见 runjam_web 的 platform_sessions 表）。
       expiresAt: '',
     };
+  }
+
+  /** PLT-06：公共商品目录与鉴权后的钱包/明细。 */
+  async billingCatalog() {
+    return parseBillingCatalog(await this.call('/catalog', {}, 'GET'));
+  }
+  async wallet() {
+    return parseWallet(await this.call('/account', {}, 'GET'));
+  }
+  async ledger() {
+    return parseLedger(await this.call('/ledger', {}, 'GET'));
   }
 
   /** 查余额（`/account` 快照的 wallet 部分）。 */
@@ -264,6 +276,8 @@ export class PlatformClient {
     try {
       response = await this.fetchImpl(url, {
         method,
+        redirect: 'error',
+        signal: AbortSignal.timeout(15_000),
         // GET 不带 body（服务端对 GET 的 body 直接忽略，带上反而不规范）。
         ...(method === 'POST' ? { body: JSON.stringify(body) } : {}),
         headers: {

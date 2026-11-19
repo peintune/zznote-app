@@ -109,7 +109,7 @@ export function startAccountService(): AccountService {
       if (!secure.isEncryptionAvailable()) return null;
       try {
         const encrypted = readFileSync(sessionPath);
-        const plain = secure.decryptString(encrypted);
+        const plain = secure.decryptString(Buffer.from(encrypted.toString('utf8'), 'base64'));
         const parsed = JSON.parse(plain) as Session;
         memorySession = parsed;
         return parsed;

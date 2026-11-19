@@ -14,6 +14,8 @@
  * - **AI 回答**（配了 Key）：`DeepRetriever` + `qa_answer`，逐句带引用。
  */
 
+import { accountService } from './account-state';
+
 import { AiQueue, AiSettings, type ChatMessage, type SafeStorageLike } from '@zznote/ai';
 
 let settings: AiSettings | null = null;
@@ -60,7 +62,7 @@ export async function systemOneTarget(): Promise<{
   timeout: number;
 } | null> {
   if (!settings) return null;
-  const { service, key } = await settings.credentials('judge');
+  const { service, key } = await settings.credentials('judge', accountService()?.hostedToken());
   if (service.kind !== 'systemone') return null;
   return { endpoint: service.endpoint, model: service.model, key, timeout: service.timeout };
 }
@@ -92,7 +94,7 @@ export async function generateText(
   } = {},
 ): Promise<string> {
   if (!settings || !queue) throw new Error('AI 服务尚未初始化。');
-  const { service, key } = await settings.credentials(purpose);
+  const { service, key } = await settings.credentials(purpose, accountService()?.hostedToken());
   const { outcome } = queue.submit({
     service,
     key,

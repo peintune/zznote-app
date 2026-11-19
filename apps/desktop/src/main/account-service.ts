@@ -124,6 +124,11 @@ export class AccountService {
     return this.status;
   }
 
+  /** 仅供主进程托管 AI 使用；不进入任何公开状态或 IPC。 */
+  hostedToken(): string | undefined {
+    return this.session?.token;
+  }
+
   /** 当前套餐（`entitlements` 的输入）。 */
   tier(): Tier {
     return this.status.pro ? 'pro' : 'free';
@@ -184,6 +189,23 @@ export class AccountService {
     return this.enqueue(() => this.refreshLocked());
   }
 
+  /** 钱包操作与登录/登出串行，响应不会跨账号提交。 */
+  async catalog() {
+    return this.deps.createClient().billingCatalog();
+  }
+  async wallet() {
+    return this.enqueue(async () => {
+      if (!this.session) throw new Error('请先登录 AI 账号。');
+      return this.deps.createClient(this.session.token).wallet();
+    });
+  }
+  async ledger() {
+    return this.enqueue(async () => {
+      if (!this.session) throw new Error('请先登录 AI 账号。');
+      return this.deps.createClient(this.session.token).ledger();
+    });
+  }
+
   /** 查余额。 */
   async balance(): Promise<Balance> {
     const client = this.deps.createClient(this.session?.token);
@@ -197,16 +219,21 @@ export class AccountService {
    * 返回的 URL 可能是钓鱼页。
    */
   async createOrder(sku: string): Promise<{ checkoutUrl: string; orderId: string }> {
-    if (this.session === null) {
-      throw new Error('请先登录后再购买。');
-    }
-    const client = this.deps.createClient(this.session.token);
-    const order = await client.createOrder(sku);
-
-    if (!isPaymentUrl(order.checkoutUrl)) {
-      throw new Error('支付地址未通过验证，请稍后重试或联系客服。');
-    }
-    return order;
+    return this.enqueue(async () => {
+      if (this.session === null) throw new Error('请先登录后再购买。');
+      const client = this.deps.createClient(this.session.token);
+      if (sku === 'ai10') {
+        const catalog = await client.billingCatalog();
+        if (!catalog.available || !catalog.offers.some((offer) => offer.sku === sku)) {
+          throw new Error('AI 充值暂未开放，请稍后再试。');
+        }
+      }
+      const order = await client.createOrder(sku);
+      if (!isPaymentUrl(order.checkoutUrl)) {
+        throw new Error('支付地址未通过验证，请稍后重试或联系客服。');
+      }
+      return order;
+    });
   }
 
   /**

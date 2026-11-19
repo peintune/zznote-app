@@ -5,7 +5,7 @@
  * **不返回**机器指纹与会话 token（见 `account-contracts.ts` 的说明）。
  */
 
-import type { IpcInput } from '@zznote/shared';
+import { ZzError, type IpcInput } from '@zznote/shared';
 
 import { accountService } from './account-state';
 import { handleIpc } from './ipc';
@@ -13,6 +13,12 @@ import { track } from './telemetry-state';
 
 /** 账号处理器。 */
 export const accountHandlers = {
+  'account.catalog': (raw: unknown) =>
+    handleIpc('account.catalog', raw, () => billing(() => requireService().catalog())),
+  'account.wallet': (raw: unknown) =>
+    handleIpc('account.wallet', raw, () => billing(() => requireService().wallet())),
+  'account.ledger': (raw: unknown) =>
+    handleIpc('account.ledger', raw, () => billing(() => requireService().ledger())),
   'account.status': (raw: unknown) =>
     handleIpc('account.status', raw, () => {
       const service = accountService();
@@ -64,7 +70,7 @@ export const accountHandlers = {
   'account.createOrder': (raw: unknown) =>
     handleIpc('account.createOrder', raw, async (input: IpcInput<'account.createOrder'>) => {
       const service = requireService();
-      const order = await service.createOrder(input.sku);
+      const order = await billing(() => service.createOrder(input.sku));
       // PLT-05：只记 SKU，不记订单号（订单号可用于关联支付账户）。
       track('purchase_started', { sku: input.sku });
       return order;
@@ -76,4 +82,16 @@ function requireService() {
   const service = accountService();
   if (!service) throw new Error('账号服务尚未就绪');
   return service;
+}
+
+/** 支付错误有明确的处理提示，避免通用内部错误吞掉「需登录/地址无效」。 */
+async function billing<T>(operation: () => Promise<T>): Promise<T> {
+  try {
+    return await operation();
+  } catch (error) {
+    throw new ZzError(
+      'ZZ_BILLING_FAILED',
+      error instanceof Error ? error.message : 'AI 钱包暂不可用，请稍后再试。',
+    );
+  }
 }

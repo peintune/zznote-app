@@ -105,5 +105,6 @@
 | 0073 | [判定服务（JEV）作为独立的服务类型](0073-ai-14-judge-provider.md) | 已接受 |
 | 0074 | [AI-15 问答右侧栏与本地会话：有限历史、当前证据与检索改写](0074-ai-15-ask-sidebar.md) | 已接受 |
 | 0075 | [UI-08 五套主题与真实检索阅读轨迹](0075-ui-08-themes-and-progress.md) | 已接受 |
+| 0076 | [AI 钱包与充值](0076-ai-wallet-recharge.md) | 已接受 |
 
 M0-04 的六份 ADR 共享一份可复现证据目录：[`evidence/`](evidence/)，按 `SPK-1` ~ `SPK-6` 分文件，含实测命令、原始输出、版本与许可证、URL 与 HTTP 状态，以及明确列出的未验证项。

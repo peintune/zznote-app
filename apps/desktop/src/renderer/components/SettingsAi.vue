@@ -30,6 +30,7 @@ import { useProviderTest } from '../composables/useProviderTest';
 import { isCreating, newDraft, routableProviders, type EditingState } from '../lib/ai-providers';
 import { errorText, unwrap } from '../lib/ipc';
 import ZzIcon from './ZzIcon.vue';
+import SettingsAiSource from './SettingsAiSource.vue';
 import SettingsAiForm, { type ProviderDraft } from './SettingsAiForm.vue';
 
 interface ProviderView extends ProviderDraft {
@@ -148,12 +149,16 @@ async function remove(id: string): Promise<void> {
 }
 
 async function setRouting(purpose: keyof Routing, id: string): Promise<void> {
+  if (saving.value) return;
+  saving.value = true;
   error.value = null;
   try {
     await unwrap(window.zz.ai.setRouting({ routing: { [purpose]: id } }));
     await refresh();
   } catch (caught) {
     error.value = errorText(caught);
+  } finally {
+    saving.value = false;
   }
 }
 
@@ -165,6 +170,13 @@ onMounted(refresh);
     <p class="intro">
       {{ t('aiIntro') }}
     </p>
+
+    <SettingsAiSource
+      :providers="providers"
+      :selected="routing.chat"
+      :disabled="loading || saving"
+      @change="setRouting('chat', $event)"
+    />
 
     <p v-if="!secure" class="warn">
       {{ t('aiNoSecureStorage') }}

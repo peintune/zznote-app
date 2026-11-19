@@ -8,6 +8,7 @@
 -->
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
+import SettingsWallet from './SettingsWallet.vue';
 
 import { t } from '../i18n/zh-CN';
 import { useAccountStore } from '../stores/account';
@@ -165,6 +166,8 @@ const problemText = computed(() => {
     <p v-if="account.lastError.value" class="error">
       {{ account.lastError.value }}
     </p>
+
+    <SettingsWallet />
 
     <!-- 旧版激活码兑换（PLT-04）：机器绑定，登录与否都能用。 -->
     <div class="legacy">
