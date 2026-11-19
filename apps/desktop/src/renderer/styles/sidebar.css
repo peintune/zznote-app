@@ -29,55 +29,72 @@
   user-select: none;
 }
 
+.zz-sidebar .sidebar-actions {
+  display: grid;
+  gap: var(--zz-space-2);
+  padding: var(--zz-space-4) var(--zz-space-3) var(--zz-space-2);
+}
+
 .zz-sidebar .header {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: 1px;
-  height: 34px;
-  padding: 0 var(--zz-space-2) 0 var(--zz-space-1);
+  justify-content: space-between;
+  min-height: 36px;
+  padding: 0 var(--zz-space-3) 0 var(--zz-space-4);
 }
 
-.sidebar-heading {
-  display: flex;
-  align-items: center;
-  height: 44px;
-  padding: 0 16px;
-  font-family: var(--zz-font-heading);
-  font-size: 18px;
+.zz-sidebar .header h2 {
+  margin: 0;
+  font-size: var(--zz-font-sm);
   font-weight: 600;
-  color: var(--zz-text-primary);
+  color: var(--zz-text-secondary);
 }
 
-.zz-sidebar .spacer {
-  flex: 1;
-}
-
-.zz-sidebar .icon-button {
-  width: 24px;
-  height: 24px;
+.zz-sidebar .header .icon-button {
+  width: 26px;
+  height: 26px;
   flex: 0 0 auto;
   display: grid;
   place-items: center;
-  border-radius: var(--zz-radius-sm);
-  color: var(--zz-text-tertiary);
+  border-radius: var(--zz-radius-md);
+  color: var(--zz-text-secondary);
 }
 
-.zz-sidebar .icon-button:hover {
+.zz-sidebar .header .icon-button:hover {
   background: var(--zz-bg-hover);
   color: var(--zz-text-primary);
 }
 
-.zz-sidebar .icon-button[aria-pressed='true'] {
-  background: var(--zz-bg-active);
-  color: var(--zz-text-primary);
+.zz-sidebar .header .icon-button[aria-expanded='true'] {
+  background: var(--zz-bg-selected);
+  color: var(--zz-brand);
+}
+
+.zz-sidebar .new-note {
+  display: flex;
+  align-items: center;
+  gap: var(--zz-space-2);
+  width: 100%;
+  height: 34px;
+  padding: 0 var(--zz-space-2);
+  border-radius: var(--zz-radius-md);
+  background: var(--zz-brand);
+  color: var(--zz-text-inverse);
+  font-weight: 500;
+}
+
+.zz-sidebar .new-note:hover {
+  background: var(--zz-brand-hover);
+  color: var(--zz-text-inverse);
 }
 
 .zz-sidebar .body {
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 0 var(--zz-space-1) var(--zz-space-2);
+  min-height: 0;
+  padding: 0 var(--zz-space-2) var(--zz-space-2);
   /* 树在滚动时不要跟着一起被拖拽 */
   -webkit-user-drag: none;
 }
@@ -86,7 +103,7 @@
   margin: var(--zz-space-4) var(--zz-space-2);
   color: var(--zz-text-tertiary);
   font-size: var(--zz-font-sm);
-  text-align: center;
+  text-align: left;
   line-height: 1.7;
 }
 

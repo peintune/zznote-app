@@ -8,7 +8,7 @@
 import { t } from '../i18n/zh-CN';
 import ZzIcon from './ZzIcon.vue';
 
-const emit = defineEmits<{ openVault: []; createNote: [] }>();
+const emit = defineEmits<{ openVault: [] }>();
 
 const tips = [t('welcomeTip1'), t('welcomeTip2'), t('welcomeTip3')];
 </script>
@@ -29,10 +29,6 @@ const tips = [t('welcomeTip1'), t('welcomeTip2'), t('welcomeTip3')];
       <button class="primary" @click="emit('openVault')">
         <ZzIcon name="folder-open" :size="15" />
         {{ t('welcomeOpenVault') }}
-      </button>
-      <button class="secondary" :disabled="true" @click="emit('createNote')">
-        <ZzIcon name="plus" :size="15" />
-        {{ t('welcomeCreateNote') }}
       </button>
     </div>
 
@@ -97,8 +93,7 @@ h1 {
   gap: var(--zz-space-2);
 }
 
-.primary,
-.secondary {
+.primary {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -107,9 +102,6 @@ h1 {
   border-radius: var(--zz-radius-md);
   font-size: var(--zz-font-md);
   font-weight: 500;
-}
-
-.primary {
   background: var(--zz-brand);
   color: var(--zz-text-inverse);
 }
@@ -118,23 +110,11 @@ h1 {
   background: var(--zz-brand-hover);
 }
 
-.secondary {
-  border: 1px solid var(--zz-border-default);
-  color: var(--zz-text-secondary);
-}
-
-.secondary:hover:not(:disabled) {
-  background: var(--zz-bg-hover);
-  color: var(--zz-text-primary);
-}
-
 .tips {
   max-width: 420px;
   width: 100%;
-  padding: var(--zz-space-3) var(--zz-space-4);
-  border-radius: var(--zz-radius-md);
-  background: var(--zz-bg-surface);
-  border: 1px solid var(--zz-border-subtle);
+  padding: var(--zz-space-3) var(--zz-space-4) 0;
+  border-top: 1px solid var(--zz-border-subtle);
 }
 
 .tips-title {

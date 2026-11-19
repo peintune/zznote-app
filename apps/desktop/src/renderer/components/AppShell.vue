@@ -163,10 +163,6 @@ async function openVault(): Promise<void> {
   const ok = await vault.open(picked.data.path);
   if (ok) await tree.load('');
 }
-
-async function refreshTree(): Promise<void> {
-  await tree.reload();
-}
 </script>
 
 <template>
@@ -249,28 +245,26 @@ async function refreshTree(): Promise<void> {
         <ZzIcon name="sidebar" :size="15" />
       </button>
 
-      <main class="main">
-        <template v-if="showSettings">
-          <SettingsView
-            :initial="settingsInitial"
-            @back="
-              showSettings = false;
-              settingsInitial = 'appearance';
-            "
-          />
-        </template>
+      <main v-if="showSettings" class="main">
+        <SettingsView
+          :initial="settingsInitial"
+          @back="
+            showSettings = false;
+            settingsInitial = 'appearance';
+          "
+        />
+      </main>
 
-        <template v-else-if="!vault.hasVault">
-          <WelcomeView @open-vault="openVault" @create-note="refreshTree" />
-        </template>
+      <main v-show="!showSettings" class="main">
+        <WelcomeView v-if="!vault.hasVault" @open-vault="openVault" />
 
         <template v-else>
-          <AppTabBar @close="closePath" @settings="showSettings = true" />
+          <AppTabBar @open="openPath" @close="closePath" />
           <div class="content">
             <NoteEditor v-if="isMarkdown" ref="editorRef" />
             <FileViewer v-else />
             <AppPanel
-              v-if="ui.panelVisible"
+              v-if="ui.panelVisible && isMarkdown && vault.activePath"
               v-show="panelFits"
               @goto="editorRef?.gotoLine($event)"
               @open="onPanelOpen"

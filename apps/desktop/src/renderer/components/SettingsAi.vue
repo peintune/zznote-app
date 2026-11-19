@@ -167,10 +167,6 @@ onMounted(refresh);
 
 <template>
   <div class="ai-settings">
-    <p class="intro">
-      {{ t('aiIntro') }}
-    </p>
-
     <SettingsAiSource
       :providers="providers"
       :selected="routing.chat"

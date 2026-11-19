@@ -236,7 +236,7 @@ try {
   await page.mouse.up();
   const wideWidth = Math.round((await aside.boundingBox()).width);
   assert.equal(wideWidth, 420);
-  await page.getByRole('button', { name: '显示/隐藏右侧面板' }).click();
+  await page.getByTitle('显示/隐藏右侧面板', { exact: true }).click();
   await page.locator('.main .panel').waitFor();
   await page.screenshot({ path: '/tmp/ai15-wide.png' });
 

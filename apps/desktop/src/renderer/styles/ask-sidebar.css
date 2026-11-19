@@ -26,8 +26,8 @@
   display: flex;
   align-items: center;
   gap: var(--zz-space-1);
-  min-height: 62px;
-  padding: 10px 12px;
+  min-height: 52px;
+  padding: 8px 12px 8px 16px;
   border-bottom: 1px solid var(--zz-border-subtle);
   background: var(--zz-bg-surface);
 }
@@ -36,20 +36,13 @@
   flex: 1;
   min-width: 0;
 }
-.assistant-label {
-  display: block;
-  font-weight: 600;
-  color: var(--zz-brand);
-  font-size: 15px;
-}
-
 .ask-header h2 {
   min-width: 0;
-  margin: 3px 0 0;
+  margin: 0;
   overflow: hidden;
-  font-size: var(--zz-font-xs);
-  font-weight: 400;
-  color: var(--zz-text-secondary);
+  font-size: var(--zz-font-lg);
+  font-weight: 600;
+  color: var(--zz-text-primary);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

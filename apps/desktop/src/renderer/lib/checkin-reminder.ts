@@ -13,6 +13,8 @@ export function needsCheckIn(
   signedIn: boolean,
   status: CreditsStatus | null,
   now: number,
+  dismissedDay = '',
 ): boolean {
+  if (dismissedDay === shanghaiDay(now)) return false;
   return !signedIn || !status?.checkedIn || status.date !== shanghaiDay(now);
 }

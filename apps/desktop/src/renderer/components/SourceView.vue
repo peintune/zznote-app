@@ -69,6 +69,14 @@ defineExpose({ reveal, offsetOfLine });
   tab-size: 2;
 }
 
+.source:only-child {
+  max-width: 832px;
+  margin-inline: auto;
+  padding: 32px clamp(20px, 5cqw, 48px);
+  border-inline: 1px solid var(--zz-border-subtle);
+  background: var(--zz-bg-surface);
+}
+
 /*
   分栏模式：源码固定在左半（UI-04）。
   用 min-width: 0 而不是 flex-basis 百分比：编辑器内容很宽时 flex 会按

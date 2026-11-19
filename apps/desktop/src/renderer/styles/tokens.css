@@ -90,14 +90,9 @@
   --zz-font-2xl: 28px;
 
   /* 布局尺寸 */
-  --zz-titlebar-height: 38px;
-  --zz-tabbar-height: 36px;
-  /*
-    侧栏底栏与编辑器状态栏的高度必须相同（UI-05）。
-    两者并排在同一水平线上，差 6px（曾经是 34 vs 28）会让各自的上边框
-    错开，看起来像两条断开的线——很容易被误认为渲染 bug。
-  */
-  --zz-statusbar-height: 30px;
+  --zz-titlebar-height: 46px;
+  --zz-tabbar-height: 40px;
+  --zz-statusbar-height: 48px;
   --zz-sidebar-width: 260px;
   --zz-panel-width: 300px;
   /*

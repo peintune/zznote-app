@@ -27,11 +27,7 @@
 .sidebar-fab {
   position: absolute;
   left: 10px;
-  /*
-    抬高到编辑器状态栏（28px）之上：贴底会盖住 FileViewer 底部的
-    「语言 · 行数」那一条，那里也是可点的信息区。
-  */
-  bottom: 38px;
+  bottom: calc(var(--zz-statusbar-height) + var(--zz-space-2));
   z-index: 20;
   width: 30px;
   height: 30px;
@@ -50,6 +46,7 @@
 }
 
 .main {
+  background: var(--zz-bg-canvas);
   flex: 1;
   min-width: 0;
   display: flex;
@@ -58,6 +55,10 @@
 }
 
 .content {
+  margin: 12px clamp(12px, 1.8vw, 24px) 14px;
+  border: 1px solid var(--zz-border-default);
+  border-radius: 12px;
+  background: var(--zz-bg-surface);
   flex: 1;
   display: flex;
   min-height: 0;
@@ -69,6 +70,7 @@
 }
 
 .ask-open > .main {
+  background: var(--zz-bg-canvas);
   min-width: var(--zz-main-min-width);
 }
 

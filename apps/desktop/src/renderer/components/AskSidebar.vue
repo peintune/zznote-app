@@ -155,7 +155,6 @@ defineExpose({
     <div class="ask-sheet">
       <header class="ask-header">
         <div class="ask-heading">
-          <span class="assistant-label">{{ t('workspaceAssistant') }}</span>
           <h2 :title="heading">
             {{ heading }}
           </h2>

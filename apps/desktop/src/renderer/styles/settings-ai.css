@@ -6,14 +6,7 @@
 */
 
 .ai-settings {
-  max-width: 560px;
-}
-
-.intro {
-  margin: 0 0 var(--zz-space-4);
-  font-size: var(--zz-font-sm);
-  line-height: 1.7;
-  color: var(--zz-text-secondary);
+  max-width: 720px;
 }
 
 /* 安全存储不可用是「要用户做选择」的警告，不是错误，所以用中性底色 */

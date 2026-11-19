@@ -36,6 +36,7 @@ const MESSAGES: Record<string, string> = {
 
   ZZ_AI_CREDITS_REQUIRED: creditsMessages.creditsInsufficient,
   ZZ_AI_SIGNIN_REQUIRED: creditsMessages.creditsLoginRequired,
+  ZZ_ACCOUNT_SIGNIN_REQUIRED: creditsMessages.historySignInHint,
 
   // 通用
   ZZ_INVALID_INPUT: '输入不合法',

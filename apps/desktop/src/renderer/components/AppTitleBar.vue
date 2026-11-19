@@ -18,7 +18,7 @@ const emit = defineEmits<{ ask: [] }>();
       aria-controls="assistant-sidebar"
       @click="emit('ask')"
     >
-      <ZzIcon name="sparkles" :size="16" />{{ t('workspaceAssistant') }}
+      <ZzIcon name="sparkles" :size="21" />
     </button>
   </header>
 </template>
@@ -44,7 +44,7 @@ const emit = defineEmits<{ ask: [] }>();
   font-family: var(--zz-font-heading);
   font-size: 19px;
   font-weight: 600;
-  letter-spacing: 2px;
+  letter-spacing: 0.06em;
 }
 .brand-mark {
   display: block;
@@ -72,19 +72,23 @@ const emit = defineEmits<{ ask: [] }>();
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  height: 30px;
-  padding: 0 13px;
-  border-radius: var(--zz-radius-md);
-  background: var(--zz-brand);
-  color: var(--zz-text-inverse);
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--zz-border-default);
+  border-radius: 50%;
+  background: var(--zz-bg-surface);
+  color: var(--zz-brand);
   font-size: var(--zz-font-sm);
-  font-weight: 500;
+  font-weight: 600;
 }
-.ai-toggle:hover {
-  background: var(--zz-brand-hover);
-}
+.ai-toggle:hover,
 .ai-toggle[aria-expanded='true'] {
-  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--zz-text-inverse) 25%, transparent);
+  border-color: var(--zz-brand);
+  background: var(--zz-bg-selected);
+}
+.ai-toggle:focus-visible {
+  outline: 2px solid var(--zz-brand);
+  outline-offset: 3px;
 }
 </style>

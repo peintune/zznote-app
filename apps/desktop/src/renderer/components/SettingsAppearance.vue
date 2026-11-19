@@ -14,7 +14,7 @@ const modes: { value: ThemeMode; label: string }[] = [
 
 <template>
   <div class="appearance">
-    <h3>{{ t('themePalette') }}</h3>
+    <h2>{{ t('themePalette') }}</h2>
     <p class="hint">{{ t('themePaletteHint') }}</p>
     <div class="theme-grid" role="group" :aria-label="t('themePalette')">
       <button
@@ -45,31 +45,34 @@ const modes: { value: ThemeMode; label: string }[] = [
         <span class="theme-hint">{{ t(item.description) }}</span>
       </button>
     </div>
-    <div class="appearance-field">
-      <span>{{ t('themeMode') }}</span>
-      <div class="segmented" role="group" :aria-label="t('themeMode')">
-        <button
-          v-for="mode in modes"
-          :key="mode.value"
-          :aria-pressed="ui.theme === mode.value"
-          @click="ui.setTheme(mode.value)"
-        >
-          {{ mode.label }}
-        </button>
+    <section class="display">
+      <h2>{{ t('settingsDisplay') }}</h2>
+      <div class="appearance-field">
+        <span>{{ t('themeMode') }}</span>
+        <div class="segmented" role="group" :aria-label="t('themeMode')">
+          <button
+            v-for="mode in modes"
+            :key="mode.value"
+            :aria-pressed="ui.theme === mode.value"
+            @click="ui.setTheme(mode.value)"
+          >
+            {{ mode.label }}
+          </button>
+        </div>
       </div>
-    </div>
-    <div class="appearance-field">
-      <span>{{ t('settingsLanguage') }}</span><span class="hint">{{
-        t('settingsLanguageZhCN')
-      }}</span>
-    </div>
-    <label class="appearance-field">
-      <span>{{ t('settingsRightPanel') }}</span><input
-        type="checkbox"
-        :checked="ui.panelVisible"
-        @change="ui.togglePanel()"
-      />
-    </label>
+      <div class="appearance-field">
+        <span>{{ t('settingsLanguage') }}</span><span class="hint">{{
+          t('settingsLanguageZhCN')
+        }}</span>
+      </div>
+      <label class="appearance-field">
+        <span>{{ t('settingsRightPanel') }}</span><input
+          type="checkbox"
+          :checked="ui.panelVisible"
+          @change="ui.togglePanel()"
+        />
+      </label>
+    </section>
   </div>
 </template>
 

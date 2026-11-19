@@ -234,7 +234,8 @@ writeFileSync(
   '# 代码笔记\n\n```js\nconst x = 1;\nfunction hi() { return "y"; }\n```\n',
 );
 // 树需要刷新才能看到新文件
-await page.locator('.sidebar .icon-button[title="重试"]').click();
+await page.locator('.sidebar footer').getByRole('button', { name: '更多', exact: true }).click();
+await page.getByRole('menuitem', { name: '刷新文件列表', exact: true }).click();
 await page.waitForSelector('.sidebar .row:has-text("code-note")', { timeout: 10000 });
 await page.locator('.sidebar .row', { hasText: 'code-note' }).first().click();
 await page.waitForSelector('.tiptap-content pre', { timeout: 15000 });

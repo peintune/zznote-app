@@ -57,8 +57,7 @@ export const zhCN = {
 
   // AI 设置（AI-09）
   settingsAi: 'AI 服务',
-  aiIntro:
-    '邮箱登录后即可使用内置 AI，用积分获取带出处的回答。也可配置自己的大模型和 JEV 判定服务。',
+  aiIntro: '选择内置 AI 或配置自己的模型。内置 AI 需要邮箱登录，并使用积分生成带出处的回答。',
   aiNoSecureStorage: '系统安全存储不可用，密钥只能保存在本次运行的内存里，重启后需要重新输入。',
   aiEmpty: '还没有配置自备服务，邮箱登录后可直接使用内置 AI。',
   aiLabel: '名称',
@@ -165,7 +164,7 @@ export const zhCN = {
   settingsLanguage: '界面语言',
   settingsLanguageZhCN: '简体中文',
   settingsSidebarWidth: '侧栏宽度',
-  settingsRightPanel: '显示右侧面板',
+  settingsRightPanel: '显示笔记详情',
   settingsAppVersion: '版本',
   settingsElectronVersion: 'Electron',
   settingsNodeVersion: 'Node',
@@ -175,7 +174,7 @@ export const zhCN = {
   // 右侧面板
   panelOutline: '大纲',
   panelProps: '属性',
-  panelBacklinks: '反链',
+  panelBacklinks: '引用',
   panelTags: '标签',
   panelOutlineEmpty: '当前笔记没有标题',
   panelPropsEmpty: '暂无属性',

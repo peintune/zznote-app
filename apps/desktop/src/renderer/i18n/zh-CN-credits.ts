@@ -1,4 +1,10 @@
 export const creditsMessages = {
+  creditsReminderClose: '今天不再提醒签到',
+  creditsReminderHint: '签到可领取免费 AI 积分。',
+  creditsReminderClaim: '签到领取',
+  creditsReminderBonus: '＋100',
+  historySignIn: '注册 / 登录后恢复',
+  historySignInHint: '恢复历史版本需要先注册或登录，预览无需登录。',
   platformFeedbackContent: '反馈内容',
   platformFeedbackNetwork: '反馈暂未发送成功，请检查网络后重试。内容已保留。',
   creditsTitle: 'AI 积分',

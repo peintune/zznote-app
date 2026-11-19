@@ -8,11 +8,11 @@
 .row {
   display: flex;
   align-items: center;
-  gap: 5px;
-  height: 24px;
+  gap: 6px;
+  min-height: 28px;
   padding-right: var(--zz-space-2);
   cursor: pointer;
-  border-radius: var(--zz-radius-sm);
+  border-radius: var(--zz-radius-md);
   color: var(--zz-text-secondary);
   user-select: none;
   outline: none;
@@ -31,6 +31,7 @@
 .row.active {
   background: var(--zz-bg-selected);
   color: var(--zz-brand);
+  font-weight: 600;
 }
 
 .row.drag-over {
@@ -45,20 +46,17 @@
   place-items: center;
   transition: transform 0.12s ease;
   color: var(--zz-text-tertiary);
-  /* 收起态图标偏淡，展开后和目录图标同色 */
-  opacity: 0.7;
+  flex: 0 0 auto;
 }
 
 .chevron.open {
   transform: rotate(90deg);
-  opacity: 1;
 }
 
 .chevron.placeholder {
   visibility: hidden;
 }
 
-/* 目录图标用次要色、文件图标更淡：一眼能分出层级 */
 /* 目录图标用次要色；文件图标由 file-types 上色（行内 style 会覆盖这里） */
 .type-icon {
   color: var(--zz-text-tertiary);

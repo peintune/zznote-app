@@ -56,8 +56,8 @@ await page.waitForTimeout(1200);
 await page.locator('.nav-item', { hasText: 'AI 服务' }).click();
 await page.waitForTimeout(800);
 
-const hasIntro = await page.locator('.ai-settings .intro').count();
-check('设置页有 AI 服务区块', hasIntro === 1);
+const aiHeading = page.getByRole('heading', { name: 'AI 服务', level: 1, exact: true });
+check('设置页有 AI 服务区块', (await aiHeading.count()) === 1);
 
 const emptyText = await page
   .locator('.ai-settings .empty')

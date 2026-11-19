@@ -14,12 +14,34 @@ const { page, vault, close } = await launchApp({
 try {
   await page.waitForSelector('.sidebar .row');
   if (!process.argv.includes('--scope-only') && !process.argv.includes('--selection-only')) {
+    const filter = page.getByRole('button', { name: '筛选文件', exact: true });
+    await filter.click();
+    const filterInput = page.getByRole('textbox', { name: '筛选文件' });
+    await filterInput.fill('另一篇');
+    await page.locator('.filter-item').filter({ hasText: '另一篇.md' }).waitFor();
+    await filterInput.press('Escape');
+    assert.equal(await filter.getAttribute('aria-expanded'), 'false');
+    assert.equal(await filter.evaluate((element) => element === document.activeElement), true);
+    await page.locator('[data-path="另一篇.md"]').click();
     await page.locator('[data-path="当前笔记.md"]').click();
     const editor = page.locator('.tiptap-content');
     await editor.click();
     await page.keyboard.press('End');
     await page.keyboard.type('【未保存】');
     await page.locator('.tab.active .dirty').waitFor();
+    await page
+      .locator('.sidebar footer')
+      .getByRole('button', { name: '设置', exact: true })
+      .click();
+    assert.equal(await page.locator('.settings .nav-item').count(), 5);
+    await page.getByRole('button', { name: '返回', exact: true }).click();
+    assert.ok((await editor.innerText()).includes('【未保存】'), '打开设置后应保留编辑草稿');
+
+    await page.locator('.tab .activate[title="另一篇.md"]').click();
+    await page.getByRole('dialog').waitFor();
+    await page.getByRole('button', { name: '取消', exact: true }).click();
+    assert.ok((await editor.innerText()).includes('【未保存】'), '取消标签切换后应保留编辑草稿');
+
     const search = async () => {
       await page.locator('.sidebar-search').click();
       const input = page.locator('.backdrop .input');
@@ -69,7 +91,7 @@ try {
     });
     assert.ok(alpha > 0 && alpha < 255, `透明源码层选区不能盖住镜像文字，实际 alpha=${alpha}`);
   }
-  console.log('[e2e] ✅ UI-08 搜索草稿保护、范围焦点与源码选区通过');
+  console.log('[e2e] ✅ UI-08 文件筛选、设置与标签草稿保护、搜索、范围焦点和源码选区通过');
 } finally {
   await close();
 }

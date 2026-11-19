@@ -32,11 +32,21 @@
   */
   max-width: 760px;
   margin: 0 auto;
-  padding: 36px clamp(20px, 4vw, 48px) 18vh;
+  padding: clamp(24px, 5cqw, 44px) clamp(20px, 5cqw, 56px) 18vh;
+  background: var(--zz-bg-surface);
+  overflow-wrap: anywhere;
   outline: none;
   color: var(--zz-text-primary);
   font-size: var(--zz-font-lg);
   line-height: 1.85;
+}
+
+.surface:not(.split) .tiptap-host {
+  padding-inline: clamp(12px, 3cqw, 36px);
+  background: var(--zz-bg-canvas);
+}
+.surface:not(.split) .tiptap-content {
+  border-inline: 1px solid var(--zz-border-subtle);
 }
 
 .tiptap-host .tiptap-content > * + * {

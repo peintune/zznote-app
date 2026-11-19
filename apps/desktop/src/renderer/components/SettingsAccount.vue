@@ -47,8 +47,6 @@ const problemText = computed(() => {
 
 <template>
   <section class="account">
-    <h3>{{ t('settingsAccount') }}</h3>
-
     <p v-if="!status.available" class="notice">
       {{ t('accountUnavailable') }}
     </p>
@@ -105,12 +103,6 @@ const problemText = computed(() => {
 </template>
 
 <style scoped>
-.account h3 {
-  margin: 0 0 12px;
-  font-size: 13px;
-  color: var(--zz-text);
-}
-
 .row {
   display: flex;
   align-items: center;
@@ -127,26 +119,12 @@ const problemText = computed(() => {
 
 .value {
   font-size: 12px;
-  color: var(--zz-text);
-}
-
-input {
-  flex: 1;
-  padding: 6px 10px;
-  border: 1px solid var(--zz-border);
-  border-radius: 6px;
-  background: var(--zz-bg);
-  color: var(--zz-text);
-  font-size: 12px;
-}
-
-input:focus {
-  outline: none;
-  border-color: var(--zz-accent);
+  color: var(--zz-text-primary);
 }
 
 .actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 12px;
 }
@@ -166,14 +144,14 @@ button:disabled {
 
 .primary {
   border: none;
-  background: var(--zz-accent);
-  color: #fff;
+  background: var(--zz-brand);
+  color: var(--zz-text-inverse);
 }
 
 .secondary {
-  border: 1px solid var(--zz-border);
+  border: 1px solid var(--zz-border-default);
   background: transparent;
-  color: var(--zz-text);
+  color: var(--zz-text-primary);
 }
 
 .badge {
@@ -185,8 +163,8 @@ button:disabled {
 }
 
 .badge.pro {
-  background: var(--zz-accent);
-  color: #fff;
+  background: var(--zz-brand);
+  color: var(--zz-text-inverse);
 }
 
 .notice {

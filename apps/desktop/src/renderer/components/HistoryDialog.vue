@@ -13,14 +13,18 @@
 import { computed, onMounted, ref, watch } from 'vue';
 
 import { t } from '../i18n/zh-CN';
-import { errorText, unwrap } from '../lib/ipc';
+import { errorText, unwrap, UiError } from '../lib/ipc';
 import { useVaultStore } from '../stores/vault';
+import { useAccountStore } from '../stores/account';
+import { useAiAccountUi } from '../stores/ai-account-ui';
 // 样式外置（见 history-dialog.css 顶部说明）。
 import '../styles/history-dialog.css';
 
 const emit = defineEmits<{ close: []; restored: [] }>();
 
 const vault = useVaultStore();
+const account = useAccountStore();
+const accountUi = useAiAccountUi();
 
 interface Snapshot {
   at: number;
@@ -91,14 +95,21 @@ async function restore(): Promise<void> {
   const at = selected.value;
   if (!path || at === null) return;
 
+  if (restoring.value) return;
   restoring.value = true;
   error.value = null;
   try {
+    await account.refresh();
+    if (!account.status.value.signedIn) {
+      accountUi.open();
+      return;
+    }
     await unwrap(window.zz.history.restore({ relPath: path, at }));
     emit('restored');
     emit('close');
   } catch (caught) {
     error.value = errorText(caught);
+    if (caught instanceof UiError && caught.code === 'ZZ_ACCOUNT_SIGNIN_REQUIRED') accountUi.open();
   } finally {
     restoring.value = false;
   }
@@ -108,7 +119,10 @@ watch(selected, (at) => {
   if (at !== null) void loadPreview(at);
 });
 
-onMounted(() => void loadList());
+onMounted(() => {
+  void account.refresh();
+  void loadList();
+});
 </script>
 
 <template>
@@ -153,10 +167,10 @@ onMounted(() => void loadList());
 
       <footer>
         <p class="hint">
-          {{ t('historyKeepHint') }}
+          {{ t(account.status.value.signedIn ? 'historyKeepHint' : 'historySignInHint') }}
         </p>
         <button class="action primary" :disabled="selected === null || restoring" @click="restore">
-          {{ t('historyRestore') }}
+          {{ t(account.status.value.signedIn ? 'historyRestore' : 'historySignIn') }}
         </button>
       </footer>
     </div>

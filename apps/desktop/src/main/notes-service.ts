@@ -26,6 +26,12 @@ import {
 import { ZZ_ERROR_CODES, ZzError, type IpcOutput } from '@zznote/shared';
 
 import { activeVault } from './vault-service';
+import { accountService } from './account-state';
+
+function requireHistoryAccount(): void {
+  if (!accountService()?.current().signedIn)
+    throw new ZzError(ZZ_ERROR_CODES.ZZ_ACCOUNT_SIGNIN_REQUIRED, '恢复历史版本需要先注册或登录。');
+}
 
 /** 模板目录（手册 03 的目录约定）。 */
 const TEMPLATE_DIR = 'templates';
@@ -169,6 +175,7 @@ export async function restoreHistory(
   vault: Vault | undefined,
   input: { relPath: string; at: number },
 ): Promise<IpcOutput<'history.restore'>> {
+  requireHistoryAccount();
   const active = requireVault(vault);
   const snapshots = await listSnapshots(active.root, input.relPath);
   const target = snapshots.find((entry) => entry.at === input.at);
@@ -184,6 +191,7 @@ export async function restoreHistory(
     await writeSnapshot(active.root, input.relPath, current.content);
   }
 
+  requireHistoryAccount();
   await active.write(input.relPath, content, {
     expected: current ? current.version : null,
     force: false,

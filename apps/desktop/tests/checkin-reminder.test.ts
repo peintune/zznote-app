@@ -19,3 +19,8 @@ it('shows a login/checkin reminder until the server confirms today, then reappea
   expect(shanghaiDay(now + 1000)).toBe('2026-11-20');
   expect(needsCheckIn(true, status, now + 1000)).toBe(true);
 });
+it('closing the floating card silences only today and does not claim server credits', () => {
+  expect(needsCheckIn(false, null, now, '2026-11-19')).toBe(false);
+  expect(needsCheckIn(true, { ...status, checkedIn: false }, now, '2026-11-19')).toBe(false);
+  expect(needsCheckIn(false, null, now + 1000, '2026-11-19')).toBe(true);
+});

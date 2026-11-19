@@ -43,6 +43,7 @@ const MODES: { key: EditorMode; label: string; title: string }[] = [
           :key="item.key"
           :class="{ active: ui.editorMode === item.key }"
           :title="item.title"
+          :aria-pressed="ui.editorMode === item.key"
           @click="ui.editorMode = item.key"
         >
           {{ item.label }}
@@ -50,10 +51,10 @@ const MODES: { key: EditorMode; label: string; title: string }[] = [
       </div>
 
       <button class="icon-button" :title="t('findPlaceholder')" @click="emit('toggleFind')">
-        <ZzIcon name="search" :size="13" />
+        <ZzIcon name="search" :size="18" />
       </button>
       <button class="icon-button" :title="t('editorSave')" @click="emit('save')">
-        <ZzIcon name="check" :size="13" />
+        <ZzIcon name="save" :size="18" />
       </button>
 
       <!--
@@ -63,12 +64,13 @@ const MODES: { key: EditorMode; label: string; title: string }[] = [
         同属「当前笔记的操作」，用户找视图开关时会看这一行。
       -->
       <button
-        class="icon-button"
+        class="icon-button panel-toggle"
         :title="t('layoutPanelToggle')"
         :aria-pressed="ui.panelVisible"
         @click="ui.togglePanel()"
       >
-        <ZzIcon name="panel" :size="13" />
+        <ZzIcon name="panel" :size="18" />
+        <span>{{ t('workspaceNoteDetails') }}</span>
       </button>
     </div>
   </div>
@@ -81,14 +83,15 @@ const MODES: { key: EditorMode; label: string; title: string }[] = [
   align-items: center;
   justify-content: space-between;
   gap: var(--zz-space-3);
-  height: var(--zz-statusbar-height);
+  min-height: var(--zz-statusbar-height);
   padding: 0 var(--zz-space-4);
   border-bottom: 1px solid var(--zz-border-subtle);
-  font-size: var(--zz-font-xs);
-  color: var(--zz-text-tertiary);
+  font-size: var(--zz-font-sm);
+  color: var(--zz-text-secondary);
 }
 
 .path {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -125,29 +128,71 @@ const MODES: { key: EditorMode; label: string; title: string }[] = [
 }
 
 .modes button {
-  padding: 1px 6px;
+  min-height: 32px;
+  padding: 4px 8px;
   border-radius: var(--zz-radius-sm);
-  font-size: var(--zz-font-xs);
-  color: var(--zz-text-tertiary);
+  font-size: var(--zz-font-sm);
+  color: var(--zz-text-secondary);
 }
 
 .modes button.active {
   background: var(--zz-bg-surface);
-  color: var(--zz-text-primary);
-  box-shadow: var(--zz-shadow-sm);
+  color: var(--zz-brand);
+  font-weight: 600;
 }
 
 .icon-button {
-  width: 20px;
-  height: 20px;
+  width: 34px;
+  height: 34px;
   display: grid;
   place-items: center;
   border-radius: var(--zz-radius-sm);
   color: var(--zz-text-secondary);
 }
 
+.icon-button[aria-pressed='true'] {
+  background: var(--zz-bg-selected);
+  color: var(--zz-brand);
+}
+
 .icon-button:hover {
   background: var(--zz-bg-hover);
   color: var(--zz-text-primary);
+}
+
+.panel-toggle span {
+  display: none;
+}
+
+@container note-editor (min-width: 560px) {
+  .panel-toggle {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: auto;
+    padding-inline: var(--zz-space-2);
+  }
+
+  .panel-toggle span {
+    display: inline;
+  }
+}
+
+@container note-editor (max-width: 420px) {
+  .statusbar {
+    flex-wrap: wrap;
+    gap: 0;
+    padding: var(--zz-space-1) var(--zz-space-2);
+  }
+
+  .path {
+    flex: 0 0 100%;
+  }
+
+  .right {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    gap: var(--zz-space-1);
+  }
 }
 </style>

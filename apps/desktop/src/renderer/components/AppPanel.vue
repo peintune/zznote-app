@@ -8,11 +8,13 @@ import { computed, ref, watch } from 'vue';
 
 import { t } from '../i18n/zh-CN';
 import { errorText, unwrap } from '../lib/ipc';
+import { useUiStore } from '../stores/ui';
 import { useVaultStore } from '../stores/vault';
 import BacklinksPanel from './BacklinksPanel.vue';
 import PropsEditor from './PropsEditor.vue';
 import RelatedPanel from './RelatedPanel.vue';
 import TagsPanel from './TagsPanel.vue';
+import ZzIcon from './ZzIcon.vue';
 
 interface OutlineItem {
   level: number;
@@ -27,6 +29,7 @@ interface OutlineItem {
 type PanelTab = 'related' | 'outline' | 'backlinks' | 'tags' | 'props';
 
 const vault = useVaultStore();
+const ui = useUiStore();
 
 const emit = defineEmits<{ goto: [line: number]; open: [relPath: string, line?: number] }>();
 
@@ -113,13 +116,20 @@ const TABS = computed<{ key: PanelTab; label: string }[]>(() => [
 </script>
 
 <template>
-  <aside class="panel">
-    <div class="tabs">
+  <aside class="panel" :aria-label="t('workspaceNoteDetails')">
+    <header class="panel-heading">
+      <h2>{{ t('workspaceNoteDetails') }}</h2>
+      <button class="panel-close" :title="t('commonClose')" @click="ui.togglePanel()">
+        <ZzIcon name="close" :size="16" />
+      </button>
+    </header>
+    <div class="tabs" role="group" :aria-label="t('workspaceNoteDetails')">
       <button
         v-for="item in TABS"
         :key="item.key"
         class="tab"
         :class="{ active: tab === item.key }"
+        :aria-pressed="tab === item.key"
         @click="tab = item.key"
       >
         {{ item.label }}

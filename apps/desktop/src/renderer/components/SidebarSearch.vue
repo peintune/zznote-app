@@ -11,11 +11,12 @@ const shortcut = computed(() =>
   <button
     type="button"
     class="sidebar-search"
-    :aria-label="t('workspaceSearch')"
+    :title="t('workspaceSearch')"
     @click="emit('open')"
   >
-    <ZzIcon name="search" :size="15" /><span>{{ t('workspaceSearch') }}</span
-    ><kbd>{{ shortcut }}</kbd>
+    <ZzIcon name="search" :size="16" />
+    <span>{{ t('workspaceSearch') }}</span>
+    <kbd aria-hidden="true">{{ shortcut }}</kbd>
   </button>
 </template>
 <style scoped>
@@ -23,9 +24,8 @@ const shortcut = computed(() =>
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 0 12px 10px;
-  padding: 0 10px;
-  min-height: 33px;
+  padding: 0 var(--zz-space-2);
+  min-height: 34px;
   border: 1px solid var(--zz-border-default);
   border-radius: var(--zz-radius-md);
   background: var(--zz-bg-surface);
@@ -38,10 +38,15 @@ const shortcut = computed(() =>
 }
 span {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 kbd {
   font: inherit;
-  font-size: 11px;
+  flex: 0 0 auto;
+  font-size: var(--zz-font-xs);
   color: var(--zz-text-tertiary);
 }
 </style>
