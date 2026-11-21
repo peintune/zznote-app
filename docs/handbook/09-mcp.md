@@ -31,13 +31,15 @@
 - 总开关，默认关闭。
 - 权限：**只读**（默认）/ 读写。读写模式需要 Pro（00）。
 - 范围：选择暴露哪些笔记库和文件夹（白名单）；排除的文件夹（默认排除 `.zznote`，还可以手动加 `私密/` 之类）；frontmatter 里写了 `mcp: false` 的笔记永远不暴露。
+  - **`mcp: false` 已实现**（MCP-03，ADR 0095）：值为 `false`、`no`、`off`、`0` 都算（不区分大小写，带引号也算），`true`、没写、拼错都照常暴露。判定每次读磁盘上的文件头，不依赖索引（索引可能落后于刚做的修改）。被隐藏的笔记搜不到、列不出、不出现在反链、提及、标签计数和同标签邻居里；读取和修改时的报错与「文件不存在」逐字相同，Agent 无法靠措辞探测。唯一例外是 `create_note`，它必须拒绝覆盖，只会说「文件已存在」。
+  - 设置页和文件夹右键里的开关**尚未做**，目前需要用户自己在 frontmatter 里写。
 - 一键复制配置：针对 Claude Desktop、Claude Code（直接给出 `claude mcp add ...` 命令）、Cursor、通用 JSON 分别生成。可选"自动写入 Claude Desktop 配置文件"，写之前先备份原文件。
 - 调用日志：最近 200 次工具调用（时间、客户端、工具名、参数摘要、结果大小），存在本机，可以清空。
 - 写操作默认要确认：MCP 写入时，如果 App 正在运行，就弹系统通知并在 App 内确认；App 没运行时，按设置选择"拒绝"或"允许"，默认拒绝。**需验证** MCP 的 elicitation 能力能否替代这个机制；能用时优先用。
 
 ## 工具（Tools）
 
-所有工具都检查范围白名单。返回内容都有大小上限（单次默认 20k 字符，带分页 cursor）。
+所有工具都检查范围白名单和笔记级隐私开关（`mcp: false`）。返回内容都有大小上限（单次默认 20k 字符，带分页 cursor）。
 
 **MCP-01 已实现七个只读工具**（见 ADR 0032）：`search_notes`、`read_note`、`list_notes`、`get_links`、`list_tags`、`get_recent`、`expand_terms`。全部标 `readOnlyHint: true`，工具列表里**没有任何写工具**。
 
@@ -51,7 +53,7 @@
 | `read_note` | 读 | `path`, `heading?`, `start_line?`, `end_line?` | Markdown 原文（可以只读某个标题下的内容）、frontmatter |
 | `list_notes` | 读 | `folder?`, `recursive?`, `sort?`, `cursor?` | 文件列表 |
 | `get_links` | 读 | `path` | 出链、反链、提到但没链接的地方 |
-| `list_tags` | 读 | — | 标签和数量 |
+| `list_tags` | 读 | — | 标签和数量（只统计范围内、非私密的笔记） |
 | `get_recent` | 读 | `days=7` | 最近修改的笔记 |
 | `create_note` | 写 | `path`, `content`, `frontmatter?` | 新路径。已存在就报错，不会覆盖 |
 | `append_to_note` | 写 | `path`, `content`, `heading?` | 追加到末尾，或追加到某个标题下 |

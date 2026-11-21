@@ -22,6 +22,7 @@
 
 import { resolveInVault } from '@zznote/core';
 
+import { hideIfPrivate, isPrivateContent } from './privacy';
 import { McpToolError, type ToolContext } from './tools';
 
 /** 写工具的结果。 */
@@ -110,6 +111,8 @@ export async function createNote(
 
   const existing = await context.vault.read(path).catch(() => null);
   if (existing !== null) {
+    // 私密笔记（`mcp: false`）也走这里：只说「已存在」，不泄露标题、内容或它是否私密。
+    // 它没法做到与「不存在」不可区分（必须拒绝覆盖），这是唯一会暴露路径占用的写工具。
     throw new McpToolError(`文件已存在：${path}。请改用 append_to_note 或 update_note。`);
   }
 
@@ -132,6 +135,9 @@ export async function appendToNote(
   const path = await prepare(context, input.path);
 
   const current = await context.vault.read(path);
+  // 私密笔记（`mcp: false`）不能写：写成功与否本身就是探测内容的旁路。
+  // 错误与「文件不存在」逐字相同，Agent 分不出这是私密笔记还是路径写错了。
+  hideIfPrivate(current.content);
   const addition = input.content.trimEnd();
   if (addition === '') throw new McpToolError('追加内容为空。');
 
@@ -165,6 +171,8 @@ export async function updateNote(
     throw new McpToolError('old_text 与 new_text 相同，无需修改。');
 
   const current = await context.vault.read(path);
+  // 必须在比对 old_text 之前拦：「没找到 / 命中几处」的提示会让 Agent 靠试探拼出私密笔记的内容。
+  hideIfPrivate(current.content);
   const occurrences = countOccurrences(current.content, input.old_text);
 
   if (occurrences === 0) {
@@ -207,6 +215,11 @@ export async function addToInbox(
   const path = `收集箱/${day}.md`;
 
   const existing = await context.vault.read(path).catch(() => null);
+  // 今天的收集箱被用户标成了 `mcp: false`：不往里写。这里的路径不是 Agent 选的，
+  // 没有探测风险，直接说明原因，Agent 才知道这不是临时故障、不必重试。
+  if (existing !== null && isPrivateContent(existing.content)) {
+    throw new McpToolError('今天的收集箱已设为对外部 Agent 不可见，无法写入。');
+  }
   const sourceNote =
     input.source === undefined || input.source === '' ? '' : `（来源：${input.source}）`;
   const line = `- ${content}${sourceNote}`;

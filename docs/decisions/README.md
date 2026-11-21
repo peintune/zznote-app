@@ -110,5 +110,6 @@
 | 0078 | [已确认的签到与 AI 积分定价](0078-approved-ai-credit-pricing.md) | 已接受 |
 | 0079 | [平台实连、签到入口与默认内置 AI](0079-platform-online-and-daily-entry.md) | 已接受 |
 | 0080 | [阅读布局、悬浮签到与历史恢复账号门槛](0080-reading-layout-and-account-gates.md) | 已接受 |
+| 0095 | [MCP 笔记级隐私开关：`mcp: false` 逐篇隐藏](0095-mcp-note-privacy-switch.md) | 已接受 |
 
 M0-04 的六份 ADR 共享一份可复现证据目录：[`evidence/`](evidence/)，按 `SPK-1` ~ `SPK-6` 分文件，含实测命令、原始输出、版本与许可证、URL 与 HTTP 状态，以及明确列出的未验证项。

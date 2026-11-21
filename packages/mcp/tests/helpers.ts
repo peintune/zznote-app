@@ -9,6 +9,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+import { expect } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { Vault } from '@zznote/core';
@@ -67,4 +68,46 @@ export async function connect(root: string, scope?: McpScope) {
 export function textOf(result: unknown): string {
   const content = (result as { content?: { type: string; text?: string }[] }).content ?? [];
   return content.map((item) => item.text ?? '').join('');
+}
+
+// ── 笔记级隐私（MCP-03）的共享夹具 ──
+
+/** 私密笔记里出现的所有标识；任何工具的输出都不允许带出其中任何一个。 */
+export const SECRETS = [
+  'SECRET_FILE',
+  '秘密标题XYZ',
+  '秘密正文XYZ',
+  'secret_only_tag',
+  'SECRET_MENTION',
+  '秘密提及XYZ',
+];
+
+export function expectNoSecret(output: string, where: string): void {
+  for (const secret of SECRETS) {
+    expect(output, `${where} 泄露了 ${secret}`).not.toContain(secret);
+  }
+}
+
+export const PRIVATE = [
+  '---',
+  'mcp: false',
+  'tags: [shared_tag, secret_only_tag]',
+  '---',
+  '# 秘密标题XYZ',
+  '',
+  '秘密正文XYZ 提到了 公开目标 这个词。见 [[公开目标]]。',
+  '',
+].join('\n');
+
+export function baseFiles(): Record<string, string> {
+  return {
+    'SECRET_FILE.md': PRIVATE,
+    // 只「提到」公开笔记的标题、没有写成链接：它会落进 get_links 的 mentions，
+    // 而不是 backlinks（同时链接又提及的笔记只算已链接）。
+    'SECRET_MENTION.md': '---\nmcp: false\n---\n# 秘密提及XYZ\n\n今天又聊到公开目标的事。\n',
+    '公开提及.md': '# 公开提及\n\n今天又聊到公开目标的事。\n',
+    '公开目标.md': '---\ntags: [shared_tag]\n---\n# 公开目标\n\n公开的内容 关键词ABC。\n',
+    '公开邻居.md': '---\ntags: [shared_tag]\n---\n# 公开邻居\n\n别的内容。\n',
+    '公开链接.md': '# 公开链接\n\n见 [[公开目标]]。\n',
+  };
 }
