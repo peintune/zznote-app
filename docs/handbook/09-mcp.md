@@ -75,7 +75,9 @@
 ## 测试
 
 - 用 `@modelcontextprotocol/sdk` 的 client 写集成测试：每个工具的正常路径、越权访问（超出范围、路径穿越）、只读模式下调用写工具被拒绝、分页。
-- **已落地**：`packages/mcp/tests/`（22 条，用 `InMemoryTransport` 走真实 JSON-RPC）+ `packages/mcp/smoke.mjs`（起打包产物走真实 stdio）。
+- **已落地**：`packages/mcp/tests/`（用 `InMemoryTransport` 走真实 JSON-RPC）+ `packages/mcp/smoke.mjs`（起 `pnpm build` 的产物走真实 stdio，手动跑）。
+- **打包产物启动由 `tests/mcp-bundle.test.mjs` 在 `pnpm test` 里自动守着**（MCP-04，ADR 0096）：用与 `build.mjs` 相同的参数构建真实入口，起子进程握手并调一次工具。只测源码的单测看不到 esbuild 打成单个 CJS 之后的行为，MCP-02 因此悄悄引入过一次「产物启动即崩」。
+- **MCP 包里不要用动态 `import()`**：esbuild 打 CJS 时，被动态引入的模块会连同依赖子树（含 zod）被包成懒初始化，而 MCP SDK 在模块顶层就调用 zod，产物会启动即崩。
 - 用 MCP Inspector 与 Claude Desktop / Claude Code 手工验收，截图放进 PR（**待人工完成**）。
 
 ## 遥测

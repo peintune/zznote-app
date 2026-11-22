@@ -20,7 +20,7 @@
  * 用户实际想要改的那几句上。
  */
 
-import { resolveInVault } from '@zznote/core';
+import { resolveInVault, writeSnapshot } from '@zznote/core';
 
 import { McpToolError, type ToolContext } from './tools';
 
@@ -228,7 +228,9 @@ export async function addToInbox(
 async function snapshotBefore(context: ToolContext, path: string, content: string): Promise<void> {
   if (content === '') return;
   try {
-    const { writeSnapshot } = await import('@zznote/core');
+    // 必须静态导入 `writeSnapshot`（文件顶部），不要改回 `await import('@zznote/core')`：
+    // esbuild 打 CJS 时，被动态引入的模块连同依赖子树（含 zod）会被包成懒初始化，
+    // 而 MCP SDK 在模块顶层就调用 zod，打包产物因此启动即崩（MCP-04，ADR 0096）。
     await writeSnapshot(context.vault.root, path, content);
   } catch {
     // 忽略。
