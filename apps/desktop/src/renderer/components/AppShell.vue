@@ -26,6 +26,7 @@ import QuickSearch from './QuickSearch.vue';
 import RenameConfirm from './RenameConfirm.vue';
 import SettingsView from './SettingsView.vue';
 import UnsavedConfirm from './UnsavedConfirm.vue';
+import TelemetryFirstRun from './TelemetryFirstRun.vue';
 import WelcomeView from './WelcomeView.vue';
 import ZzIcon from './ZzIcon.vue';
 
@@ -176,6 +177,7 @@ async function openVault(): Promise<void> {
         showSettings = true;
       "
     />
+    <TelemetryFirstRun />
     <AppTitleBar :ask-open="askOpen" @ask="toggleAsk" />
 
     <QuickSearch

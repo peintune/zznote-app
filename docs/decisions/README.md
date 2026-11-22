@@ -114,5 +114,6 @@
 | 0096 | [MCP 打包产物启动即崩：动态 `import()` 让 zod 被包成懒初始化](0096-mcp-bundle-dynamic-import.md) | 已接受 |
 | 0095 | [MCP 笔记级隐私开关：`mcp: false` 逐篇隐藏](0095-mcp-note-privacy-switch.md) | 已接受 |
 | 0098 | [外部 AI（MCP）设置页，启用写权限，并堵住范围白名单的三个绕过](0098-mcp-settings-and-scope-hardening.md) | 已接受 |
+| 0099 | [首次启动：说明数据去向，让用户选择是否发送匿名统计](0099-first-run-telemetry-choice.md) | 已接受 |
 
 M0-04 的六份 ADR 共享一份可复现证据目录：[`evidence/`](evidence/)，按 `SPK-1` ~ `SPK-6` 分文件，含实测命令、原始输出、版本与许可证、URL 与 HTTP 状态，以及明确列出的未验证项。

@@ -1,0 +1,80 @@
+/* 首次启动说明：居中的模态对话框。只出现一次，必须回答，不挡住任何别的界面。 */
+.first-run {
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 22px 24px 18px;
+  border: 1px solid var(--zz-border-default);
+  border-radius: 16px;
+  background: var(--zz-bg-surface);
+  color: var(--zz-text-primary);
+  box-shadow: var(--zz-shadow-lg);
+}
+
+.first-run::backdrop {
+  background: color-mix(in srgb, var(--zz-text-primary) 35%, transparent);
+}
+
+h2 {
+  margin: 0 0 6px;
+  font-size: var(--zz-font-lg);
+  font-weight: 600;
+}
+
+.lead,
+.where,
+.error {
+  margin: 0 0 10px;
+  font-size: var(--zz-font-sm);
+  line-height: 1.7;
+  color: var(--zz-text-secondary);
+}
+
+.label {
+  margin: 10px 0 2px;
+  font-size: var(--zz-font-sm);
+  font-weight: 600;
+}
+
+ul {
+  margin: 0 0 4px;
+  padding-left: 18px;
+  font-size: var(--zz-font-sm);
+  line-height: 1.7;
+  color: var(--zz-text-secondary);
+}
+
+.error {
+  color: var(--zz-danger);
+}
+
+/* 两个按钮同样大小、同样样式：不用主色去推「发送」。 */
+.choices {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.choices button {
+  flex: 1;
+  height: 32px;
+  border: 1px solid var(--zz-border-strong);
+  border-radius: 6px;
+  background: var(--zz-bg-surface);
+  cursor: pointer;
+}
+
+.choices button:hover:not(:disabled) {
+  background: var(--zz-bg-hover);
+}
+
+.choices button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--zz-brand);
+  outline-offset: 2px;
+}
