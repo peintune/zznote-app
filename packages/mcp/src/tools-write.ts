@@ -23,6 +23,7 @@
 import { resolveInVault, writeSnapshot } from '@zznote/core';
 
 import { hideIfPrivate, isPrivateContent } from './privacy';
+import { inScopePhysical } from './scope';
 import { McpToolError, type ToolContext } from './tools';
 
 /** 写工具的结果。 */
@@ -75,23 +76,13 @@ async function guardPath(context: ToolContext, path: string): Promise<string> {
   return normalized;
 }
 
-/** 校验是否在 include/exclude 范围内。 */
-function inScope(context: ToolContext, path: string): boolean {
-  const { include, exclude } = context.scope;
-  for (const prefix of exclude) {
-    if (prefix !== '' && (path === prefix || path.startsWith(`${prefix}/`))) return false;
-  }
-  if (include.length === 0) return true;
-  return include.some(
-    (prefix) => prefix === '' || path === prefix || path.startsWith(`${prefix}/`),
-  );
-}
-
 /** 写前的统一检查。 */
 async function prepare(context: ToolContext, path: string): Promise<string> {
   requireWritable(context);
   const normalized = await guardPath(context, path);
-  if (!inScope(context, normalized)) {
+  // 与读工具共用同一套判断（`scope.ts`）：先比较规范形，再解开符号链接。
+  // 之前这里有一份各写各的逐字比较，换个大小写就能改到被排除目录里的笔记。
+  if (!(await inScopePhysical(context.vault, normalized, context.scope))) {
     throw new McpToolError('该路径不在允许的范围内。');
   }
   return normalized;

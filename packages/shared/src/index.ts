@@ -9,6 +9,7 @@ export * from './billing-contracts';
 export * from './conversation-contracts';
 export * from './errors';
 export * from './ipc';
+export * from './mcp-contracts';
 export * from './preload-api';
 
 export * from './credits-contracts';

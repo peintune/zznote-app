@@ -3,6 +3,7 @@ import { BILLING_CONTRACTS } from './billing-contracts';
 import { z } from 'zod';
 
 import { IMPORT_EXPORT_CONTRACTS } from './import-contracts';
+import { MCP_CONTRACTS } from './mcp-contracts';
 import { NOTES_CONTRACTS } from './notes-contracts';
 import { ACCOUNT_CONTRACTS } from './account-contracts';
 import { AI_CONTRACTS } from './ai-contracts';
@@ -58,6 +59,7 @@ const FileSearchHitSchema = z
 export const IpcContracts = {
   ...IMPORT_EXPORT_CONTRACTS,
   ...NOTES_CONTRACTS,
+  ...MCP_CONTRACTS,
   ...TELEMETRY_CONTRACTS,
   ...ACCOUNT_CONTRACTS,
   ...BILLING_CONTRACTS,

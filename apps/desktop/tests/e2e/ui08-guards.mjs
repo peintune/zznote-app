@@ -33,7 +33,7 @@ try {
       .locator('.sidebar footer')
       .getByRole('button', { name: '设置', exact: true })
       .click();
-    assert.equal(await page.locator('.settings .nav-item').count(), 5);
+    assert.equal(await page.locator('.settings .nav-item').count(), 6);
     await page.getByRole('button', { name: '返回', exact: true }).click();
     assert.ok((await editor.innerText()).includes('【未保存】'), '打开设置后应保留编辑草稿');
 

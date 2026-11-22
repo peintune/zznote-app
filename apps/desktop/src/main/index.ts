@@ -9,6 +9,7 @@ import { exportHandlers } from './export-ipc';
 import { importHandlers } from './import-ipc';
 import { ensureBuiltinImporters } from './import-service';
 import { indexHandlers } from './index-ipc';
+import { mcpHandlers } from './mcp-ipc';
 import { notesHandlers } from './notes-ipc';
 import { registerIpc } from './ipc';
 import { configureLogger, logger } from './logger';
@@ -141,6 +142,7 @@ if (!app.requestSingleInstanceLock()) {
       ...importHandlers,
       ...exportHandlers,
       ...notesHandlers,
+      ...mcpHandlers,
       ...telemetryHandlers,
       ...accountHandlers,
       ...updateHandlers,

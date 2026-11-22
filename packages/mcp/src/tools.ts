@@ -13,30 +13,12 @@ import { resolveInVault, type Vault } from '@zznote/core';
 import type { VaultIndexer } from '@zznote/index';
 
 import { hideIfPrivate, isPrivatePath, notReadable } from './privacy';
+import { canonicalKey, inScopeKey, inScopePhysical, type McpScope } from './scope';
+
+export type { McpScope };
 
 /** 单次返回的默认字符上限（手册 09：20k，带分页 cursor）。 */
 export const MAX_RESULT_CHARS = 20_000;
-
-/**
- * 访问范围（手册 09 的「白名单」）。
- *
- * 空数组 = 不限制（但仍受 `.zznote`、`isIgnored` 与路径守卫约束）。
- * 排除项优先于包含项：`include: ['']` + `exclude: ['私密']` 是「除了私密全开」。
- */
-export interface McpScope {
-  include: string[];
-  exclude: string[];
-  /** 只读模式（默认）。写工具在这个模式下直接拒绝。 */
-  readonly: boolean;
-  /**
-   * 是否有 Pro 授权（MCP-02）。
-   *
-   * `undefined` 表示「未知」——MCP 进程启动时 App 可能没在运行，
-   * 拿不到授权状态。未知时**放行**，真正的边界在 App 设置页（那里有 ProGate）。
-   * `false` 才明确拒绝。
-   */
-  pro?: boolean;
-}
 
 /** 默认范围：全库可读、排除 `.zznote`。 */
 export const DEFAULT_SCOPE: McpScope = {
@@ -63,30 +45,19 @@ export interface ToolContext {
 }
 
 /**
- * 判断一个相对路径是否在允许范围内。
+ * 判断一个相对路径是否在允许范围内（词法检查，同步）。
  *
  * 三条规则依次生效：
- * 1. `hidden` / `isIgnored` 的目录（`.zznote`、`.git`、`node_modules`…）永远不暴露；
+ * 1. 点开头的段（`.zznote`、`.git`）与 `node_modules` 永远不暴露；
  * 2. `exclude` 里的前缀一律拒绝；
  * 3. `include` 非空时必须落在某个前缀下。
+ *
+ * 比较的是**规范形**（大小写、Unicode 归一化、`./` 与重复斜杠都已抹平），
+ * 见 `scope.ts`。批量路径（搜索结果、列目录）用这个；调用方直接传入、会被真正打开的
+ * 路径还要再过 `inScopePhysical`（解开符号链接），入口是 `safeResolve`。
  */
 export function inScope(relPath: string, scope: McpScope): boolean {
-  const normalized = relPath.replace(/\\/g, '/').replace(/^\.\//, '');
-  const segments = normalized.split('/');
-  // 以点开头的段（`.zznote`、`.git`）永远不暴露；`node_modules` 同理。
-  // 不调 `core.isIgnored`：它要 (root, absolute) 两个参数，而这里只有相对路径。
-  if (segments.some((segment) => segment.startsWith('.') || segment === 'node_modules'))
-    return false;
-
-  const matches = (prefix: string): boolean => {
-    if (prefix === '') return true;
-    const clean = prefix.replace(/\/$/, '');
-    return normalized === clean || normalized.startsWith(`${clean}/`);
-  };
-
-  if (scope.exclude.some(matches)) return false;
-  if (scope.include.length > 0 && !scope.include.some(matches)) return false;
-  return true;
+  return inScopeKey(canonicalKey(relPath), scope);
 }
 
 /**
@@ -102,6 +73,11 @@ export async function safeResolve(ctx: ToolContext, relPath: string): Promise<st
   }
   // 路径守卫：越界（`../`、绝对路径、符号链接逃逸）都会被拒。
   await resolveInVault(ctx.vault.root, relPath);
+  // 解开符号链接再判一次：被允许目录里的链接不能把调用方带进被排除的目录。
+  // 报错与上面同一句，调用方分不出是「路径本身」还是「链接指向」被拒。
+  if (!(await inScopePhysical(ctx.vault, relPath, ctx.scope))) {
+    throw new McpToolError('这个路径不在允许访问的范围内');
+  }
   if (await isPrivatePath(ctx, relPath)) throw notReadable();
   return relPath;
 }

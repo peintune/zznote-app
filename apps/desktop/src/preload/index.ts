@@ -93,6 +93,11 @@ const bridge: ZzBridge = {
     balance: (input) => invoke('account.balance', input),
     createOrder: (input) => invoke('account.createOrder', input),
   },
+  mcp: {
+    getSettings: (input) => invoke('mcp.getSettings', input),
+    saveSettings: (input) => invoke('mcp.saveSettings', input),
+    buildConfig: (input) => invoke('mcp.buildConfig', input),
+  },
   feedback: {
     submit: (input) => invoke('feedback.submit', input),
   },
