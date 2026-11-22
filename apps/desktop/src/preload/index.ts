@@ -1,5 +1,6 @@
 import {
   AI_ASK_EVENT_CHANNEL,
+  CAPTURE_SHOWN_CHANNEL,
   AiAskEventSchema,
   IPC_CHANNELS,
   ZZ_ERROR_CODES,
@@ -73,6 +74,16 @@ const bridge: ZzBridge = {
   },
   capture: {
     append: (input) => invoke('capture.append', input),
+    state: (input) => invoke('capture.state', input),
+    open: (input) => invoke('capture.open', input),
+    hide: (input) => invoke('capture.hide', input),
+    getPrefs: (input) => invoke('capture.getPrefs', input),
+    setPrefs: (input) => invoke('capture.setPrefs', input),
+    onShown: (listener) => {
+      const handler = (): void => listener();
+      ipcRenderer.on(CAPTURE_SHOWN_CHANNEL, handler);
+      return () => ipcRenderer.removeListener(CAPTURE_SHOWN_CHANNEL, handler);
+    },
   },
   history: {
     list: (input) => invoke('history.list', input),

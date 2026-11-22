@@ -8,7 +8,7 @@
 import { createPinia } from 'pinia';
 import { createApp } from 'vue';
 
-import AppShell from './components/AppShell.vue';
+import QuickCaptureWindow from './components/QuickCaptureWindow.vue';
 import { applySavedAppearance } from './lib/color-themes';
 import './styles/tokens.css';
 import './styles/color-themes.css';
@@ -25,6 +25,17 @@ const platform = ua.includes('Macintosh') ? 'darwin' : ua.includes('Windows') ? 
 document.documentElement.dataset.platform = platform;
 applySavedAppearance();
 
-const app = createApp(AppShell);
-app.use(createPinia());
-app.mount('#app');
+/*
+  ED-08：快速记录小窗与主窗口共用同一个 renderer 包，用 `?view=capture` 选根组件。
+  主窗口的根组件用动态 import 加载，小窗因此不会为了一个输入框把整个外壳
+  （文件树、编辑器、各 store）都初始化一遍：小窗要在按下快捷键后立刻能打字。
+*/
+if (new URLSearchParams(location.search).get('view') === 'capture') {
+  createApp(QuickCaptureWindow).mount('#app');
+} else {
+  void import('./components/AppShell.vue').then(({ default: AppShell }) => {
+    const app = createApp(AppShell);
+    app.use(createPinia());
+    app.mount('#app');
+  });
+}

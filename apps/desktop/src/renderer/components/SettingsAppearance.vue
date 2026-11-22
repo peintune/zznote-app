@@ -2,6 +2,7 @@
 import { t } from '../i18n/zh-CN';
 import { COLOR_THEMES, type ThemeMode } from '../lib/color-themes';
 import { useUiStore } from '../stores/ui';
+import SettingsCapture from './SettingsCapture.vue';
 import ZzIcon from './ZzIcon.vue';
 
 const ui = useUiStore();
@@ -73,6 +74,7 @@ const modes: { value: ThemeMode; label: string }[] = [
         />
       </label>
     </section>
+    <SettingsCapture />
   </div>
 </template>
 

@@ -7,6 +7,7 @@ import { useTreeStore } from '../stores/tree';
 import { useUiStore } from '../stores/ui';
 import { useFilesStore } from '../stores/files';
 import { useNotes } from '../composables/useNotes';
+import { useRefreshOnFocus } from '../composables/useRefreshOnFocus';
 import { useNoteOpen } from '../composables/useNoteOpen';
 import { createShortcutHandler } from '../composables/useShortcuts';
 import { useVaultStore } from '../stores/vault';
@@ -137,6 +138,8 @@ function onPanelOpen(relPath: string, line?: number): void {
  * ED-06 的三件事（今日日记 / 快速记录 / 从模板新建）在 composable 里，
  * 外壳只负责把「打开笔记」与「刷树」这两个能力注进去。
  */
+useRefreshOnFocus({ hasVault: () => vault.hasVault, reloadRoot: () => tree.load('', true) });
+
 const notes = useNotes({
   open: (relPath) => openPath(relPath),
   refresh: () => tree.reload(),

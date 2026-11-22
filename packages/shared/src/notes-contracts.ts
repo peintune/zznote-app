@@ -45,6 +45,42 @@ export const NOTES_CONTRACTS = {
     input: z.object({ text: z.string().min(1).max(100_000) }).strict(),
     output: z.object({ relPath: z.string(), appended: z.literal(true) }).strict(),
   },
+  // ED-08：全局快速记录小窗。小窗加载的是同一份 renderer 代码、同一个沙箱和 preload，
+  // 信任级别与主窗口相同，并没有被收窄到只有这几个通道；这里只是它用到的通道。
+  'capture.state': {
+    channel: 'capture.state',
+    input: z.object({}).strict(),
+    output: z
+      .object({
+        /** 有没有可写入的笔记库。没有时小窗要告诉用户去主窗口打开。 */
+        hasVault: z.boolean(),
+        /** 记到哪个笔记库（只给显示名，不给路径）。 */
+        vaultName: z.string().nullable(),
+        /** 全局快捷键当前是否注册成功（被别的软件占用时为 false）。 */
+        shortcutRegistered: z.boolean(),
+      })
+      .strict(),
+  },
+  'capture.open': {
+    channel: 'capture.open',
+    input: z.object({}).strict(),
+    output: z.object({ shown: z.literal(true) }).strict(),
+  },
+  'capture.hide': {
+    channel: 'capture.hide',
+    input: z.object({}).strict(),
+    output: z.object({ hidden: z.literal(true) }).strict(),
+  },
+  'capture.getPrefs': {
+    channel: 'capture.getPrefs',
+    input: z.object({}).strict(),
+    output: z.object({ globalShortcut: z.boolean(), registered: z.boolean() }).strict(),
+  },
+  'capture.setPrefs': {
+    channel: 'capture.setPrefs',
+    input: z.object({ globalShortcut: z.boolean() }).strict(),
+    output: z.object({ globalShortcut: z.boolean(), registered: z.boolean() }).strict(),
+  },
   'history.list': {
     channel: 'history.list',
     input: z.object({ relPath: RelPath }).strict(),
@@ -75,3 +111,6 @@ export const NOTES_CONTRACTS = {
     output: z.object({ restored: z.literal(true), content: z.string() }).strict(),
   },
 } as const;
+
+/** 主进程 → 小窗：小窗被唤出。事件不进 `IpcContracts`（单向、无入参、无返回）。 */
+export const CAPTURE_SHOWN_CHANNEL = 'capture.shown' as const;

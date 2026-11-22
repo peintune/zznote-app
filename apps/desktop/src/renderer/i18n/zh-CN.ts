@@ -4,6 +4,7 @@
  */
 
 import { creditsMessages } from './zh-CN-credits';
+import { captureMessages } from './zh-CN-capture';
 import { walletMessages } from './zh-CN-wallet';
 import { aiJudgeMessages } from './zh-CN-ai';
 import { askProgressMessages } from './zh-CN-ask';
@@ -12,6 +13,7 @@ import { workspaceMessages } from './zh-CN-workspace';
 import { editorElementMessages } from './zh-CN-editor';
 
 export const zhCN = {
+  ...captureMessages,
   ...walletMessages,
   ...creditsMessages,
   ...workspaceMessages,
@@ -256,7 +258,6 @@ export const zhCN = {
   historyKeepHint: '免费版保留最近 3 份；恢复前会把当前内容也存一份',
 
   // 快速记录（ED-06）
-  capturePrompt: '记录一条想法（会追加到收集箱）：',
 
   // 编辑器区
   editorLoading: '正在读取笔记…',

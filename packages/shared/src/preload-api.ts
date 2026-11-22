@@ -104,6 +104,17 @@ export interface ZzBridge {
   };
   capture: {
     append(input: IpcInput<'capture.append'>): Promise<IpcResult<IpcOutput<'capture.append'>>>;
+    state(input: IpcInput<'capture.state'>): Promise<IpcResult<IpcOutput<'capture.state'>>>;
+    open(input: IpcInput<'capture.open'>): Promise<IpcResult<IpcOutput<'capture.open'>>>;
+    hide(input: IpcInput<'capture.hide'>): Promise<IpcResult<IpcOutput<'capture.hide'>>>;
+    getPrefs(
+      input: IpcInput<'capture.getPrefs'>,
+    ): Promise<IpcResult<IpcOutput<'capture.getPrefs'>>>;
+    setPrefs(
+      input: IpcInput<'capture.setPrefs'>,
+    ): Promise<IpcResult<IpcOutput<'capture.setPrefs'>>>;
+    /** 小窗每次被唤出时通知它：清空输入并聚焦。返回取消订阅函数。 */
+    onShown(listener: () => void): () => void;
   };
   history: {
     list(input: IpcInput<'history.list'>): Promise<IpcResult<IpcOutput<'history.list'>>>;
