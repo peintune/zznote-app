@@ -27,9 +27,10 @@ const electronPath = require('electron');
  * @param {object} options
  * @param {string} options.prefix 临时目录前缀，便于失败后定位是谁留下的。
  * @param {(vault: string) => void} [options.seed] 启动前往笔记库里写内容的回调。
+ * @param {Record<string, string>} [options.extraEnv] 额外的环境变量（如 `ZZNOTE_E2E_FIRST_RUN`）。
  * @returns {Promise<{ app: import('playwright').ElectronApplication, page: import('playwright').Page, vault: string, work: string, close: () => Promise<void> }>}
  */
-export async function launchApp({ prefix = 'zznote-e2e-', seed } = {}) {
+export async function launchApp({ prefix = 'zznote-e2e-', seed, extraEnv = {} } = {}) {
   const work = mkdtempSync(path.join(os.tmpdir(), prefix));
   const userData = path.join(work, 'userData');
   const vault = path.join(work, 'vault');
@@ -51,6 +52,7 @@ export async function launchApp({ prefix = 'zznote-e2e-', seed } = {}) {
       ZZNOTE_E2E: '1',
       ZZNOTE_USER_DATA: userData,
       ZZNOTE_VAULT_ROOT: vault,
+      ...extraEnv,
     },
   });
 

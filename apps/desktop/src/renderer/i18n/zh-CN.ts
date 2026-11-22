@@ -4,6 +4,7 @@
  */
 
 import { creditsMessages } from './zh-CN-credits';
+import { firstRunMessages } from './zh-CN-firstrun';
 import { walletMessages } from './zh-CN-wallet';
 import { aiJudgeMessages } from './zh-CN-ai';
 import { askProgressMessages } from './zh-CN-ask';
@@ -12,6 +13,7 @@ import { workspaceMessages } from './zh-CN-workspace';
 import { editorElementMessages } from './zh-CN-editor';
 
 export const zhCN = {
+  ...firstRunMessages,
   ...walletMessages,
   ...creditsMessages,
   ...workspaceMessages,

@@ -1,5 +1,4 @@
 import { platformConfig } from './platform-config';
-import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { BrowserWindow, app, type Tray } from 'electron';
@@ -29,6 +28,7 @@ import { systemSafeStorage } from './safe-storage';
 import { createTelemetry, coldStartMs } from './telemetry-service';
 import { setTelemetryPersistence, telemetryHandlers } from './telemetry-ipc';
 import { installTelemetry, telemetryHandle } from './telemetry-state';
+import { isTelemetryDecided, readTelemetryEnabled, writeTelemetryChoice } from './telemetry-pref';
 import { createTray } from './tray';
 import { activeVaultRoot, initVaultService } from './vault-service';
 import { vaultHandlers } from './vault-ipc';
@@ -42,38 +42,20 @@ let mainWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let distDir = '';
 
-/**
- * 读取遥测开关偏好（PLT-05）。
- *
- * 单独一个文件而不是混在设置里：它只有一个布尔值，且**必须在遥测创建前**读到。
- * 读不到（首次运行）就返回 false——默认关闭。
- */
+/** 遥测开关偏好文件（读写与三种状态见 `telemetry-pref.ts`）。 */
 function telemetryPrefPath(): string {
   return path.join(app.getPath('userData'), 'telemetry-enabled.json');
-}
-
-function readTelemetryPreference(): boolean {
-  try {
-    const raw = JSON.parse(readFileSync(telemetryPrefPath(), 'utf8')) as { enabled?: unknown };
-    return raw.enabled === true;
-  } catch {
-    // 读不到（首次运行）就是关闭：手册要求默认关闭。
-    return false;
-  }
 }
 
 /**
  * 持久化开关。
  *
  * 必须落盘：用户开启后重启又变回关闭，会让人觉得「开关没用」。
- * 关闭时也写 `false` 而不是删文件——保持「文件存在即表示用户做过选择」。
+ * 关闭时也写 `false` 而不是删文件：文件存在才表示「用户做过选择」（首次启动说明据此判断）。
  */
-export function writeTelemetryPreference(enabled: boolean): void {
-  try {
-    writeFileSync(telemetryPrefPath(), JSON.stringify({ enabled }), { mode: 0o600 });
-  } catch {
-    // 写不进去不影响主流程（下次启动会回到默认关闭）。
-  }
+export function writeTelemetryPreference(enabled: boolean): boolean {
+  // 返回是否写成功：开启没记下就不能算开启，见 `telemetry-ipc.ts`。
+  return writeTelemetryChoice(telemetryPrefPath(), enabled);
 }
 
 function showOrCreate(): void {
@@ -105,13 +87,17 @@ if (!app.requestSingleInstanceLock()) {
       createTelemetry({
         userDataDir: app.getPath('userData'),
         appVersion: app.getVersion(),
-        initialEnabled: readTelemetryPreference(),
+        initialEnabled: readTelemetryEnabled(telemetryPrefPath()),
         platformConfig: platformConfig(),
         osVersion: process.getSystemVersion(),
       }),
     );
     // 开关变更要落盘，否则重启后用户的选择会丢失。
-    setTelemetryPersistence(writeTelemetryPreference);
+    // 第二个参数每次都读磁盘：「用户做过选择」以文件是否存在为准，
+    // 不缓存，写失败时也就不会被误认为已经选过。
+    setTelemetryPersistence(writeTelemetryPreference, () =>
+      isTelemetryDecided(telemetryPrefPath()),
+    );
 
     /*
       AI-08：AI 配置与密钥。**只读配置文件，不联网**。

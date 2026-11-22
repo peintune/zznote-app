@@ -17,13 +17,21 @@ export const TELEMETRY_CONTRACTS = {
       .object({
         enabled: z.boolean(),
         queued: z.number().int().nonnegative(),
+        /** 用户是否做过选择（没选过时首次启动要问一次，见 UI-10）。 */
+        decided: z.boolean(),
       })
       .strict(),
   },
   'telemetry.setEnabled': {
     channel: 'telemetry.setEnabled',
     input: z.object({ enabled: z.boolean() }).strict(),
-    output: z.object({ enabled: z.boolean(), queued: z.number().int().nonnegative() }).strict(),
+    output: z
+      .object({
+        enabled: z.boolean(),
+        queued: z.number().int().nonnegative(),
+        decided: z.boolean(),
+      })
+      .strict(),
   },
   'telemetry.flush': {
     channel: 'telemetry.flush',
