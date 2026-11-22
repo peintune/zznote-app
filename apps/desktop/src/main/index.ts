@@ -11,6 +11,7 @@ import { ensureBuiltinImporters } from './import-service';
 import { indexHandlers } from './index-ipc';
 import { captureHandlers } from './capture-ipc';
 import { captureService, startCaptureService } from './capture-service';
+import { mcpHandlers } from './mcp-ipc';
 import { notesHandlers } from './notes-ipc';
 import { registerIpc } from './ipc';
 import { configureLogger, logger } from './logger';
@@ -144,6 +145,7 @@ if (!app.requestSingleInstanceLock()) {
       ...exportHandlers,
       ...notesHandlers,
       ...captureHandlers,
+      ...mcpHandlers,
       ...telemetryHandlers,
       ...accountHandlers,
       ...updateHandlers,

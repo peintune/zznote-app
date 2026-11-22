@@ -78,6 +78,17 @@ export interface ZzBridge {
       input: IpcInput<'account.createOrder'>,
     ): Promise<IpcResult<IpcOutput<'account.createOrder'>>>;
   };
+  mcp: {
+    getSettings(
+      input: IpcInput<'mcp.getSettings'>,
+    ): Promise<IpcResult<IpcOutput<'mcp.getSettings'>>>;
+    saveSettings(
+      input: IpcInput<'mcp.saveSettings'>,
+    ): Promise<IpcResult<IpcOutput<'mcp.saveSettings'>>>;
+    buildConfig(
+      input: IpcInput<'mcp.buildConfig'>,
+    ): Promise<IpcResult<IpcOutput<'mcp.buildConfig'>>>;
+  };
   feedback: {
     submit(input: IpcInput<'feedback.submit'>): Promise<IpcResult<IpcOutput<'feedback.submit'>>>;
   };

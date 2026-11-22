@@ -28,6 +28,7 @@ const PATHS: Record<string, string> = {
   close: 'M6 6l12 12M18 6L6 18',
   chevron: 'M9 6l6 6-6 6',
   'chevron-down': 'M6 9l6 6 6-6',
+  plug: 'M9 3v5m6-5v5M7 8h10v4a5 5 0 0 1-10 0zM12 17v4',
   sparkles: 'M10 3l1.8 5.2L17 10l-5.2 1.8L10 17l-1.8-5.2L3 10l5.2-1.8zM19 14v6m-3-3h6',
   search: 'M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0zM20 20l-4.8-4.8',
   refresh: 'M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4',

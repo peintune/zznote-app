@@ -20,7 +20,7 @@ import { existsSync } from 'node:fs';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { Vault } from '@zznote/core';
 import { VaultIndexer } from '@zznote/index';
-import { createMcpServer, DEFAULT_SCOPE, type McpScope } from '@zznote/mcp';
+import { createMcpServer, type McpScope } from '@zznote/mcp';
 
 /** 从 argv 取 `--vault <path>`。 */
 export function parseVaultArg(argv: readonly string[]): string | null {
@@ -31,14 +31,18 @@ export function parseVaultArg(argv: readonly string[]): string | null {
 }
 
 /**
- * 从环境变量取范围配置。
+ * 从环境变量取范围与权限配置。
  *
  * 用环境变量而不是配置文件：MCP 进程读 `.zznote/config.json` 也能做到，
  * 但那等于让外部 Agent 通过改配置扩大自己的权限。环境变量由用户在客户端配置里写，
- * 权限边界更清楚。
+ * 权限边界更清楚。这些变量由设置页「外部 AI」生成的配置写入（MCP-05）。
  *
  * - `ZZNOTE_MCP_INCLUDE`：逗号分隔的允许目录（空 = 全库）
  * - `ZZNOTE_MCP_EXCLUDE`：逗号分隔的排除目录
+ * - `ZZNOTE_MCP_MODE`：`readwrite` 才开写工具；**其它任何值（含没写、拼错）都是只读**
+ * - `ZZNOTE_MCP_PRO`：`1` / `0` 是生成配置时 App 判定的授权快照；没写则「未知」
+ *
+ * 只读是默认，也是任何不认识的值的结果：多给权限的方向出错比少给危险得多。
  */
 export function scopeFromEnv(env: Record<string, string | undefined>): McpScope {
   const split = (value: string | undefined): string[] =>
@@ -47,11 +51,13 @@ export function scopeFromEnv(env: Record<string, string | undefined>): McpScope 
       .map((item) => item.trim())
       .filter((item) => item !== '');
 
+  const pro = env.ZZNOTE_MCP_PRO;
   return {
     include: split(env.ZZNOTE_MCP_INCLUDE),
     exclude: split(env.ZZNOTE_MCP_EXCLUDE),
-    // 只读模式下没有写工具；这里是显式记录意图，MCP-02 才会用到。
-    readonly: true,
+    readonly: env.ZZNOTE_MCP_MODE !== 'readwrite',
+    // 只有明确写了 1 / 0 才设置；`undefined` 表示未知，写工具对未知放行（见 `tools-write.ts`）。
+    ...(pro === '1' ? { pro: true } : pro === '0' ? { pro: false } : {}),
   };
 }
 
@@ -76,12 +82,9 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
   // 索引由 App 维护；这里只保证「有库可查」。
   await indexer.open();
 
-  const scope = scopeFromEnv(process.env);
-  const server = createMcpServer({
-    vault,
-    indexer,
-    scope: scope.include.length === 0 && scope.exclude.length === 0 ? DEFAULT_SCOPE : scope,
-  });
+  // 直接用解析结果。之前这里在「没配范围」时换成 DEFAULT_SCOPE（永远只读），
+  // 会把 `ZZNOTE_MCP_MODE=readwrite` 悄悄吞掉：写工具在发布版里无法启用。
+  const server = createMcpServer({ vault, indexer, scope: scopeFromEnv(process.env) });
 
   const transport = new StdioServerTransport();
   await server.connect(transport);

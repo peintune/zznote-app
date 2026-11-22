@@ -8,6 +8,7 @@ import SettingsAppearance from './SettingsAppearance.vue';
 import SettingsAi from './SettingsAi.vue';
 import SettingsPrivacy from './SettingsPrivacy.vue';
 import SettingsFeedback from './SettingsFeedback.vue';
+import SettingsMcp from './SettingsMcp.vue';
 import SettingsLegal from './SettingsLegal.vue';
 import SettingsUpdate from './SettingsUpdate.vue';
 import ZzIcon from './ZzIcon.vue';
@@ -20,6 +21,7 @@ const sections = {
   appearance: { label: 'settingsAppearance', hint: 'settingsAppearanceHint', icon: 'palette' },
   ai: { label: 'settingsAi', hint: 'aiIntro', icon: 'sparkles' },
   account: { label: 'settingsAccount', hint: 'settingsAccountHint', icon: 'user' },
+  mcp: { label: 'settingsMcp', hint: 'settingsMcpHint', icon: 'plug' },
   privacy: { label: 'settingsTelemetry', hint: 'settingsPrivacyHint', icon: 'shield' },
   about: { label: 'settingsAbout', hint: 'settingsAboutHint', icon: 'info' },
 } as const;
@@ -82,6 +84,7 @@ onMounted(async () => {
         <SettingsAi v-else-if="active === 'ai'" />
         <SettingsAccount v-else-if="active === 'account'" />
         <SettingsPrivacy v-else-if="active === 'privacy'" />
+        <SettingsMcp v-else-if="active === 'mcp'" />
 
         <template v-else>
           <section class="section">

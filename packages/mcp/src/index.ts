@@ -22,6 +22,7 @@ export {
 } from './tools';
 export type { McpScope, NoteHit, ToolContext } from './tools';
 
+export { isPrivateContent, isPrivatePath } from './privacy';
 export { expandTerms, getLinks, getRecent, listNotes, listTags } from './tools-read';
 export { addToInbox, appendToNote, createNote, updateNote } from './tools-write';
 export type { WriteResult } from './tools-write';

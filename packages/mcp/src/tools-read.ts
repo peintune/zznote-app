@@ -5,6 +5,9 @@
  * 这条主链路（它是所有安全的入口），这部分是纯读取的补充工具，注意点不同。
  */
 
+import { ZZ_ERROR_CODES, ZzError } from '@zznote/shared';
+
+import { filterNotPrivate, isPrivatePath, takeNotPrivate } from './privacy';
 import { inScope, safeResolve, type ToolContext } from './tools';
 
 /** `list_notes` 的一行。 */
@@ -67,8 +70,10 @@ export async function listNotes(
   if (params.sort === 'modified') collected.sort((a, b) => b.mtime - a.mtime);
   else collected.sort((a, b) => a.path.localeCompare(b.path));
 
-  const page = collected.slice(offset, offset + limit);
-  const next = offset + limit < collected.length ? String(offset + limit) : null;
+  // 笔记级隐私（MCP-03）：先过滤再分页，否则 nextCursor 会泄露「后面还有几篇被藏起来的」。
+  const visible = await filterNotPrivate(ctx, collected, (entry) => entry.path);
+  const page = visible.slice(offset, offset + limit);
+  const next = offset + limit < visible.length ? String(offset + limit) : null;
   return { entries: page, nextCursor: next };
 }
 
@@ -95,28 +100,76 @@ export async function getLinks(ctx: ToolContext, params: { path: string }): Prom
 
   const backlinks = await ctx.indexer.backlinks(relPath, phrases);
 
+  // 私密笔记不能靠「它链接了一篇公开笔记」「它提到了某个标题」暴露出来：
+  // 反链的 `title` 和提及的 `text` 都是私密笔记的内容。
+  const privacy = new Map<string, boolean>();
+  const linked = await filterNotPrivate(
+    ctx,
+    backlinks.linked.filter((item) => inScope(item.path, ctx.scope)),
+    (item) => item.path,
+    privacy,
+  );
+  const mentioned = await filterNotPrivate(
+    ctx,
+    backlinks.mentioned.filter((item) => inScope(item.path, ctx.scope) && item.kind === 'text'),
+    (item) => item.path,
+    privacy,
+  );
+
   return {
     path: relPath,
     outgoing: result.links.map((link) => ({
       target: link.target,
       kind: link.embed ? 'embed' : 'wiki',
     })),
-    backlinks: backlinks.linked
-      .filter((item) => inScope(item.path, ctx.scope))
-      .map((item) => ({ path: item.path, title: item.title, kind: item.kind })),
-    mentions: backlinks.mentioned
-      .filter((item) => inScope(item.path, ctx.scope) && item.kind === 'text')
-      .map((item) => ({ path: item.path, phrase: item.phrase, line: item.line, text: item.text })),
+    backlinks: linked.map((item) => ({ path: item.path, title: item.title, kind: item.kind })),
+    mentions: mentioned.map((item) => ({
+      path: item.path,
+      phrase: item.phrase,
+      line: item.line,
+      text: item.text,
+    })),
   };
 }
 
-/** `list_tags`：标签与数量。 */
+/** 重算标签数量时，每个标签最多看多少篇、总共最多看多少个候选标签。 */
+const TAG_FILES_CAP = 10_000;
+const TAG_CANDIDATES_CAP = 5_000;
+
+/**
+ * `list_tags`：标签与数量。
+ *
+ * 数量只算**这次调用能看到的笔记**：范围之外的目录、`mcp: false` 的笔记都不计。
+ * 直接用索引里的聚合会把它们的标签名和篇数一起带出来（MCP-03 之前它连
+ * `exclude` 都不看），所以改成「取候选标签 → 逐个标签列出文件 → 过滤 → 重数」。
+ *
+ * 过滤只会让数量变少，所以候选按原始计数从高到低处理：已经凑够 `limit` 个、
+ * 且下一个候选的原始计数已经小于当前第 `limit` 名时，后面的不可能入榜，直接停止，
+ * 不必为了取前 200 个标签读完全库标签下的每个文件头。
+ */
 export async function listTags(
   ctx: ToolContext,
   params: { limit?: number },
 ): Promise<{ tags: { tag: string; count: number }[] }> {
-  const tags = await ctx.indexer.allTags(params.limit ?? 200);
-  return { tags };
+  const limit = params.limit ?? 200;
+  const candidates = await ctx.indexer.allTags(TAG_CANDIDATES_CAP);
+  const privacy = new Map<string, boolean>();
+
+  const counted: { tag: string; count: number }[] = [];
+  for (const { tag, count: rawCount } of candidates) {
+    if (counted.length >= limit) {
+      counted.sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
+      counted.length = limit;
+      if (rawCount < (counted[limit - 1]?.count ?? 0)) break;
+    }
+    const files = await ctx.indexer.filesByTag(tag, TAG_FILES_CAP);
+    const inRange = files.filter((file) => inScope(file.path, ctx.scope));
+    const visible = await filterNotPrivate(ctx, inRange, (file) => file.path, privacy);
+    if (visible.length > 0) counted.push({ tag, count: visible.length });
+  }
+
+  counted.sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
+  return { tags: counted.slice(0, limit) };
 }
 
 /** `get_recent`：最近修改。 */
@@ -156,7 +209,8 @@ export async function getRecent(
 
   await walk('');
   all.sort((a, b) => b.mtime - a.mtime);
-  return { entries: all.slice(0, limit) };
+  // 笔记级隐私（MCP-03）：按时间顺序取前 limit 篇不私密的，凑够就停止读盘。
+  return { entries: await takeNotPrivate(ctx, all, (entry) => entry.path, limit) };
 }
 
 /**
@@ -175,9 +229,18 @@ export async function expandTerms(
   const linked = new Set<string>();
   const neighbors: { path: string; title: string; reason: string }[] = [];
   const seen = new Set<string>();
+  const privacy = new Map<string, boolean>();
 
   for (const path of params.paths.slice(0, 20)) {
-    const relPath = await safeResolve(ctx, path);
+    let relPath: string;
+    try {
+      relPath = await safeResolve(ctx, path);
+    } catch (error) {
+      // 不存在的路径（Agent 手里的旧路径）一直是静默跳过；私密笔记与它不可区分，同样跳过。
+      // 范围外、越界等其它错误照旧抛出。
+      if (error instanceof ZzError && error.code === ZZ_ERROR_CODES.ZZ_FILE_NOT_FOUND) continue;
+      throw error;
+    }
 
     // ① 同标签邻居。
     const tags = await ctx.indexer.tagsOf(relPath);
@@ -185,6 +248,8 @@ export async function expandTerms(
       for (const file of await ctx.indexer.filesByTag(tag, 20)) {
         if (file.path === relPath || seen.has(file.path)) continue;
         if (!inScope(file.path, ctx.scope)) continue;
+        // 笔记级隐私（MCP-03）：同标签邻居的路径和标题都是私密笔记的信息。
+        if (await isPrivatePath(ctx, file.path, privacy)) continue;
         seen.add(file.path);
         neighbors.push({ path: file.path, title: file.title, reason: `同标签 #${tag}` });
       }
