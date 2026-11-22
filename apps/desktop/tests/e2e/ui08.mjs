@@ -151,7 +151,11 @@ try {
   await aside.locator('.answer.streaming').waitFor();
   await aside.getByRole('button', { name: '停止', exact: true }).click();
   await aside.locator('.reply[data-status="cancelled"]').waitFor();
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(780, 680));
+  await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()
+      .find((w) => !w.webContents.getURL().includes('view=capture'))
+      .setSize(780, 680),
+  );
   await page.waitForFunction(() => window.innerWidth === 780);
   await page.locator('.zz-sidebar').waitFor({ state: 'hidden' });
   const geometry = await page.evaluate(() => ({
@@ -172,7 +176,11 @@ try {
   await toggle.click();
   await aside.waitFor();
   assert.equal(await page.locator('.zz-sidebar').isVisible(), false);
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1280, 680));
+  await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()
+      .find((w) => !w.webContents.getURL().includes('view=capture'))
+      .setSize(1280, 680),
+  );
   await page.locator('.zz-sidebar').waitFor();
   await page.keyboard.press('Meta+,');
   await page.locator('.settings').waitFor();

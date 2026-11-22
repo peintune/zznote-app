@@ -93,7 +93,10 @@ async function restart({ work, vault }) {
 
 const viewport = (app, width) =>
   app.evaluate(
-    ({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setSize(size, 680),
+    ({ BrowserWindow }, size) =>
+      BrowserWindow.getAllWindows()
+        .find((w) => !w.webContents.getURL().includes('view=capture'))
+        .setSize(size, 680),
     width,
   );
 

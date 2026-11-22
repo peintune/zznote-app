@@ -103,7 +103,11 @@ try {
   await history.getByRole('button', { name: '恢复这个版本', exact: true }).click();
   await history.waitFor({ state: 'hidden' });
   assert.match(readFileSync(path.join(vault, '阅读笔记.md'), 'utf8'), /第一版正文/);
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(780, 680));
+  await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()
+      .find((w) => !w.webContents.getURL().includes('view=capture'))
+      .setSize(780, 680),
+  );
   await page.waitForFunction(() => window.innerWidth === 780);
   await page.screenshot({ path: '../../docs/design/evidence/UI-09-narrow.png' });
   console.log('[e2e] ✅ UI-09 悬浮签到可关闭、48px底栏、阅读边界、图标AI入口与注册后手动恢复通过');

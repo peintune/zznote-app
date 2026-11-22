@@ -52,7 +52,9 @@ await page.waitForSelector('.sidebar .row', { timeout: 20000 });
 await page.waitForTimeout(2500);
 
 const title = await app.evaluate(async ({ BrowserWindow }) => {
-  const win = BrowserWindow.getAllWindows()[0];
+  const win = BrowserWindow.getAllWindows().find(
+    (w) => !w.webContents.getURL().includes('view=capture'),
+  );
   return win ? win.getTitle() : '(无窗口)';
 });
 console.log(`   窗口标题: ${JSON.stringify(title)}`);
