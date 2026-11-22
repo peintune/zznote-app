@@ -8,7 +8,7 @@
   - 拖拽文件/目录到目录上完成移动（拖到自己或自己的子目录会被拒绝）。
 -->
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, ref, useId } from 'vue';
 
 import { useFilesStore } from '../stores/files';
 import { useTreeStore, type TreeEntry } from '../stores/tree';
@@ -55,6 +55,7 @@ const iconColor = computed(() => (isDir.value ? undefined : `var(${visual.value.
 
 const renameInput = ref<HTMLInputElement | null>(null);
 const dragOver = ref(false);
+const childrenId = useId();
 
 function onClick(): void {
   if (renaming.value) return;
@@ -138,7 +139,7 @@ function onKeydown(event: KeyboardEvent): void {
 </script>
 
 <template>
-  <div class="node">
+  <div class="node" role="none">
     <div
       class="row"
       :class="{ active, 'drag-over': dragOver }"
@@ -148,6 +149,9 @@ function onKeydown(event: KeyboardEvent): void {
       :data-path="entry.path"
       role="treeitem"
       :aria-expanded="isDir ? expanded : undefined"
+      :aria-current="active ? 'true' : undefined"
+      :aria-level="depth + 1"
+      :aria-owns="isDir && expanded ? childrenId : undefined"
       @click="onClick"
       @dblclick="onDblClick"
       @contextmenu="onContextMenu"
@@ -164,7 +168,7 @@ function onKeydown(event: KeyboardEvent): void {
 
       <ZzIcon
         :name="iconName"
-        :size="14"
+        :size="16"
         class="type-icon"
         :class="{ 'type-icon-folder': isDir }"
         :style="{ color: iconColor }"
@@ -185,7 +189,7 @@ function onKeydown(event: KeyboardEvent): void {
       <span v-if="loading" class="spinner" />
     </div>
 
-    <template v-if="isDir && expanded">
+    <div v-if="isDir && expanded" :id="childrenId" role="group">
       <FileTreeNode
         v-for="child in children"
         :key="child.path"
@@ -196,7 +200,7 @@ function onKeydown(event: KeyboardEvent): void {
         @context="emit('context', $event)"
         @moved="emit('moved', $event)"
       />
-    </template>
+    </div>
   </div>
 </template>
 

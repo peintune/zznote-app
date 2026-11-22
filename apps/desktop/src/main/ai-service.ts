@@ -14,10 +14,26 @@
  * - **AI 回答**（配了 Key）：`DeepRetriever` + `qa_answer`，逐句带引用。
  */
 
-import { AiQueue, AiSettings, type ChatMessage, type SafeStorageLike } from '@zznote/ai';
+import { ZzError } from '@zznote/shared';
+import { accountService } from './account-state';
+
+import {
+  AiQueue,
+  AiSettings,
+  generate,
+  generateHosted,
+  HOSTED_ENDPOINT,
+  type ChatMessage,
+  type SafeStorageLike,
+} from '@zznote/ai';
 
 let settings: AiSettings | null = null;
 let queue: AiQueue | null = null;
+let hostedSession = new AbortController();
+export function cancelHostedAi(): void {
+  hostedSession.abort();
+  hostedSession = new AbortController();
+}
 
 /** 初始化。在 app ready 之后、注册 IPC 之前调用。 */
 export async function initAiService(directory: string, storage: SafeStorageLike): Promise<void> {
@@ -25,7 +41,28 @@ export async function initAiService(directory: string, storage: SafeStorageLike)
   await settings.init();
   // 并发 2 / 排队 8 是 `AiQueue` 的默认值（手册 07）。问笔记是交互式操作，
   // 不该被后台整理任务挤掉，所以用默认优先级 submit。
-  queue = new AiQueue();
+  queue = new AiQueue(async (options) => {
+    if (
+      options.service.endpoint === HOSTED_ENDPOINT &&
+      'id' in options.service &&
+      options.service.id === 'hosted'
+    ) {
+      if (options.key !== accountService()?.hostedToken())
+        throw new Error('登录账号已变化，请重新发送。');
+      const sessionSignal = hostedSession.signal;
+      try {
+        return await generateHosted({
+          ...options,
+          signal: AbortSignal.any([...(options.signal ? [options.signal] : []), sessionSignal]),
+        });
+      } catch (error) {
+        if (sessionSignal.aborted)
+          throw new Error('登录账号已变化，请重新发送。', { cause: error });
+        throw error;
+      }
+    }
+    return generate(options);
+  });
 }
 
 /** 取配置仓库（未初始化时为 null，调用方要判空）。 */
@@ -33,11 +70,27 @@ export function aiSettings(): AiSettings | null {
   return settings;
 }
 
-/** 是否可以真正生成回答（配了 provider 且密钥可解）。 */
+/** 已初始化时默认提供内置回答服务；未登录由问答入口引导登录。 */
 export function hasAiProvider(): boolean {
-  if (!settings) return false;
-  const pub = settings.public();
-  return pub.providers.length > 0 || pub.routing.chat === 'hosted';
+  return settings !== null;
+}
+
+/**
+ * 判定用途当前指向的是不是 JEV 判定服务；是就返回连接信息，否则 `null`（走聊天判定）。
+ *
+ * 取凭据可能抛错（密钥解不开、没填密钥）：不在这里吞掉。让它抛给 `ask()`，
+ * 与聊天判定取不到凭据时同一个行为——用户看到明确原因，而不是悄悄换成另一种判定。
+ */
+export async function systemOneTarget(): Promise<{
+  endpoint: string;
+  model: string;
+  key: string;
+  timeout: number;
+} | null> {
+  if (!settings) return null;
+  const { service, key } = await settings.credentials('judge', accountService()?.hostedToken());
+  if (service.kind !== 'systemone') return null;
+  return { endpoint: service.endpoint, model: service.model, key, timeout: service.timeout };
 }
 
 /** 安全存储是否可用（不可用时界面提示「只能本次运行」）。 */
@@ -67,7 +120,7 @@ export async function generateText(
   } = {},
 ): Promise<string> {
   if (!settings || !queue) throw new Error('AI 服务尚未初始化。');
-  const { service, key } = await settings.credentials(purpose);
+  const { service, key } = await settings.credentials(purpose, accountService()?.hostedToken());
   const { outcome } = queue.submit({
     service,
     key,
@@ -77,13 +130,20 @@ export async function generateText(
     ...(options.onText ? { onText: options.onText } : {}),
   });
   const result = await outcome;
-  if (result.status === 'failed') throw new Error(result.error);
+  if (result.status === 'failed') {
+    if (service.id === 'hosted' && /积分不足|余额不足/.test(result.error))
+      throw new ZzError('ZZ_AI_CREDITS_REQUIRED', 'AI 积分不足，请签到或充值。');
+    if (service.id === 'hosted' && /登录/.test(result.error))
+      throw new ZzError('ZZ_AI_SIGNIN_REQUIRED', '请先邮箱登录或注册。');
+    throw new Error(result.error);
+  }
   if (result.status === 'cancelled') throw new Error('已取消。');
   return result.result.text;
 }
 
 /** 关闭队列（退出时调用，让进行中的请求 abort）。 */
 export function closeAiService(): void {
+  cancelHostedAi();
   queue?.close();
   queue = null;
   settings = null;

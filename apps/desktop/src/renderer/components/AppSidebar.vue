@@ -1,16 +1,7 @@
-<!--
-  左侧栏（UI-01 + UI-02 + UI-03）：操作条 + 文件树 + 过滤 + 底栏。
-
-  顶部只放「对当前库动手」的动作（新建、日记、收集、历史、刷新、搜索），
-  目录切换与设置沉到最底部（`SidebarFooter`）——那是低频动作，
-  和 macOS 的窗口按钮抢不到位置，放底下反而最稳。
-
-  过滤逻辑在 SidebarFilter 里，本组件只管布局与数据加载。
--->
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 
-import { useSidebarResize } from '../composables/useSidebarResize';
+import { DEFAULT_SIDEBAR_WIDTH, useSidebarResize } from '../composables/useSidebarResize';
 import { useTreeMenu } from '../composables/useTreeMenu';
 import { t } from '../i18n/zh-CN';
 import { useFilesStore } from '../stores/files';
@@ -19,7 +10,7 @@ import { useUiStore } from '../stores/ui';
 import { useVaultStore } from '../stores/vault';
 import ContextMenu from './ContextMenu.vue';
 import FileTreeNode from './FileTreeNode.vue';
-import SidebarAsk from './SidebarAsk.vue';
+import SidebarSearch from './SidebarSearch.vue';
 import SidebarFilter from './SidebarFilter.vue';
 import SidebarFooter from './SidebarFooter.vue';
 // 样式外置（见 styles/sidebar.css 顶部说明）。
@@ -31,12 +22,17 @@ const tree = useTreeStore();
 const files = useFilesStore();
 const ui = useUiStore();
 const menu = useTreeMenu();
-const resize = useSidebarResize();
+const sidebar = ref<HTMLElement | null>(null);
+const resize = useSidebarResize({
+  getWidth: () => sidebar.value?.getBoundingClientRect().width ?? ui.sidebarWidth,
+  setWidth: ui.setSidebarWidth,
+  defaultWidth: DEFAULT_SIDEBAR_WIDTH,
+  direction: 1,
+});
 
 const emit = defineEmits<{
   open: [path: string];
-  /** AI-10：侧栏顶部输入框回车，带着问题。 */
-  ask: [question: string];
+  search: [];
   import: [];
   /** ED-06：今日日记 / 快速记录 / 历史版本。 */
   daily: [];
@@ -50,6 +46,7 @@ const emit = defineEmits<{
 
 const filterInput = ref('');
 const showFilter = ref(false);
+const filterButton = ref<HTMLButtonElement | null>(null);
 
 const activePath = computed(() => vault.activePath);
 
@@ -63,6 +60,8 @@ watch(
   async (next, previous) => {
     if (next === previous) return;
     tree.reset();
+    filterInput.value = '';
+    showFilter.value = false;
     if (next) await tree.load('');
   },
 );
@@ -76,8 +75,12 @@ async function refresh(): Promise<void> {
   await tree.reload();
 }
 
-function clearFilter(): void {
-  filterInput.value = '';
+function toggleFilter(): void {
+  showFilter.value = !showFilter.value;
+  if (!showFilter.value) {
+    filterInput.value = '';
+    filterButton.value?.focus();
+  }
 }
 
 async function onMoved(payload: { from: string; toDir: string }): Promise<void> {
@@ -96,50 +99,46 @@ async function onRevealCurrent(): Promise<void> {
 
 <template>
   <aside
+    ref="sidebar"
     class="sidebar zz-sidebar"
     :style="{ width: `${ui.sidebarWidth}px` }"
     :class="{ resizing: resize.dragging.value }"
   >
-    <!-- 问笔记入口（AI-10）：没有笔记库时没有可问的东西，不显示。 -->
-    <SidebarAsk v-if="vault.hasVault" @ask="emit('ask', $event)" />
-
-    <div class="header">
-      <button class="icon-button" :title="t('treeNewNote')" @click="files.createNote('')">
-        <ZzIcon name="plus" :size="15" />
-      </button>
-      <button class="icon-button" :title="t('sidebarDaily')" @click="emit('daily')">
-        <ZzIcon name="calendar" :size="15" />
-      </button>
-      <button class="icon-button" :title="t('sidebarCapture')" @click="emit('capture')">
-        <ZzIcon name="inbox" :size="15" />
-      </button>
-      <button class="icon-button" :title="t('sidebarHistory')" @click="emit('history')">
-        <ZzIcon name="history" :size="15" />
-      </button>
-
-      <span class="spacer" />
-
-      <button class="icon-button" :title="t('commonRetry')" @click="refresh">
-        <ZzIcon name="refresh" :size="14" />
-      </button>
+    <div v-if="vault.hasVault" class="sidebar-actions">
+      <SidebarSearch @open="emit('search')" />
       <button
-        class="icon-button"
-        :title="t('search')"
-        :aria-pressed="showFilter"
-        @click="showFilter = !showFilter"
+        class="icon-button new-note"
+        :title="t('treeNewNote')"
+        @click="files.createNote('')"
       >
-        <ZzIcon name="search" :size="14" />
+        <ZzIcon name="plus" :size="16" />
+        {{ t('treeNewNote') }}
       </button>
     </div>
 
-    <SidebarFilter
-      v-if="showFilter"
-      v-model:keyword="filterInput"
-      @open="emit('open', $event)"
-      @clear="clearFilter"
-    />
+    <div class="header">
+      <h2 id="workspace-files">{{ t('workspaceFiles') }}</h2>
+      <button
+        v-if="vault.hasVault"
+        ref="filterButton"
+        class="icon-button"
+        :title="t('workspaceFilter')"
+        :aria-expanded="showFilter"
+        @click="toggleFilter"
+      >
+        <ZzIcon name="filter" :size="16" />
+      </button>
+    </div>
 
     <div class="body" @contextmenu.self="menu.openOnBlank">
+      <SidebarFilter
+        v-if="showFilter && vault.hasVault"
+        v-model:keyword="filterInput"
+        @open="emit('open', $event)"
+        @clear="filterInput = ''"
+        @close="toggleFilter"
+      />
+
       <p v-if="!vault.hasVault" class="empty">
         {{ t('sidebarNoVaultHint') }}
       </p>
@@ -149,19 +148,19 @@ async function onRevealCurrent(): Promise<void> {
       </p>
 
       <template v-else-if="!filterInput.trim()">
-        <FileTreeNode
-          v-for="entry in tree.rootEntries"
-          :key="entry.path"
-          :entry="entry"
-          :depth="0"
-          :active-path="activePath"
-          @open="emit('open', $event)"
-          @context="menu.open"
-          @moved="onMoved"
-        />
-        <p v-if="tree.rootState.loaded && tree.rootEntries.length === 0" class="empty">
-          {{ t('welcomeRecentEmpty') }}
-        </p>
+        <div v-if="tree.rootEntries.length" role="tree" aria-labelledby="workspace-files">
+          <FileTreeNode
+            v-for="entry in tree.rootEntries"
+            :key="entry.path"
+            :entry="entry"
+            :depth="0"
+            :active-path="activePath"
+            @open="emit('open', $event)"
+            @context="menu.open"
+            @moved="onMoved"
+          />
+        </div>
+        <p v-else-if="tree.rootState.loaded" class="empty">{{ t('workspaceNoFiles') }}</p>
       </template>
     </div>
 

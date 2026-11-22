@@ -1,0 +1,16 @@
+/** 快速记录小窗与设置（ED-08）。 */
+export const captureMessages = {
+  captureTitle: '快速记录',
+  captureWhere: '记到「{name}」的收集箱',
+  capturePlaceholder: '记一句，回车保存',
+  captureKeys: '回车保存 · Shift+回车换行 · Esc 放弃',
+  captureSave: '保存',
+  captureNoVault: '还没有打开笔记库。请先在主窗口打开或创建一个，再来记录。',
+  captureTooLong: '内容太长，请分成几条记录。',
+  captureFailed: '没有保存成功，请再试一次。',
+  captureSettingTitle: '快速记录',
+  captureSettingShortcut: '用 Alt+Space 在任何应用里快速记一句',
+  captureSettingHint: '记录会追加到当天的收集箱。关闭后仍可从侧栏的「快速记录」打开。',
+  captureSettingTaken:
+    '这个快捷键已被其它软件占用，没有注册成功。可以先关闭占用它的软件，再重新打开这个开关。',
+} as const;

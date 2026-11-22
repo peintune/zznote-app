@@ -50,6 +50,7 @@ describe('内置预设集合', () => {
       'writing-xiaohongshu',
       'writing-weekly',
       'qa_answer',
+      'ask_rewrite',
       'judge_evidence',
       'tag_suggest',
       'note_summary',
@@ -79,6 +80,7 @@ describe('内置预设集合', () => {
 
     // 判定必须走 judge 档（便宜模型 + 关闭 thinking）。
     expect(registry.get('judge_evidence')?.purpose).toBe('judge');
+    expect(registry.get('ask_rewrite')?.purpose).toBe('chat');
     // Tab 补全必须走 complete 档（低延迟）。
     expect(registry.get('complete')?.purpose).toBe('complete');
     // 后台整理走 organize 档。
@@ -159,7 +161,8 @@ describe('golden：编辑类关键要素', () => {
 });
 
 describe('golden：知识库类关键要素', () => {
-  it('qa_answer 带引用格式与「不要编造」的固定措辞', () => {
+  it('qa_answer v2 要求依据本轮证据，历史只用于理解指代', () => {
+    expect(registry.get('qa_answer')?.version).toBe(2);
     const messages = registry.buildMessages('qa_answer', {
       evidence: '[1] 笔记甲提到 X\n[2] 笔记乙提到 Y',
       question: 'X 是什么？',
@@ -167,9 +170,19 @@ describe('golden：知识库类关键要素', () => {
     const system = messages[0]!.content;
     expect(system).toContain('只根据提供的证据');
     expect(system).toContain('[编号]');
+    expect(system).toContain('历史只用于理解指代');
+    expect(system).toContain('本轮引用只使用本轮证据的编号');
+    expect(system).toContain('不能当作事实来源');
     // 固定措辞必须与常量一致：界面靠它识别「没找到」状态。
     expect(system).toContain(NO_EVIDENCE);
     expect(messages[1]!.content).toContain('X 是什么？');
+  });
+
+  it('ask_rewrite 只要求输出一行独立的问题', () => {
+    const messages = registry.buildMessages('ask_rewrite', { question: '那它呢？' });
+    expect(messages[0]?.content).toContain('独立问题');
+    expect(messages[0]?.content).toContain('只输出一行');
+    expect(messages[1]?.content).toContain('那它呢？');
   });
 
   it('judge_evidence 提到 bridge 角色（多跳的关键）', () => {

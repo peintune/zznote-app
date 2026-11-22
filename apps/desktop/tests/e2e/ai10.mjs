@@ -167,9 +167,9 @@ try {
   // 界面上要看得到降级提示。
   await page.keyboard.press('Meta+j');
   await page.waitForTimeout(1000);
-  const dialog = page.locator('[role="dialog"]');
-  await dialog.locator('.search input').fill('霜见协议握手为什么超时');
-  await dialog.locator('.search input').press('Enter');
+  const dialog = page.locator('.ask-sidebar');
+  await dialog.locator('.search textarea').fill('霜见协议握手为什么超时');
+  await dialog.locator('.search textarea').press('Enter');
   await page.waitForTimeout(3500);
   const hint = await dialog
     .locator('.degraded')
@@ -179,59 +179,44 @@ try {
 
   await page.screenshot({ path: '/tmp/ai10-degraded.png' });
 
-  // ---- 4. 侧栏有可见的问笔记入口（用户反馈：只有 Cmd+J，界面上看不到 AI 问答）----
-  // 先关掉上面打开的面板，回到只有侧栏的状态。
-  await page.keyboard.press('Escape');
-  await page.waitForTimeout(500);
-  check('面板已关闭', (await page.locator('[role="dialog"]').count()) === 0);
-
-  const entry = page.locator('.sidebar-ask input');
-  check('侧栏顶部有问笔记输入框', (await entry.count()) === 1);
-  check('输入框可见', await entry.isVisible());
-  const placeholder = await entry.getAttribute('placeholder');
-  check('占位文字是「问笔记…」', placeholder === '问笔记…', placeholder ?? '');
-  const hintText = await page.locator('.sidebar-ask .hint').innerText();
-  check('显示快捷键提示', hintText === '⌘J' || hintText === 'Ctrl+J', hintText);
-
-  // 空输入回车：什么也不发生。
-  await entry.focus();
-  await entry.press('Enter');
-  await page.waitForTimeout(400);
-  check('空输入回车不打开面板', (await page.locator('[role="dialog"]').count()) === 0);
-
-  // 输入问题回车：打开面板并**自动提交**，无需再按一次。
+  // ---- 4. UI-08：右上角可见入口；左侧入口回归为笔记搜索。 ----
+  await dialog.locator('.ask-header button.close').click();
+  const entry = page.getByRole('button', { name: 'AI 助手', exact: true });
+  check('右上角有可见 AI 入口', await entry.isVisible());
+  check('左侧搜索入口仍可见', await page.locator('.sidebar-search').isVisible());
   state.judgeDown = false;
   const requestsBefore = state.answerRequests.length;
-  await entry.fill('霜见协议握手为什么超时');
-  await entry.press('Enter');
-  await page.waitForSelector('[role="dialog"]', { timeout: 5000 });
-  await page.waitForSelector('[role="dialog"] .answer', { timeout: 15000 });
+  await entry.click();
+  await dialog.locator('[title="新建会话"]').click();
+  await dialog.locator('.search textarea').fill('霜见协议握手为什么超时');
+  await dialog.locator('.search textarea').press('Enter');
+  await page.waitForSelector('.ask-sidebar .reply[data-status="done"] .answer', { timeout: 15000 });
 
-  const panelTitle = await page.locator('[role="dialog"] h2').innerText();
-  check('面板标题是「问笔记」（已配置 AI）', panelTitle === '问笔记', panelTitle);
-  const panelInput = await page.locator('[role="dialog"] .search input').inputValue();
-  check('问题带进了面板输入框', panelInput === '霜见协议握手为什么超时', panelInput);
-  const answerText = await page.locator('[role="dialog"] .answer').innerText();
+  const panelTitle = await page.locator('.ask-sidebar h2').innerText();
+  check('侧栏标题采用新会话的首问', panelTitle === '霜见协议握手为什么超时', panelTitle);
+  const panelInput = await page.locator('.ask-sidebar .search textarea').inputValue();
+  check('提交后追问输入框清空', panelInput === '', panelInput);
+  const answerText = await page.locator('.ask-sidebar .answer').innerText();
   check('回答自动出现且带引用编号', answerText.includes('握手依赖冰线装置'), answerText);
-  check('有可点的引用按钮', (await page.locator('[role="dialog"] .answer .cite').count()) >= 1);
+  check('有可点的引用按钮', (await page.locator('.ask-sidebar .answer .cite').count()) >= 1);
   check(
     '确实发出了一次生成请求',
     state.answerRequests.length === requestsBefore + 1,
     `${state.answerRequests.length - requestsBefore} 次`,
   );
-  check('提交后侧栏输入框已清空', (await entry.inputValue()) === '');
+  check('提交后追问输入框已清空', (await dialog.locator('.search textarea').inputValue()) === '');
 
   await page.screenshot({ path: '/tmp/ai10-sidebar-ask.png' });
-  await page.keyboard.press('Escape');
+  await page.locator('.ask-sidebar .ask-header button.close').click();
   await page.waitForTimeout(400);
 
-  // 回归：Cmd+J 仍然能打开空白面板，不带上一次的问题，也不自动提交。
+  // 回归：Cmd+J 保留当前会话，不自动重复提交。
   const beforeShortcut = state.answerRequests.length;
   await page.keyboard.press('Meta+j');
-  await page.waitForSelector('[role="dialog"]', { timeout: 5000 });
+  await page.waitForSelector('.ask-sidebar', { timeout: 5000 });
   await page.waitForTimeout(800);
-  const shortcutInput = await page.locator('[role="dialog"] .search input').inputValue();
-  check('Cmd+J 打开的面板是空白的', shortcutInput === '', shortcutInput);
+  const shortcutInput = await page.locator('.ask-sidebar .search textarea').inputValue();
+  check('Cmd+J 恢复会话且追问输入框为空', shortcutInput === '', shortcutInput);
   check('Cmd+J 不自动提问', state.answerRequests.length === beforeShortcut);
   await page.keyboard.press('Escape');
 } finally {

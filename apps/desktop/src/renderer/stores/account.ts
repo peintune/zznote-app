@@ -40,6 +40,7 @@ async function refresh(): Promise<void> {
 
 /** 发验证码。 */
 async function requestCode(email: string): Promise<boolean> {
+  if (busy.value) return false;
   busy.value = true;
   lastError.value = '';
   try {
@@ -49,6 +50,9 @@ async function requestCode(email: string): Promise<boolean> {
       return false;
     }
     return true;
+  } catch (error) {
+    lastError.value = error instanceof Error ? error.message : '账号服务暂不可用，请稍后重试。';
+    return false;
   } finally {
     busy.value = false;
   }
@@ -56,6 +60,7 @@ async function requestCode(email: string): Promise<boolean> {
 
 /** 登录。 */
 async function login(email: string, code: string): Promise<boolean> {
+  if (busy.value) return false;
   busy.value = true;
   lastError.value = '';
   try {
@@ -66,6 +71,9 @@ async function login(email: string, code: string): Promise<boolean> {
     }
     status.value = result.data;
     return true;
+  } catch (error) {
+    lastError.value = error instanceof Error ? error.message : '账号服务暂不可用，请稍后重试。';
+    return false;
   } finally {
     busy.value = false;
   }

@@ -1,9 +1,12 @@
+import { CREDITS_CONTRACTS } from './credits-contracts';
+import { BILLING_CONTRACTS } from './billing-contracts';
 import { z } from 'zod';
 
 import { IMPORT_EXPORT_CONTRACTS } from './import-contracts';
 import { NOTES_CONTRACTS } from './notes-contracts';
 import { ACCOUNT_CONTRACTS } from './account-contracts';
 import { AI_CONTRACTS } from './ai-contracts';
+import { CONVERSATION_CONTRACTS } from './conversation-contracts';
 import { FEEDBACK_CONTRACTS } from './feedback-contracts';
 import { LEGAL_CONTRACTS } from './legal-contracts';
 import { UPDATE_CONTRACTS } from './update-contracts';
@@ -57,10 +60,13 @@ export const IpcContracts = {
   ...NOTES_CONTRACTS,
   ...TELEMETRY_CONTRACTS,
   ...ACCOUNT_CONTRACTS,
+  ...BILLING_CONTRACTS,
+  ...CREDITS_CONTRACTS,
   ...UPDATE_CONTRACTS,
   ...LEGAL_CONTRACTS,
   ...FEEDBACK_CONTRACTS,
   ...AI_CONTRACTS,
+  ...CONVERSATION_CONTRACTS,
   ...VAULT_CONTRACTS,
 
   'app.getInfo': {

@@ -189,6 +189,7 @@ export function validateEvent(event: TelemetryEvent): boolean {
       continue;
     }
 
+    if (key === 'ok' && typeof value === 'boolean') continue;
     if (typeof value !== 'string') return false;
     const limit = key === 'frames' ? MAX_FRAMES : MAX_STRING;
     if (value.length > limit) return false;

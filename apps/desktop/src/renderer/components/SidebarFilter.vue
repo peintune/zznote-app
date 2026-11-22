@@ -6,16 +6,28 @@
   上限 50 条，超出让用户收窄关键词。
 -->
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 
 import { t } from '../i18n/zh-CN';
+import { fileVisual } from '../lib/file-types';
 import { useTreeStore } from '../stores/tree';
 import ZzIcon from './ZzIcon.vue';
 
 const props = defineProps<{ keyword: string }>();
-const emit = defineEmits<{ 'update:keyword': [value: string]; open: [path: string]; clear: [] }>();
+const emit = defineEmits<{
+  'update:keyword': [value: string];
+  open: [path: string];
+  clear: [];
+  close: [];
+}>();
 
 const tree = useTreeStore();
+const input = ref<HTMLInputElement | null>(null);
+const results = computed(() =>
+  tree.filteredFiles.map((entry) => ({ ...entry, visual: fileVisual(entry.name) })),
+);
+
+onMounted(() => input.value?.focus());
 
 const value = computed({
   get: () => props.keyword,
@@ -24,27 +36,36 @@ const value = computed({
 </script>
 
 <template>
-  <div class="filter">
+  <div class="filter" @keydown.esc.stop="emit('close')">
     <ZzIcon name="search" :size="13" class="filter-icon" />
-    <input v-model="value" class="filter-input" :placeholder="t('search')" />
-    <button v-if="keyword" class="filter-clear" @click="emit('clear')">
+    <input
+      ref="input"
+      v-model="value"
+      class="filter-input"
+      :aria-label="t('workspaceFilter')"
+      :placeholder="t('workspaceFilter')"
+    />
+    <button v-if="keyword" class="filter-clear" :title="t('workspaceClearFilter')" @click="emit('clear'); input?.focus()">
       <ZzIcon name="close" :size="12" />
     </button>
   </div>
 
   <template v-if="keyword.trim()">
     <button
-      v-for="entry in tree.filteredFiles"
+      v-for="entry in results"
       :key="entry.path"
       class="filter-item"
+      :title="entry.path"
       @click="emit('open', entry.path)"
     >
-      <ZzIcon name="note" :size="13" />
-      <span class="filter-name">{{ entry.name }}</span>
-      <span class="filter-path">{{ entry.path }}</span>
+      <ZzIcon :name="entry.visual.icon" :style="{ color: `var(${entry.visual.colorVar})` }" />
+      <span class="filter-text">
+        <span class="filter-name">{{ entry.name }}</span>
+        <span v-if="entry.path !== entry.name" class="filter-path">{{ entry.path }}</span>
+      </span>
     </button>
     <p v-if="tree.filteredFiles.length === 0" class="empty">
-      {{ t('welcomeRecentEmpty') }}
+      {{ t('workspaceNoMatches') }}
     </p>
   </template>
 </template>
@@ -54,12 +75,19 @@ const value = computed({
   display: flex;
   align-items: center;
   gap: 4px;
-  margin: 0 var(--zz-space-2) var(--zz-space-1);
-  padding: 0 var(--zz-space-1);
-  height: 26px;
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  margin: 1px var(--zz-space-1) var(--zz-space-2);
+  padding: 0 var(--zz-space-2);
+  height: 32px;
   border: 1px solid var(--zz-border-default);
   border-radius: var(--zz-radius-sm);
-  background: var(--zz-bg-canvas);
+  background: var(--zz-bg-surface);
+}
+
+.filter:focus-within {
+  border-color: var(--zz-brand);
 }
 
 .filter-icon {
@@ -107,20 +135,21 @@ const value = computed({
   color: var(--zz-text-primary);
 }
 
-.filter-name {
-  flex: 0 0 auto;
-  font-size: var(--zz-font-md);
+.filter-text {
+  display: grid;
+  min-width: 0;
 }
 
+.filter-name,
 .filter-path {
-  flex: 1;
-  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.filter-path {
   font-size: var(--zz-font-xs);
   color: var(--zz-text-tertiary);
-  text-align: right;
 }
 
 .empty {

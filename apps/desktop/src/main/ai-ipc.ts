@@ -14,6 +14,12 @@ import { ask } from './ask-service';
 import { cancelAsk } from './ask-session';
 import { handleIpc } from './ipc';
 import { activeVaultRoot } from './vault-service';
+import { conversationVaultId } from './conversation-ipc';
+import {
+  conversationAsks,
+  conversationStorageRecovered,
+  conversationStorageUnavailable,
+} from './conversation-service';
 
 /**
  * 问笔记。进度事件推给**发起请求的那个窗口**，不广播：
@@ -33,13 +39,38 @@ export async function aiAsk(
     if (sender && !sender.isDestroyed()) sender.send(AI_ASK_EVENT_CHANNEL, event);
   };
 
-  const result = await ask(root, input.question, {
+  const folder = input.scope?.folder?.replace(/\/+$/, '');
+  const scope = {
+    ...(input.scope?.file ? { file: input.scope.file } : {}),
+    ...(folder ? { folder } : {}),
+    includeCode: input.scope?.includeCode ?? false,
+  };
+  const options = {
     forceSearch: input.forceSearch ?? false,
     ...(input.requestId ? { requestId: input.requestId } : {}),
-    ...(input.scope ? { scope: input.scope } : {}),
+    scope,
     emit,
-  });
-  return result as IpcOutput<'ai.ask'>;
+  };
+  if (input.conversationId) {
+    return conversationAsks().run(
+      conversationVaultId(),
+      input.conversationId,
+      input.question.trim(),
+      scope,
+      options.forceSearch || !hasAiProvider() ? 'search' : 'answer',
+      (history, onText) =>
+        ask(root, input.question, {
+          ...options,
+          history,
+          emit: (event) => {
+            if (event.type === 'text') onText(event.text);
+            emit(event);
+          },
+        }),
+    );
+  }
+  const result = await ask(root, input.question, options);
+  return { ...result, conversationId: null, messageId: null };
 }
 
 export function aiCancelAsk(input: IpcInput<'ai.cancelAsk'>): IpcOutput<'ai.cancelAsk'> {
@@ -51,6 +82,8 @@ export function aiStatus(): IpcOutput<'ai.status'> {
     configured: hasAiProvider(),
     secure: isStorageSecure(),
     error: aiSettings()?.public().error ?? '',
+    conversationStorageRecovered: conversationStorageRecovered(),
+    conversationStorageUnavailable: conversationStorageUnavailable(),
   };
 }
 

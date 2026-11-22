@@ -7,19 +7,14 @@
   对买断制工具足够（手册 10 的要求）。
 -->
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted } from 'vue';
+import SettingsWallet from './SettingsWallet.vue';
+import EmailSignIn from './EmailSignIn.vue';
 
 import { t } from '../i18n/zh-CN';
 import { useAccountStore } from '../stores/account';
 
 const account = useAccountStore();
-
-const email = ref('');
-const code = ref('');
-const codeSent = ref(false);
-// 旧激活码兑换（PLT-04）。
-const legacyCode = ref('');
-const legacyMessage = ref('');
 
 /** 购买用的 SKU（与 PLT-01 在平台侧配置的一致）。 */
 const PRO_SKU = 'pro-lifetime';
@@ -29,34 +24,6 @@ const status = computed(() => account.status.value);
 onMounted(() => {
   void account.refresh();
 });
-
-async function sendCode(): Promise<void> {
-  if (await account.requestCode(email.value)) codeSent.value = true;
-}
-
-/** 旧版激活码兑换：无需登录（机器绑定）。 */
-async function redeemLegacy(): Promise<void> {
-  legacyMessage.value = '';
-  const result = await window.zz.account.redeemLegacy({ code: legacyCode.value });
-  if (result.ok) {
-    legacyCode.value = '';
-    legacyMessage.value = result.data.reused
-      ? '这台设备已兑换过，已恢复 Pro。'
-      : result.data.pro
-        ? '兑换成功，已升级 Pro。'
-        : result.data.error;
-    await account.refresh();
-  } else {
-    legacyMessage.value = result.error.message;
-  }
-}
-
-async function login(): Promise<void> {
-  if (await account.login(email.value, code.value)) {
-    code.value = '';
-    codeSent.value = false;
-  }
-}
 
 /** 授权失效的说明（`problem` 是技术原因，要翻成人话）。 */
 const problemText = computed(() => {
@@ -80,8 +47,6 @@ const problemText = computed(() => {
 
 <template>
   <section class="account">
-    <h3>{{ t('settingsAccount') }}</h3>
-
     <p v-if="!status.available" class="notice">
       {{ t('accountUnavailable') }}
     </p>
@@ -127,72 +92,17 @@ const problemText = computed(() => {
       <p class="hint">{{ t('accountRestoreHint') }}</p>
     </template>
 
-    <!-- 未登录 -->
-    <template v-else>
-      <div class="row">
-        <label class="label" for="account-email">{{ t('accountEmail') }}</label>
-        <input
-          id="account-email"
-          v-model="email"
-          type="email"
-          autocomplete="email"
-          placeholder="you@example.com"
-        />
-        <button class="secondary" :disabled="account.busy.value || email === ''" @click="sendCode">
-          {{ t('accountSendCode') }}
-        </button>
-      </div>
+    <EmailSignIn v-else />
 
-      <div v-if="codeSent" class="row">
-        <label class="label" for="account-code">{{ t('accountCode') }}</label>
-        <input
-          id="account-code"
-          v-model="code"
-          inputmode="numeric"
-          maxlength="6"
-          placeholder="6 位数字"
-        />
-        <button class="primary" :disabled="account.busy.value || code.length !== 6" @click="login">
-          {{ t('accountLogin') }}
-        </button>
-      </div>
-
-      <p v-if="codeSent" class="hint">
-        {{ t('accountCodeSent') }}
-      </p>
-    </template>
-
-    <p v-if="account.lastError.value" class="error">
+    <p v-if="status.signedIn && account.lastError.value" class="error">
       {{ account.lastError.value }}
     </p>
 
-    <!-- 旧版激活码兑换（PLT-04）：机器绑定，登录与否都能用。 -->
-    <div class="legacy">
-      <div class="row">
-        <label class="label" for="legacy-code">我是老用户：兑换旧激活码</label>
-      </div>
-      <div class="row">
-        <input
-          id="legacy-code"
-          v-model="legacyCode"
-          type="text"
-          placeholder="旧版激活码"
-          @keyup.enter="redeemLegacy"
-        />
-        <button class="secondary" :disabled="legacyCode === ''" @click="redeemLegacy">兑换</button>
-      </div>
-      <p v-if="legacyMessage" class="notice">{{ legacyMessage }}</p>
-    </div>
+    <SettingsWallet />
   </section>
 </template>
 
 <style scoped>
-.account h3 {
-  margin: 0 0 12px;
-  font-size: 13px;
-  color: var(--zz-text);
-}
-
 .row {
   display: flex;
   align-items: center;
@@ -209,26 +119,12 @@ const problemText = computed(() => {
 
 .value {
   font-size: 12px;
-  color: var(--zz-text);
-}
-
-input {
-  flex: 1;
-  padding: 6px 10px;
-  border: 1px solid var(--zz-border);
-  border-radius: 6px;
-  background: var(--zz-bg);
-  color: var(--zz-text);
-  font-size: 12px;
-}
-
-input:focus {
-  outline: none;
-  border-color: var(--zz-accent);
+  color: var(--zz-text-primary);
 }
 
 .actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 12px;
 }
@@ -248,14 +144,14 @@ button:disabled {
 
 .primary {
   border: none;
-  background: var(--zz-accent);
-  color: #fff;
+  background: var(--zz-brand);
+  color: var(--zz-text-inverse);
 }
 
 .secondary {
-  border: 1px solid var(--zz-border);
+  border: 1px solid var(--zz-border-default);
   background: transparent;
-  color: var(--zz-text);
+  color: var(--zz-text-primary);
 }
 
 .badge {
@@ -267,8 +163,8 @@ button:disabled {
 }
 
 .badge.pro {
-  background: var(--zz-accent);
-  color: #fff;
+  background: var(--zz-brand);
+  color: var(--zz-text-inverse);
 }
 
 .notice {

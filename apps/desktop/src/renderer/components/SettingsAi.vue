@@ -15,13 +15,22 @@
   `routing` 有四个用途（chat/judge/complete/organize）。多数人只配一个，
   所以「对话」之外的三档收在「高级」里——不逼用户理解
   「为什么判定要用另一个模型」。
+
+  ## 判定服务（AI-14）
+
+  「添加判定服务（JEV）」建一个 `systemone` 类型的服务。它只能用于「证据判定」，
+  下拉框里据此过滤（`routableProviders`）。新建的 id 由 `newProviderId` 生成，
+  不再写死 `default`——那会让第二个服务覆盖第一个。
 -->
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 
 import { t } from '../i18n/zh-CN';
+import { useProviderTest } from '../composables/useProviderTest';
+import { isCreating, newDraft, routableProviders, type EditingState } from '../lib/ai-providers';
 import { errorText, unwrap } from '../lib/ipc';
 import ZzIcon from './ZzIcon.vue';
+import SettingsAiSource from './SettingsAiSource.vue';
 import SettingsAiForm, { type ProviderDraft } from './SettingsAiForm.vue';
 
 interface ProviderView extends ProviderDraft {
@@ -46,25 +55,23 @@ const saving = ref(false);
 const error = ref<string | null>(null);
 const notice = ref<string | null>(null);
 const showAdvanced = ref(false);
-/** `null` = 没在编辑；`'new'` = 新建；其它 = 编辑某个 id。 */
-const editing = ref<string | null>(null);
+/** `null` = 没在编辑；`'new'` / `'new-judge'` = 新建对话 / 判定服务；其它 = 编辑某个 id。 */
+const editing = ref<EditingState>(null);
+const probe = useProviderTest();
 
-/** 传给表单的初值（新建时是常见默认值）。 */
+/** 传给表单的初值。新建时由 `newDraft` 生成，id 保证不与已有服务重复。 */
 const draft = computed<ProviderDraft>(() => {
-  if (editing.value === null || editing.value === 'new') {
-    return {
-      id: 'default',
-      label: 'DeepSeek',
-      // 只填基础地址：`resolveEndpoint` 会补 `/v1/chat/completions`，
-      // 顺带示范「可以只填域名」。
-      endpoint: 'https://api.deepseek.com',
-      model: 'deepseek-chat',
-      stream: true,
-      timeout: 120,
-    };
+  if (editing.value === null || isCreating(editing.value)) {
+    return newDraft(
+      editing.value === 'new-judge' ? 'systemone' : 'chat',
+      providers.value.map((item) => item.id),
+      { judgeLabel: t('aiJudgeLabelDefault'), judgeModel: t('aiJudgeModelDefault') },
+    );
   }
   const existing = providers.value.find((item) => item.id === editing.value);
-  if (!existing) return { id: '', label: '', endpoint: '', model: '', stream: true, timeout: 120 };
+  if (!existing) {
+    return { id: '', label: '', endpoint: '', model: '', stream: true, timeout: 120, kind: 'chat' };
+  }
   const { hasKey, ...rest } = existing;
   void hasKey;
   return rest;
@@ -110,6 +117,7 @@ async function save(payload: {
           model: payload.provider.model.trim(),
           stream: payload.provider.stream,
           timeout: payload.provider.timeout,
+          kind: payload.provider.kind,
         },
         // 空密钥表示「不改已保存的」，不传这个字段。
         ...(payload.key.trim() === '' ? {} : { key: payload.key.trim() }),
@@ -117,6 +125,7 @@ async function save(payload: {
         revision: revision.value,
       }),
     );
+    probe.forget(payload.provider.id);
     editing.value = null;
     notice.value = t('aiSaved');
     await refresh();
@@ -132,6 +141,7 @@ async function remove(id: string): Promise<void> {
   notice.value = null;
   try {
     await unwrap(window.zz.ai.removeProvider({ id }));
+    probe.forget(id);
     await refresh();
   } catch (caught) {
     error.value = errorText(caught);
@@ -139,12 +149,16 @@ async function remove(id: string): Promise<void> {
 }
 
 async function setRouting(purpose: keyof Routing, id: string): Promise<void> {
+  if (saving.value) return;
+  saving.value = true;
   error.value = null;
   try {
     await unwrap(window.zz.ai.setRouting({ routing: { [purpose]: id } }));
     await refresh();
   } catch (caught) {
     error.value = errorText(caught);
+  } finally {
+    saving.value = false;
   }
 }
 
@@ -153,9 +167,12 @@ onMounted(refresh);
 
 <template>
   <div class="ai-settings">
-    <p class="intro">
-      {{ t('aiIntro') }}
-    </p>
+    <SettingsAiSource
+      :providers="providers"
+      :selected="routing.chat"
+      :disabled="loading || saving"
+      @change="setRouting('chat', $event)"
+    />
 
     <p v-if="!secure" class="warn">
       {{ t('aiNoSecureStorage') }}
@@ -172,16 +189,39 @@ onMounted(refresh);
       <div v-for="provider in providers" :key="provider.id" class="item">
         <div class="item-main">
           <span class="item-label">{{ provider.label }}</span>
+          <span v-if="provider.kind === 'systemone'" class="item-badge">
+            {{ t('aiBadgeJudge') }}
+          </span>
           <span class="item-model">{{ provider.model }}</span>
           <span class="item-key" :class="{ ok: provider.hasKey }">
             {{ provider.hasKey ? t('aiKeySaved') : t('aiKeyMissing') }}
           </span>
         </div>
         <div class="item-actions">
+          <button
+            v-if="provider.kind === 'systemone'"
+            :disabled="probe.testing.value !== null"
+            @click="probe.run(provider.id, t('aiTestFailed'))"
+          >
+            {{ probe.testing.value === provider.id ? t('aiTesting') : t('aiTest') }}
+          </button>
           <button @click="editing = provider.id">{{ t('aiEdit') }}</button>
           <button class="danger" @click="remove(provider.id)">{{ t('aiRemove') }}</button>
         </div>
+        <p
+          v-if="probe.results.value[provider.id]"
+          class="probe"
+          :class="{ ok: probe.results.value[provider.id]?.ok }"
+        >
+          {{ probe.results.value[provider.id]?.message }}
+          <template v-if="probe.results.value[provider.id]?.ms">
+            · {{ probe.results.value[provider.id]?.ms }} ms
+          </template>
+        </p>
       </div>
+      <p v-if="providers.some((item) => item.kind === 'systemone')" class="hint">
+        {{ t('aiTestPrivacy') }}
+      </p>
     </div>
     <p v-else-if="!loading" class="empty">
       {{ t('aiEmpty') }}
@@ -197,10 +237,16 @@ onMounted(refresh);
       @cancel="editing = null"
     />
 
-    <button v-else class="add" @click="editing = 'new'">
-      <ZzIcon name="plus" :size="12" />
-      {{ t('aiAdd') }}
-    </button>
+    <div v-else class="add-row">
+      <button class="add" @click="editing = 'new'">
+        <ZzIcon name="plus" :size="12" />
+        {{ t('aiAdd') }}
+      </button>
+      <button class="add" @click="editing = 'new-judge'">
+        <ZzIcon name="plus" :size="12" />
+        {{ t('aiAddJudge') }}
+      </button>
+    </div>
 
     <template v-if="providers.length > 0">
       <button class="advanced-toggle" @click="showAdvanced = !showAdvanced">
@@ -218,7 +264,11 @@ onMounted(refresh);
             @change="setRouting(purpose, ($event.target as HTMLSelectElement).value)"
           >
             <option value="">{{ t('aiPurposeFollowChat') }}</option>
-            <option v-for="provider in providers" :key="provider.id" :value="provider.id">
+            <option
+              v-for="provider in routableProviders(providers, purpose)"
+              :key="provider.id"
+              :value="provider.id"
+            >
               {{ provider.label }}
             </option>
           </select>

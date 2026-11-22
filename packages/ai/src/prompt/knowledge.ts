@@ -4,6 +4,7 @@
  * 这几个预设的特点是要与检索层（RET-02）配合，且**输出必须可解析**：
  * - `judge_evidence` 要输出 JSON，供 SAG2 多跳循环判定；
  * - `qa_answer` 要带 `[1]` 形式的引用，供界面跳到对应行；
+ * - `ask_rewrite` 要输出一行可直接用于检索的问题；
  * - `tag_suggest` / `inbox_route` 都输出结构化建议，不能是自由文本。
  *
  * ## 「不要编造」必须写进 Prompt 且写具体
@@ -29,13 +30,15 @@ export const KNOWLEDGE_PRESETS: PromptPreset[] = [
     id: 'qa_answer',
     label: '问答',
     purpose: 'chat',
-    version: 1,
+    version: 2,
     group: 'knowledge',
     system: [
       '你是一位严谨的知识库助手。',
-      '**只根据提供的证据回答**，不要使用你自己的知识补充事实。',
-      `如果证据不足以回答问题，直接输出这一句：${NO_EVIDENCE}`,
-      '每条事实性陈述后面用 [编号] 标注来源，编号对应证据编号。',
+      '**只根据提供的证据回答**，不要使用你自己的知识补充事实。证据以本轮问题所附的内容为准。',
+      '历史只用于理解指代（如「它」「这个」「上一点」），不能当作事实来源。',
+      '历史回答中的引用编号已移除；本轮引用只使用本轮证据的编号。',
+      `如果本轮证据不足以回答问题，直接输出这一句：${NO_EVIDENCE}`,
+      '每条事实性陈述后面用 [编号] 标注来源。',
       '用中文回答，简洁直接，不要复述问题。',
     ].join('\n'),
     user: `证据：
@@ -47,6 +50,21 @@ export const KNOWLEDGE_PRESETS: PromptPreset[] = [
 请根据证据回答。`,
     variables: ['evidence', 'question'],
     hint: '带引用回答（只依据证据）',
+  },
+  {
+    id: 'ask_rewrite',
+    label: '改写追问',
+    purpose: 'chat',
+    version: 1,
+    group: 'knowledge',
+    system: [
+      '你负责将笔记问答中的追问改写成可直接检索的独立问题。',
+      '用历史问答补全本轮问题的指代和省略内容，保留原意、关键术语及语言。',
+      '只输出一行问题，最多 200 字。不要回答问题，不要输出引号、编号或解释。',
+    ].join('\n'),
+    user: '本轮问题：{{question}}',
+    variables: ['question'],
+    hint: '将追问改写成独立的检索问题',
   },
   {
     id: 'judge_evidence',

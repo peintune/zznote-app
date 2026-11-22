@@ -36,18 +36,17 @@ export function useNotes(deps: NotesDeps) {
   }
 
   /**
-   * 快速记录：追加到收集箱并打开它。
+   * 快速记录：唤出快速记录小窗。
    *
-   * 用 `window.prompt` 而不是自绘弹层：这是「随手记一句」的场景，
-   * 原生输入框是零延迟的；做成弹层反而多一次动画。
+   * 不能用 `window.prompt`：Electron 不支持（调用会抛 `prompt() is not supported`，
+   * 侧栏这个按钮因此一直是坏的，直到 ED-08 才发现——E2E 当时直接调 IPC，没点过按钮）。
+   * 改成与全局快捷键同一个小窗，两个入口行为一致。
+   *
+   * 记完之后**不再自动打开收集箱笔记**：小窗保存后立刻收起，用户要看就去文件树。
+   * 之前的「记完跳过去」在 prompt 方案里是顺手，在小窗里会打断正在做的事。
    */
   async function capture(): Promise<void> {
-    const text = window.prompt('记录一条想法（会追加到收集箱）：');
-    if (!text || text.trim() === '') return;
-    const result = await window.zz.capture.append({ text }).catch(() => null);
-    if (!result || !result.ok) return;
-    await deps.refresh();
-    deps.open(result.data.relPath);
+    await window.zz.capture.open({}).catch(() => null);
   }
 
   /**

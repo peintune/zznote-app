@@ -1,3 +1,5 @@
+import { PlatformCreditsSchema } from '@zznote/shared';
+import { parseBillingCatalog, parseLedger, parseWallet } from './billing';
 import type { UpdateInfo, UpdatePlatform } from './update';
 
 /**
@@ -101,6 +103,28 @@ export class PlatformClient {
     };
   }
 
+  async credits(claim = false) {
+    const raw = await this.call(
+      claim ? '/credits/checkin' : '/credits',
+      {},
+      claim ? 'POST' : 'GET',
+    );
+    const result = PlatformCreditsSchema.safeParse(raw);
+    if (!result.success) throw new PlatformError('invalid_response', '积分数据异常，请稍后刷新。');
+    return result.data;
+  }
+
+  /** PLT-06：公共商品目录与鉴权后的钱包/明细。 */
+  async billingCatalog() {
+    return parseBillingCatalog(await this.call('/catalog', {}, 'GET'));
+  }
+  async wallet() {
+    return parseWallet(await this.call('/account', {}, 'GET'));
+  }
+  async ledger() {
+    return parseLedger(await this.call('/ledger', {}, 'GET'));
+  }
+
   /** 查余额（`/account` 快照的 wallet 部分）。 */
   async balance(): Promise<Balance> {
     const data = await this.call<{ wallet?: { availableMicros?: unknown } }>('/account', {}, 'GET');
@@ -115,30 +139,6 @@ export class PlatformClient {
   /** 退出登录（吊销服务端会话）。 */
   async logout(): Promise<void> {
     await this.call('/auth/logout', {});
-  }
-
-  /**
-   * 旧版激活码兑换（PLT-04）。
-   *
-   * 输入是**明文激活码**——哈希在主进程算（sha256('zznote:'+code)），
-   * 不把「客户端会算什么哈希」暴露给renderer。返回与服务端 restore 同形：
-   * 复用兑换则 `{reused: true}`（无 license），新兑换带 license。
-   */
-  async redeemLegacy(input: { machineId: string; code: string }): Promise<{
-    reused: boolean;
-    license?: { payload: string; signature: string };
-  }> {
-    if (!/^[a-f0-9]{64}$/.test(input.machineId)) {
-      throw new PlatformError('invalid_machine', '设备标识无效。');
-    }
-    const code = input.code.trim();
-    if (code === '' || code.length > 200) {
-      throw new PlatformError('invalid_code', '请输入有效的激活码。');
-    }
-    // 哈希口径与 runjam_web 的 import-legacy-codes.mjs / platform_legacy_redeem 一致。
-    const { createHash } = await import('node:crypto');
-    const codeHash = createHash('sha256').update(`zznote:${code}`).digest('hex');
-    return this.call('/legacy/redeem', { machineId: input.machineId, codeHash });
   }
 
   /** 下单，返回收银台地址（由 `payment-url` 校验，这里不重复）。 */
@@ -242,14 +242,25 @@ export class PlatformClient {
     if (input.requestId === '') {
       throw new PlatformError('invalid_request', '缺少反馈标识。');
     }
-    const data = await this.call<{ id?: unknown }>('/feedback', {
-      installation_id: input.installationId,
-      request_id: input.requestId,
-      type: input.type,
-      content,
-      ...(input.email !== undefined && input.email !== '' ? { email: input.email } : {}),
-    });
-    return { id: typeof data.id === 'string' ? data.id : '' };
+    const data = await this.call<{ id?: unknown; ok?: unknown } | null>(
+      '/feedback',
+      {
+        installation_id: input.installationId,
+        request_id: input.requestId,
+        type: input.type,
+        content,
+        ...(input.email !== undefined && input.email !== '' ? { email: input.email } : {}),
+      },
+      'POST',
+      201,
+    );
+    if (
+      data?.ok !== true ||
+      typeof data.id !== 'string' ||
+      !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(data.id)
+    )
+      throw new PlatformError('invalid_response', '反馈尚未确认保存，请稍后重试。');
+    return { id: data.id };
   }
 
   /** 底层请求（默认 POST；`/account` 快照是 GET，见 runjam_web handler 的路由）。 */
@@ -257,6 +268,7 @@ export class PlatformClient {
     path: string,
     body: unknown,
     method: 'POST' | 'GET' = 'POST',
+    expectedStatus?: number,
   ): Promise<T> {
     const url = `${this.config.baseUrl.replace(/\/+$/, '')}/${this.config.product}${path}`;
 
@@ -264,6 +276,8 @@ export class PlatformClient {
     try {
       response = await this.fetchImpl(url, {
         method,
+        redirect: 'error',
+        signal: AbortSignal.timeout(15_000),
         // GET 不带 body（服务端对 GET 的 body 直接忽略，带上反而不规范）。
         ...(method === 'POST' ? { body: JSON.stringify(body) } : {}),
         headers: {
@@ -283,6 +297,9 @@ export class PlatformClient {
         status: response.status,
       });
     }
+
+    if (expectedStatus && response.status !== expectedStatus)
+      throw new PlatformError('invalid_response', '反馈尚未确认保存，请稍后重试。');
 
     try {
       return (await response.json()) as T;
@@ -311,7 +328,7 @@ function statusCode(status: number): string {
 /** HTTP 状态 → 用户可读的话。 */
 function httpMessage(status: number): string {
   if (status === 401 || status === 403) return '登录已过期，请重新登录。';
-  if (status === 404) return '服务接口不存在，请更新应用。';
+  if (status === 404) return '知周在线服务尚未开放，请稍后重试。';
   if (status === 429) return '操作太频繁，请稍后再试。';
   if (status >= 500) return '服务器暂时不可用，请稍后重试。';
   return '请求失败，请稍后重试。';

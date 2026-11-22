@@ -9,7 +9,7 @@ import { onActiveVaultChanged } from './index-service';
 import { readDoc } from './doc-service';
 import { handleIpc, type IpcHandler } from './ipc';
 import { maybeSnapshot } from './notes-service';
-import { activeVault, activeVaultRoot, persistVaults, vaultRegistry } from './vault-service';
+import { activeVault, activeVaultRoot, updateVaults, vaultRegistry } from './vault-service';
 
 /** 笔记库变化后让索引服务换到新的激活库（IDX-01 接线）。 */
 function notifyIndexService(): void {
@@ -28,32 +28,31 @@ export const vaultHandlers: Partial<Record<IpcChannel, IpcHandler>> = {
 
   'vault.open': (raw) =>
     handleIpc('vault.open', raw, async (input) => {
-      const state = await vaultRegistry().open(input.root);
-      await persistVaults();
+      const state = await updateVaults((draft) => draft.open(input.root));
       notifyIndexService();
       return state;
     }),
 
   'vault.create': (raw) =>
     handleIpc('vault.create', raw, async (input) => {
-      const state = await vaultRegistry().create(input.root, input.name);
-      await persistVaults();
+      const state = await updateVaults((draft) => draft.create(input.root, input.name));
       notifyIndexService();
       return state;
     }),
 
   'vault.close': (raw) =>
     handleIpc('vault.close', raw, async (input) => {
-      vaultRegistry().close(input.id);
-      await persistVaults();
+      const vaults = await updateVaults((draft) => {
+        draft.close(input.id);
+        return draft.list();
+      });
       notifyIndexService();
-      return { vaults: vaultRegistry().list() };
+      return { vaults };
     }),
 
   'vault.use': (raw) =>
     handleIpc('vault.use', raw, async (input) => {
-      const state = vaultRegistry().use(input.id);
-      await persistVaults();
+      const state = await updateVaults((draft) => draft.use(input.id));
       notifyIndexService();
       return state;
     }),

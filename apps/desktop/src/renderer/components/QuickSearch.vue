@@ -9,18 +9,16 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue';
 
 import { useQuickSearch } from '../composables/useQuickSearch';
 import { t } from '../i18n/zh-CN';
-import { useVaultStore } from '../stores/vault';
 import SearchResults from './SearchResults.vue';
 import ZzIcon from './ZzIcon.vue';
 
 const props = defineProps<{ initialMode: 'files' | 'full' }>();
-const emit = defineEmits<{ close: [] }>();
+const emit = defineEmits<{ close: []; open: [path: string] }>();
 
-const vault = useVaultStore();
 const input = ref<HTMLInputElement | null>(null);
 
 const search = useQuickSearch((path) => {
-  vault.openTab(path);
+  emit('open', path);
   emit('close');
 });
 

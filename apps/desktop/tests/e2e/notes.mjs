@@ -10,8 +10,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { launchApp, seedNote } from './harness.mjs';
+import { accountFixture } from './account-fixture.mjs';
 
-const { page, vault, close } = await launchApp({
+const { app, page, vault, close } = await launchApp({
   prefix: 'zznote-notes-e2e-',
   seed: (root) => {
     seedNote(
@@ -24,6 +25,7 @@ const { page, vault, close } = await launchApp({
   },
 });
 
+const platform = await accountFixture(app);
 try {
   // 18. 模板列表与变量替换。
   const templates = await page.evaluate(() => globalThis.zz.template.list({}));
@@ -122,6 +124,12 @@ try {
   assert.equal(preview.ok, true, 'history.read 应成功');
   assert.ok(preview.data.content.includes('第一版正文'), '快照应是保存前的内容');
 
+  const unsigned = await page.evaluate(
+    (at) => globalThis.zz.history.restore({ relPath: '笔记.md', at }),
+    at,
+  );
+  assert.equal(unsigned.error.code, 'ZZ_ACCOUNT_SIGNIN_REQUIRED');
+  await platform.login(page);
   const restored = await page.evaluate(
     (timestamp) => globalThis.zz.history.restore({ relPath: '笔记.md', at: timestamp }),
     at,
@@ -154,4 +162,5 @@ try {
   console.log('[e2e] ED-06 端到端验收通过');
 } finally {
   await close();
+  await platform.close();
 }

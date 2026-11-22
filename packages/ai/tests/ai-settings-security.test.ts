@@ -65,11 +65,12 @@ describe('密钥只进不出', () => {
     expect(serialized).not.toContain('enc:');
     expect(pub.providers[0]?.hasKey).toBe(true);
 
-    // 字段清单固定，多一个就是泄露面。
+    // 字段清单固定，多一个就是泄露面。`kind`（AI-14）是服务协议，不涉及密钥。
     expect(Object.keys(pub.providers[0] ?? {}).sort()).toEqual([
       'endpoint',
       'hasKey',
       'id',
+      'kind',
       'label',
       'model',
       'stream',

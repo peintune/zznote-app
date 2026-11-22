@@ -238,6 +238,29 @@ describe('队列行为', () => {
     expect(telemetry.status().queued).toBe(1);
   });
 
+  it('失败批次重试期间队列溢出仍保持批次内容与幂等键不变', async () => {
+    const batches: TelemetryBatch[] = [];
+    const telemetry = new Telemetry({
+      store: memoryStore(),
+      appVersion: 'test',
+      enabled: true,
+      schedule: () => 1,
+      cancel: () => undefined,
+      sender: async (batch) => {
+        batches.push(batch);
+        throw new Error('lost ack');
+      },
+    });
+    telemetry.record('app_start', { cold_start_ms: 1 });
+    await telemetry.flush();
+    for (let i = 0; i < MAX_QUEUE + 20; i++)
+      telemetry.record('app_start', { cold_start_ms: i + 2 });
+    expect(telemetry.status().queued).toBe(MAX_QUEUE);
+    await telemetry.flush();
+    expect(batches[1]).toEqual(batches[0]);
+    telemetry.close();
+  });
+
   it('批大小受 MAX_BATCH 限制', async () => {
     const store = memoryStore();
     const recorder = recordingSender();
@@ -285,6 +308,30 @@ describe('从磁盘恢复', () => {
     expect(telemetry.status().queued).toBe(1);
   });
 
+  it('恢复合法事件时重建白名单，不能把磁盘额外私有字段上传', async () => {
+    const recorder = recordingSender();
+    const telemetry = new Telemetry({
+      store: memoryStore({
+        installationId: 'id',
+        queue: [
+          {
+            name: 'app_start',
+            props: { cold_start_ms: 1, query: 'private query', path: '/private/note' },
+            time: new Date().toISOString(),
+          },
+        ] as unknown as TelemetryEvent[],
+      }),
+      sender: recorder.sender,
+      appVersion: 'test',
+      enabled: true,
+      schedule: () => 1,
+      cancel: () => undefined,
+    });
+    await telemetry.flush();
+    expect(recorder.batches[0]?.events[0]?.props).toEqual({ cold_start_ms: 1 });
+    telemetry.close();
+  });
+
   it('安装 UUID 被沿用（不每次生成新的）', () => {
     const store = memoryStore({ installationId: 'stable-id', queue: [] });
     const telemetry = new Telemetry({
@@ -316,4 +363,12 @@ describe('文件存储', () => {
     store.save({ installationId: 'id-1', queue: [] });
     expect(store.load()).toEqual({ installationId: 'id-1', queue: [] });
   });
+});
+
+it('AI 与 MCP 的布尔成功标记可以通过白名单校验', () => {
+  for (const name of ['ai_action', 'mcp_tool'] as const) {
+    expect(validateEvent(sanitizeEvent(name, { ok: true })!)).toBe(true);
+    expect(validateEvent(sanitizeEvent(name, { ok: false })!)).toBe(true);
+    expect(validateEvent(sanitizeEvent(name, { ok: { private: 'content' } })!)).toBe(false);
+  }
 });

@@ -1,10 +1,3 @@
-<!--
-  侧栏底栏（UI-03）：目录选择 + 更多操作。
-
-  位置参考旧版 zznote 的左下角：左边是「收起侧栏」，中间是当前目录（点开可
-  换目录/看已打开的目录），右边是更多。目录切换放底部而不是顶部，是因为
-  顶栏和 macOS 的窗口按钮抢位置，而底部这一行永远稳定可点。
--->
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 
@@ -74,8 +67,7 @@ const moreItems: PopMenuItem[] = [
   { key: 'capture', label: t('sidebarCapture'), icon: 'inbox' },
   { key: 'history', label: t('sidebarHistory'), icon: 'history' },
   { key: 'divider-a', label: '', divider: true },
-  { key: 'refresh', label: t('commonRetry'), icon: 'refresh' },
-  { key: 'settings', label: t('settingsTitle'), icon: 'settings' },
+  { key: 'refresh', label: t('workspaceRefresh'), icon: 'refresh' },
 ];
 
 function onVaultSelect(key: string): void {
@@ -112,8 +104,6 @@ function onMoreSelect(key: string): void {
       return emit('history');
     case 'refresh':
       return emit('refresh');
-    case 'settings':
-      return emit('settings');
     default:
       return;
   }
@@ -123,17 +113,17 @@ function onMoreSelect(key: string): void {
 <template>
   <footer class="footer">
     <button class="icon-button" :title="t('sidebarCollapse')" @click="emit('collapse')">
-      <ZzIcon name="panel-collapse" :size="14" />
+      <ZzIcon name="sidebar" :size="18" />
     </button>
 
     <div class="picker">
       <button
         class="vault-button"
-        :class="{ active: open === 'vault' }"
+        :aria-expanded="open === 'vault'"
         :title="vault.current?.root ?? t('sidebarNoVaultHint')"
         @click="open = open === 'vault' ? null : 'vault'"
       >
-        <ZzIcon :name="copied ? 'check' : 'folder'" :size="13" class="vault-icon" />
+        <ZzIcon :name="copied ? 'check' : 'folder'" :size="18" class="vault-icon" />
         <span class="vault-name">{{ copied ? t('sidebarPathCopied') : vaultName }}</span>
         <ZzIcon name="chevron-down" :size="11" class="vault-caret" />
       </button>
@@ -150,11 +140,11 @@ function onMoreSelect(key: string): void {
     <div class="more-wrap">
       <button
         class="icon-button"
-        :class="{ active: open === 'more' }"
+        :aria-expanded="open === 'more'"
         :title="t('sidebarMore')"
         @click="open = open === 'more' ? null : 'more'"
       >
-        <ZzIcon name="more" :size="14" />
+        <ZzIcon name="more" :size="18" />
       </button>
 
       <PopMenu
@@ -165,27 +155,32 @@ function onMoreSelect(key: string): void {
         @close="open = null"
       />
     </div>
+    <button
+      class="icon-button settings-button"
+      :title="t('settingsTitle')"
+      @click="emit('settings')"
+    >
+      <ZzIcon name="settings" :size="18" />
+      <span>{{ t('settingsTitle') }}</span>
+    </button>
   </footer>
 </template>
 
 <style scoped>
 .footer {
+  container: sidebar-footer / inline-size;
   flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 2px;
-  /*
-    与编辑器状态栏共用 token：两条底栏在同一水平线上，高度不一致会让
-    各自的上边框错位，看起来像两条断开的线。
-  */
   height: var(--zz-statusbar-height);
-  padding: 0 var(--zz-space-2) 0 var(--zz-space-1);
+  padding: 0 var(--zz-space-2);
   border-top: 1px solid var(--zz-border-subtle);
 }
 
 .icon-button {
-  width: 24px;
-  height: 24px;
+  width: 34px;
+  height: 34px;
   flex: 0 0 auto;
   display: grid;
   place-items: center;
@@ -194,9 +189,29 @@ function onMoreSelect(key: string): void {
 }
 
 .icon-button:hover,
-.icon-button.active {
+.icon-button[aria-expanded='true'] {
   background: var(--zz-bg-hover);
   color: var(--zz-text-primary);
+}
+
+.settings-button span {
+  display: none;
+}
+
+@container sidebar-footer (min-width: 210px) {
+  .settings-button {
+    width: auto;
+    display: flex;
+    align-items: center;
+    gap: var(--zz-space-1);
+    padding-inline: var(--zz-space-1);
+    font-size: var(--zz-font-sm);
+    white-space: nowrap;
+  }
+
+  .settings-button span {
+    display: inline;
+  }
 }
 
 /* 目录按钮和它的弹出层要共用定位上下文 */
@@ -212,19 +227,20 @@ function onMoreSelect(key: string): void {
 
 .vault-button {
   width: 100%;
-  height: 24px;
+  height: 34px;
   display: flex;
   align-items: center;
-  gap: 5px;
-  padding: 0 4px;
+  gap: 6px;
+  padding: 0 var(--zz-space-1);
   border-radius: var(--zz-radius-sm);
   color: var(--zz-text-secondary);
-  font-size: var(--zz-font-sm);
+  font-size: var(--zz-font-md);
+  font-weight: 500;
   text-align: left;
 }
 
 .vault-button:hover,
-.vault-button.active {
+.vault-button[aria-expanded='true'] {
   background: var(--zz-bg-hover);
   color: var(--zz-text-primary);
 }

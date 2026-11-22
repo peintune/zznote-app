@@ -1,3 +1,4 @@
+import { PLATFORM_BASE } from './platform-config';
 /**
  * 账号服务的启动接线（PLT-03）。
  *
@@ -29,7 +30,6 @@ import { AccountService } from './account-service';
 import { installAccount } from './account-state';
 
 /** 平台基地址（发布时由 `config.release.json` 覆盖）。 */
-const PLATFORM_BASE = 'https://supabase-proxy.runjam.app/functions/v1/platform';
 
 /** 授权文件名。 */
 const LICENSE_FILE = 'device-pro.json';
@@ -109,7 +109,7 @@ export function startAccountService(): AccountService {
       if (!secure.isEncryptionAvailable()) return null;
       try {
         const encrypted = readFileSync(sessionPath);
-        const plain = secure.decryptString(encrypted);
+        const plain = secure.decryptString(Buffer.from(encrypted.toString('utf8'), 'base64'));
         const parsed = JSON.parse(plain) as Session;
         memorySession = parsed;
         return parsed;

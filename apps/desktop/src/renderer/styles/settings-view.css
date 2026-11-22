@@ -1,0 +1,133 @@
+.settings {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--zz-bg-canvas);
+}
+
+.nav {
+  flex: 0 0 clamp(156px, 20vw, 224px);
+  display: flex;
+  flex-direction: column;
+  gap: var(--zz-space-1);
+  padding: var(--zz-space-4);
+  overflow-y: auto;
+}
+
+.back,
+.nav-item {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--zz-space-2);
+  min-height: 36px;
+  padding: 0 var(--zz-space-3);
+  border-radius: var(--zz-radius-md);
+  color: var(--zz-text-secondary);
+  text-align: left;
+}
+
+.back {
+  width: fit-content;
+  min-height: 30px;
+  padding-inline: var(--zz-space-2);
+}
+
+.back:hover,
+.nav-item:hover {
+  background: var(--zz-bg-hover);
+  color: var(--zz-text-primary);
+}
+
+.nav-title {
+  margin: var(--zz-space-4) var(--zz-space-3) var(--zz-space-2);
+  font-size: var(--zz-font-xl);
+  font-weight: 600;
+}
+
+.nav-item.active {
+  background: var(--zz-bg-selected);
+  color: var(--zz-brand);
+  font-weight: 600;
+}
+
+.content {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  border-left: 1px solid var(--zz-border-subtle);
+  background: var(--zz-bg-surface);
+}
+
+.page {
+  max-width: 952px;
+  margin-inline: auto;
+  padding: clamp(24px, 4vw, 56px) clamp(20px, 4vw, 60px) 48px;
+}
+
+.page-header {
+  margin-bottom: var(--zz-space-6);
+  padding-bottom: var(--zz-space-5);
+  border-bottom: 1px solid var(--zz-border-subtle);
+}
+
+.page-header h1 {
+  margin: 0 0 var(--zz-space-1);
+  font-size: var(--zz-font-2xl);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.page-header p,
+.note {
+  margin: 0;
+  max-width: 64ch;
+  color: var(--zz-text-secondary);
+  font-size: var(--zz-font-md);
+}
+
+.section + .section {
+  margin-top: var(--zz-space-6);
+  padding-top: var(--zz-space-5);
+  border-top: 1px solid var(--zz-border-subtle);
+}
+
+.section h2 {
+  margin: 0 0 var(--zz-space-3);
+  font-size: var(--zz-font-lg);
+  font-weight: 600;
+}
+
+.meta {
+  display: grid;
+  grid-template-columns: minmax(7em, max-content) minmax(0, 1fr);
+  gap: var(--zz-space-2) var(--zz-space-4);
+  margin: 0;
+}
+
+.meta dt,
+.diagnostics {
+  color: var(--zz-text-secondary);
+}
+
+.meta dd {
+  margin: 0;
+  color: var(--zz-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.diagnostics {
+  margin-top: var(--zz-space-3);
+  font-size: var(--zz-font-sm);
+}
+
+.diagnostics summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.diagnostics .meta,
+.note {
+  margin-top: var(--zz-space-2);
+}

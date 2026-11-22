@@ -27,6 +27,31 @@ afterEach(() => {
 });
 
 describe('推送', () => {
+  it('累计候选超过32条时仍推送后续跳的文件，并保留累计总数', () => {
+    const session = beginAsk('recent-files', emit);
+    session.retrieval({
+      phase: 'candidate',
+      hop: 0,
+      paths: Array.from({ length: 40 }, (_, i) => `旧${i}.md`),
+    });
+    session.retrieval({ phase: 'candidate', hop: 1, paths: ['后续扩展.md'] });
+    expect(events.at(-1)).toMatchObject({ paths: ['后续扩展.md'], total: 41, hop: 1 });
+    session.finish();
+  });
+  it('文件进度去重且最多携带32条，保留实际总数，取消后不再推', () => {
+    const session = beginAsk('files', emit);
+    const paths = Array.from({ length: 40 }, (_, i) => `笔记${i}.md`);
+    session.retrieval({ phase: 'candidate', hop: 0, paths: [...paths, paths[0]!] });
+    session.retrieval({ phase: 'selected', hop: 1, paths: ['笔记2.md'] });
+    expect(events[0]).toMatchObject({ type: 'retrieval', total: 40 });
+    const first = events[0];
+    expect(first?.type === 'retrieval' && first.paths.length).toBe(32);
+    expect(events[1]).toMatchObject({ phase: 'selected', paths: ['笔记2.md'], total: 1 });
+    cancelAsk('files');
+    session.retrieval({ phase: 'candidate', hop: 2, paths: ['迟到.md'] });
+    expect(events).toHaveLength(2);
+    session.finish();
+  });
   it('阶段与文字都带 requestId', () => {
     const session = beginAsk('r1', emit);
     session.stage('retrieve');
@@ -68,6 +93,16 @@ describe('推送', () => {
 });
 
 describe('取消', () => {
+  it('拒绝同名的进行中请求，旧请求仍可取消', () => {
+    const first = beginAsk('duplicate-request', emit);
+    try {
+      expect(() => beginAsk('duplicate-request', emit)).toThrow();
+      expect(cancelAsk('duplicate-request')).toBe(true);
+      expect(first.signal.aborted).toBe(true);
+    } finally {
+      first.finish();
+    }
+  });
   it('cancelAsk 触发 signal，并返回 found', () => {
     const session = beginAsk('c1', emit);
     expect(session.signal.aborted).toBe(false);
@@ -113,6 +148,17 @@ describe('取消', () => {
 });
 
 describe('阶段耗时', () => {
+  it('追问改写的模型等待不算作本地检索', async () => {
+    const session = beginAsk('rewrite-timing', emit);
+    await session.trackRewrite(async () => {
+      vi.advanceTimersByTime(800);
+    });
+    vi.advanceTimersByTime(25);
+    const timings = session.finish();
+    expect(timings.totalMs).toBe(825);
+    expect(timings.retrieveMs).toBe(25);
+    expect(timings.judgeCalls).toBe(0);
+  });
   it('本地检索、判定、生成分开记录，检索耗时不含等模型的时间', async () => {
     const session = beginAsk('t1', emit);
     session.stage('retrieve');

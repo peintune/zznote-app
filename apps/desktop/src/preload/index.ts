@@ -1,5 +1,6 @@
 import {
   AI_ASK_EVENT_CHANNEL,
+  CAPTURE_SHOWN_CHANNEL,
   AiAskEventSchema,
   IPC_CHANNELS,
   ZZ_ERROR_CODES,
@@ -73,6 +74,16 @@ const bridge: ZzBridge = {
   },
   capture: {
     append: (input) => invoke('capture.append', input),
+    state: (input) => invoke('capture.state', input),
+    open: (input) => invoke('capture.open', input),
+    hide: (input) => invoke('capture.hide', input),
+    getPrefs: (input) => invoke('capture.getPrefs', input),
+    setPrefs: (input) => invoke('capture.setPrefs', input),
+    onShown: (listener) => {
+      const handler = (): void => listener();
+      ipcRenderer.on(CAPTURE_SHOWN_CHANNEL, handler);
+      return () => ipcRenderer.removeListener(CAPTURE_SHOWN_CHANNEL, handler);
+    },
   },
   history: {
     list: (input) => invoke('history.list', input),
@@ -80,13 +91,17 @@ const bridge: ZzBridge = {
     restore: (input) => invoke('history.restore', input),
   },
   account: {
+    credits: (input) => invoke('account.credits', input),
+    checkIn: (input) => invoke('account.checkIn', input),
+    catalog: (input) => invoke('account.catalog', input),
+    wallet: (input) => invoke('account.wallet', input),
+    ledger: (input) => invoke('account.ledger', input),
     status: (input) => invoke('account.status', input),
     requestCode: (input) => invoke('account.requestCode', input),
     login: (input) => invoke('account.login', input),
     logout: (input) => invoke('account.logout', input),
     refresh: (input) => invoke('account.refresh', input),
     balance: (input) => invoke('account.balance', input),
-    redeemLegacy: (input) => invoke('account.redeemLegacy', input),
     createOrder: (input) => invoke('account.createOrder', input),
   },
   feedback: {
@@ -118,6 +133,14 @@ const bridge: ZzBridge = {
   },
   // AI-08：问笔记。两档模式由 mode 字段区分，界面不能混淆。
   ai: {
+    conversation: {
+      list: (input) => invoke('ai.conversation.list', input),
+      get: (input) => invoke('ai.conversation.get', input),
+      create: (input) => invoke('ai.conversation.create', input),
+      rename: (input) => invoke('ai.conversation.rename', input),
+      delete: (input) => invoke('ai.conversation.delete', input),
+      clear: (input) => invoke('ai.conversation.clear', input),
+    },
     ask: (input) => invoke('ai.ask', input),
     cancelAsk: (input) => invoke('ai.cancelAsk', input),
     onAskProgress: (listener) => {
@@ -134,6 +157,7 @@ const bridge: ZzBridge = {
     getSettings: (input) => invoke('ai.getSettings', input),
     saveProvider: (input) => invoke('ai.saveProvider', input),
     removeProvider: (input) => invoke('ai.removeProvider', input),
+    testProvider: (input) => invoke('ai.testProvider', input),
     setRouting: (input) => invoke('ai.setRouting', input),
   },
 };

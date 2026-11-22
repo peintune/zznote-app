@@ -17,6 +17,7 @@ import { NO_EVIDENCE, PromptRegistry } from '../prompt';
 import type { ChatMessage } from '../types';
 
 import type { CitationSource } from './citations';
+import { prepareAskHistory, type AskHistoryTurn } from './history';
 
 /*
  * 本包按依赖方向规则只依赖 `shared`，所以不能 import `@zznote/retrieval`。
@@ -57,6 +58,10 @@ export interface AskDeps {
   /** 生成回答（注入便于测试）。 */
   generate: (messages: ChatMessage[]) => Promise<string>;
   registry?: PromptRegistry;
+  /** 按时间顺序排列的已完成问答，用于理解本轮问题。 */
+  history?: readonly AskHistoryTurn[];
+  /** 独立问题，用于检索；生成仍使用用户的原问题。 */
+  retrievalQuestion?: string;
   /** 最多把几条证据送给模型（默认 8，手册 08 的 `finalTop`）。 */
   maxEvidence?: number;
   /** 每条证据截断字符数。 */
@@ -77,13 +82,7 @@ export interface AskResult {
   degraded: boolean;
 }
 
-/**
- * 跑一次问答。
- *
- * 注意**不做多轮**：多轮需要把历史消息拼进 messages，但那属于会话层
- * （AI-05 的对话记录存储）。本函数保持「一问一答」的纯粹性，
- * 多轮由调用方把历史整理进 `question` 或扩展本函数的 `history` 参数。
- */
+/** 检索本轮证据并生成回答，历史仅用于理解对话上下文。 */
 export async function askNotes(question: string, deps: AskDeps): Promise<AskResult> {
   const registry = deps.registry ?? new PromptRegistry();
   const maxEvidence = deps.maxEvidence ?? 8;
@@ -101,7 +100,9 @@ export async function askNotes(question: string, deps: AskDeps): Promise<AskResu
   }
 
   // ── 1. 检索 ──
-  const { evidence, trace } = await deps.retriever.retrieve(trimmed);
+  const { evidence, trace } = await deps.retriever.retrieve(
+    deps.retrievalQuestion?.trim() || trimmed,
+  );
   const picked = evidence.slice(0, maxEvidence);
 
   // ── 2. 没有证据：不走生成 ──
@@ -124,6 +125,7 @@ export async function askNotes(question: string, deps: AskDeps): Promise<AskResu
     evidence: renderEvidence(picked, sources, evidenceChars),
     question: trimmed,
   });
+  if (deps.history) messages.splice(-1, 0, ...prepareAskHistory(deps.history));
 
   const answer = (await deps.generate(messages)).trim();
   const noEvidence = answer === '' || answer.includes(NO_EVIDENCE);

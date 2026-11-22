@@ -7,8 +7,11 @@
 
 import { z } from 'zod';
 
+/** 服务协议（AI-14）：`chat` 是 OpenAI 兼容聊天接口，`systemone` 是 JEV 判定接口。 */
+export const ProviderKindSchema = z.enum(['chat', 'systemone']);
+
 /** 一次提问里各阶段的耗时（毫秒）。没发生的阶段为 null。 */
-const AskTimingsSchema = z
+export const AskTimingsSchema = z
   .object({
     /** 整次提问。 */
     totalMs: z.number().int().nonnegative(),
@@ -40,12 +43,14 @@ const ScopePath = z
   .refine(
     (value) =>
       !value.startsWith('/') &&
+      !/^[A-Za-z]:/.test(value) &&
+      !value.includes('\u0000') &&
       !value.includes('\\') &&
       !value.split('/').some((segment) => segment === '..'),
     '范围路径必须是笔记库内的相对路径',
   );
 
-const AskScopeSchema = z
+export const AskScopeSchema = z
   .object({
     /** 只问这一篇（当前笔记）。 */
     file: ScopePath.min(1).optional(),
@@ -71,7 +76,7 @@ export const AI_CONTRACTS = {
     channel: 'ai.ask',
     input: z
       .object({
-        question: z.string().min(1).max(2000),
+        question: z.string().trim().min(1).max(2000),
         /** 强制只检索、不生成（用户手动切换）。 */
         forceSearch: z.boolean().optional(),
         /**
@@ -82,6 +87,8 @@ export const AI_CONTRACTS = {
         requestId: z.string().min(1).max(64).optional(),
         /** 问答范围（AI-12）。缺省 = 整个库、只看文档类。 */
         scope: AskScopeSchema.optional(),
+        /** 主进程生成的会话 id；不接受 renderer 提供历史。 */
+        conversationId: z.uuid().optional(),
       })
       .strict(),
     output: z
@@ -118,6 +125,9 @@ export const AI_CONTRACTS = {
         degraded: z.boolean(),
         /** 各阶段耗时（AI-11）：让「慢在哪」可见。 */
         timings: AskTimingsSchema,
+        conversationId: z.uuid().nullable(),
+        messageId: z.number().int().positive().nullable(),
+        rewritten: z.string().nullable(),
       })
       .strict(),
   },
@@ -141,6 +151,8 @@ export const AI_CONTRACTS = {
         configured: z.boolean(),
         secure: z.boolean(),
         error: z.string(),
+        conversationStorageRecovered: z.boolean().optional(),
+        conversationStorageUnavailable: z.boolean().optional(),
       })
       .strict(),
   },
@@ -166,6 +178,7 @@ export const AI_CONTRACTS = {
               model: z.string(),
               stream: z.boolean(),
               timeout: z.number().int(),
+              kind: ProviderKindSchema,
               /** 是否已存过密钥（**不含密钥本身**）。 */
               hasKey: z.boolean(),
             })
@@ -197,6 +210,8 @@ export const AI_CONTRACTS = {
             model: z.string().min(1).max(200),
             stream: z.boolean(),
             timeout: z.number().int().min(30).max(600),
+            /** 缺省 = `chat`。已有服务不能改类型。 */
+            kind: ProviderKindSchema.optional(),
           })
           .strict(),
         /** 新密钥。**只进不出**，空串表示不改。 */
@@ -209,6 +224,26 @@ export const AI_CONTRACTS = {
       })
       .strict(),
     output: z.object({ revision: z.number().int() }).strict(),
+  },
+  /*
+    连接测试（AI-14）。
+
+    只测**已保存**的判定服务（按 id，不收 endpoint/key）：地址与密钥只在主进程里取，
+    renderer 不能借这个通道把任意地址和一个密钥配成一对发出去。
+    发出去的是两条写死的合成文本，不含用户的笔记。
+  */
+  'ai.testProvider': {
+    channel: 'ai.testProvider',
+    input: z.object({ id: z.string().min(1).max(64) }).strict(),
+    output: z
+      .object({
+        ok: z.boolean(),
+        /** 成功时是两条合成样例的分数；失败时是脱敏后的原因。 */
+        message: z.string(),
+        /** 耗时（毫秒）。 */
+        ms: z.number().int().nonnegative(),
+      })
+      .strict(),
   },
   'ai.removeProvider': {
     channel: 'ai.removeProvider',
@@ -239,12 +274,22 @@ export const AI_CONTRACTS = {
  * 不进 `IpcContracts`：那张表的每一项都是「请求 → 响应」，启动时会逐项检查是否有处理器。
  * 事件是单向的，渲染进程只能订阅、不能发送，所以单独声明。
  *
- * 只推**文字增量的累计全文**，不推检索片段、不推路径：事件走的是与普通 IPC 同一条
- * 受信通道，但把载荷收到最小，出了问题（日志、错误上报）能带出去的东西也最少。
+ * 推累计全文与阶段；UI-08 按用户要求增加有上限的库内文件名进度。
+ * 仅发请求窗口，不带证据正文，不记录到日志或遥测。
  */
 export const AI_ASK_EVENT_CHANNEL = 'ai.askProgress' as const;
 
 export const AiAskEventSchema = z.discriminatedUnion('type', [
+  z
+    .object({
+      type: z.literal('retrieval'),
+      requestId: z.string().min(1).max(64),
+      phase: z.enum(['candidate', 'selected']),
+      hop: z.number().int().nonnegative(),
+      paths: z.array(ScopePath.min(1)).max(32),
+      total: z.number().int().nonnegative(),
+    })
+    .strict(),
   /** 回答的累计全文（不是增量）。丢一个事件不会让文字残缺。 */
   z
     .object({

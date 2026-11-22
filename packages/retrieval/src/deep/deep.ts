@@ -58,6 +58,8 @@ export interface DeepOptions {
   scope?: SearchScope;
   /** 进度回调（界面展示「检索过程」用）。 */
   onHop?: (hop: TraceHop, evidence: Evidence[]) => void;
+  /** 真实候选与当前选用集合，不含正文，供宿主推送本地 UI。 */
+  onProgress?: (event: { phase: 'candidate' | 'selected'; hop: number; paths: string[] }) => void;
 }
 
 /** 深度检索结果。 */
@@ -80,6 +82,7 @@ export class DeepRetriever {
 
   /** 检索。`judge` 抛错时**降级**为一跳纯词法扩展（手册 08 的降级要求）。 */
   async retrieve(question: string, options: DeepOptions = {}): Promise<DeepResult> {
+    options.signal?.throwIfAborted();
     const budget = { ...DEFAULT_BUDGET, ...options.budget };
     const ablations = { ...DEFAULT_ABLATIONS, ...options.ablations };
     const startedAt = Date.now();
@@ -192,7 +195,20 @@ export class DeepRetriever {
     //
     // 未判定的段落 `score === null`，排序时按「BM25 归一化后 × 0.6」折算，
     // 保证「被判定的高分段落」仍排在前面，但未判定的不会被直接丢弃（兜底）。
-    return { evidence: finalize([...pending.values()], budget.finalTop), trace };
+    const evidence = finalize([...pending.values()], budget.finalTop);
+    options.signal?.throwIfAborted();
+    // 图谱查询可能在预算裁剪前收集更多实际命中；报告整个终排池，不改排序。
+    options.onProgress?.({
+      phase: 'candidate',
+      hop: trace.hops.at(-1)?.hop ?? 0,
+      paths: [...new Set([...pending.values()].map((item) => item.path))],
+    });
+    options.onProgress?.({
+      phase: 'selected',
+      hop: trace.hops.at(-1)?.hop ?? 0,
+      paths: [...new Set(evidence.map((item) => item.path))],
+    });
+    return { evidence, trace };
   }
 
   /**
@@ -219,6 +235,12 @@ export class DeepRetriever {
     judged: { sufficient: boolean; missing: string };
     hopTrace: TraceHop;
   }> {
+    input.options.signal?.throwIfAborted();
+    input.options.onProgress?.({
+      phase: 'candidate',
+      hop: input.hop,
+      paths: [...new Set(input.candidates.map((item) => item.path))],
+    });
     const judged = await judgeBatch({
       judge: this.judge,
       question: input.question,

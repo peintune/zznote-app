@@ -54,6 +54,14 @@ export class VaultRegistry {
     };
   }
 
+  /** 候选更新副本：保留离线库和身份，不重复执行启动时的磁盘筛选。 */
+  fork(): VaultRegistry {
+    const draft = new VaultRegistry(this.options);
+    for (const [id, entry] of this.entries) draft.entries.set(id, entry);
+    draft.activeId = this.activeId;
+    return draft;
+  }
+
   list(): VaultState[] {
     return [...this.entries.values()].map(({ descriptor }) => ({
       ...descriptor,

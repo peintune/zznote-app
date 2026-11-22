@@ -5,6 +5,7 @@
 */
 
 .editor {
+  container: note-editor / inline-size;
   flex: 1;
   min-width: 0;
   display: flex;
@@ -18,5 +19,6 @@
   min-height: 0;
   display: flex;
   position: relative;
+  background: var(--zz-bg-canvas);
   overflow: hidden;
 }

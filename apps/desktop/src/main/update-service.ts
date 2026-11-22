@@ -1,3 +1,4 @@
+import { PLATFORM_BASE } from './platform-config';
 /**
  * 更新检查服务（REL-02）。
  *
@@ -24,7 +25,6 @@ import {
 } from '@zznote/platform';
 
 /** 平台基地址（与账号服务一致）。 */
-const PLATFORM_BASE = 'https://supabase-proxy.runjam.app/functions/v1/platform';
 
 /** 启动后首次检查的延迟。 */
 const FIRST_DELAY_MS = 30_000;

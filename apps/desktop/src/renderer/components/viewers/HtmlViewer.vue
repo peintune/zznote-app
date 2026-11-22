@@ -98,7 +98,7 @@ watch(
 
     <textarea
       v-if="view === 'source'"
-      class="source"
+      class="source resize-none"
       spellcheck="false"
       :readonly="!editable"
       :value="content"

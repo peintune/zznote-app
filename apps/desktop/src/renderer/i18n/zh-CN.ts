@@ -1,19 +1,26 @@
 /**
  * 界面文案（AGENTS.md 硬性规则 15：禁止在组件里硬编码字符串）。
  *
- * UI-01 扩展为完整的外壳文案表：布局、欢迎页、设置、主题、标签页、面板。
- * 这是纯数据模块，主进程（托盘菜单）与 renderer 都引用它。
- *
- * 新增文案的规矩：先在这里加 key，再用 `t('key')` 取；组件里不出现中文字面量。
  */
 
+import { creditsMessages } from './zh-CN-credits';
+import { captureMessages } from './zh-CN-capture';
+import { walletMessages } from './zh-CN-wallet';
+import { aiJudgeMessages } from './zh-CN-ai';
 import { askProgressMessages } from './zh-CN-ask';
+import { conversationMessages } from './zh-CN-conv';
+import { workspaceMessages } from './zh-CN-workspace';
 import { editorElementMessages } from './zh-CN-editor';
 
 export const zhCN = {
+  ...captureMessages,
+  ...walletMessages,
+  ...creditsMessages,
+  ...workspaceMessages,
   ...editorElementMessages,
   ...askProgressMessages,
-  // 应用与托盘
+  ...conversationMessages,
+  ...aiJudgeMessages,
   appName: '知周AI笔记',
   welcomeTitle: '知周AI笔记',
   welcomeHint: '本地优先的 Markdown 笔记应用',
@@ -52,10 +59,9 @@ export const zhCN = {
 
   // AI 设置（AI-09）
   settingsAi: 'AI 服务',
-  aiIntro:
-    '配置一个 OpenAI 兼容的服务，就可以让「问笔记」给出带引用的回答。没有配置时它只做检索，一样能用。',
+  aiIntro: '选择内置 AI 或配置自己的模型。内置 AI 需要邮箱登录，并使用积分生成带出处的回答。',
   aiNoSecureStorage: '系统安全存储不可用，密钥只能保存在本次运行的内存里，重启后需要重新输入。',
-  aiEmpty: '还没有配置 AI 服务。',
+  aiEmpty: '还没有配置自备服务，邮箱登录后可直接使用内置 AI。',
   aiLabel: '名称',
   aiLabelHint: '给自己看的名字，比如 DeepSeek',
   aiEndpoint: '接口地址',
@@ -91,13 +97,11 @@ export const zhCN = {
   askClose: '关闭',
   askPlaceholder: '问点什么，比如「上次那个方案是怎么定的」',
   askSubmit: '提问',
-  askThinking: '思考中',
-  askThinkingHint: '正在检索并生成回答…',
   askSearchingHint: '正在检索…',
   askIdle: '按 Enter 提问。回答会标注出处，点编号可跳到对应笔记。',
   askIdleSearchOnly: '按 Enter 检索。会列出包含相关内容的段落，点标题可跳到那篇笔记。',
   askNoAiHint:
-    '还没有配置 AI 服务，所以这里只做检索：把相关段落找出来给你读。配置后可得到带引用的回答。',
+    '邮箱登录后可使用内置 AI 获得带出处的回答，也可配置自己的大模型。当前可以先检索笔记。',
   askSearchOnlyHint: '找到 {count} 段相关内容。这不是 AI 回答，是原文片段。',
   askNoEvidence: '笔记里没有找到相关内容。换个说法试试，或者先写下相关笔记。',
   askDegraded: '本次为快速检索（判定模型不可用），结果可能不完整。',
@@ -105,8 +109,6 @@ export const zhCN = {
   askTraceHop: '第 {hop} 跳：{terms}',
   askTraceCount: '候选 {candidates} · 新增 {added}',
   askShortcut: '问笔记',
-  askSidebarPlaceholder: '问笔记…',
-  askSidebarTitle: '在笔记里提问或查找（{shortcut}）',
 
   // 相关笔记（AI-07）
   panelRelated: '相关',
@@ -164,7 +166,7 @@ export const zhCN = {
   settingsLanguage: '界面语言',
   settingsLanguageZhCN: '简体中文',
   settingsSidebarWidth: '侧栏宽度',
-  settingsRightPanel: '显示右侧面板',
+  settingsRightPanel: '显示笔记详情',
   settingsAppVersion: '版本',
   settingsElectronVersion: 'Electron',
   settingsNodeVersion: 'Node',
@@ -174,7 +176,7 @@ export const zhCN = {
   // 右侧面板
   panelOutline: '大纲',
   panelProps: '属性',
-  panelBacklinks: '反链',
+  panelBacklinks: '引用',
   panelTags: '标签',
   panelOutlineEmpty: '当前笔记没有标题',
   panelPropsEmpty: '暂无属性',
@@ -256,7 +258,6 @@ export const zhCN = {
   historyKeepHint: '免费版保留最近 3 份；恢复前会把当前内容也存一份',
 
   // 快速记录（ED-06）
-  capturePrompt: '记录一条想法（会追加到收集箱）：',
 
   // 编辑器区
   editorLoading: '正在读取笔记…',

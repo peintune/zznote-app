@@ -1,3 +1,4 @@
+import { PLATFORM_BASE } from './platform-config';
 /**
  * 反馈提交服务（REL-04）。
  *
@@ -23,7 +24,6 @@ import {
 import { cachedInstallationId } from './installation-id';
 
 /** 平台基地址（与账号服务一致）。 */
-const PLATFORM_BASE = 'https://supabase-proxy.runjam.app/functions/v1/platform';
 
 /** 提交输入。 */
 export interface FeedbackInput {

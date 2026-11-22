@@ -1,35 +1,94 @@
-<!--
-  顶部标题栏（UI-01 / UI-04）。
-
-  用户反馈两点：
-  1. 左上角的侧栏开关被 macOS 的红黄绿压住；
-  2. 右上角的设置按钮用不上（设置已经移进侧栏底部的「更多」里）。
-
-  所以这一条**只用于拖动窗口**，不放开关、不放目录名、不放设置。
-  窗口身份由 macOS 自己的窗口标题承担（`BrowserWindow.title` 已是应用名），
-  应用内不再重复一遍——顶栏塞目录名只会让两处信息打架。
-
-  侧栏开关改成**悬浮在左下角的按钮**（`AppShell.vue` 的 `.sidebar-fab`）：
-  侧栏收起时它出现在侧栏本该出现的位置，点一下原地展开，比顶栏一个图标更好找。
-
-  macOS 安全区：`titleBarStyle: 'hidden'` 下红黄绿固定在左上角
-  （trafficLightPosition 16,16），否则 38px 的高度里什么都放不下。
--->
+<script setup lang="ts">
+import { t } from '../i18n/zh-CN';
+import ZzIcon from './ZzIcon.vue';
+defineProps<{ askOpen: boolean }>();
+const emit = defineEmits<{ ask: [] }>();
+</script>
 <template>
-  <header class="titlebar zz-drag" />
+  <header class="titlebar zz-drag">
+    <div class="brand" aria-hidden="true">
+      <span class="brand-mark"><i /><i /></span>{{ t('workspaceBrand') }}
+    </div>
+    <button
+      class="ai-toggle zz-no-drag"
+      type="button"
+      :aria-label="t('workspaceAssistant')"
+      :title="`${t('workspaceAssistant')} (⌘/Ctrl+J)`"
+      :aria-expanded="askOpen"
+      aria-controls="assistant-sidebar"
+      @click="emit('ask')"
+    >
+      <ZzIcon name="sparkles" :size="21" />
+    </button>
+  </header>
 </template>
-
 <style scoped>
 .titlebar {
   height: var(--zz-titlebar-height);
   flex: 0 0 auto;
-  /*
-    比标签栏深一档（canvas vs surface）：两者都是 38/36px 的窄条，同色会连成
-    一整块，用户根本看不出「上面这条是窗口栏」。
-  */
-  background: var(--zz-bg-surface);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 calc(14px + var(--zz-window-controls-width)) 0
+    max(18px, calc(var(--zz-traffic-light-width) + 12px));
+  background: var(--zz-bg-canvas);
   border-bottom: 1px solid var(--zz-border-subtle);
-  /* 双击标题栏 = 缩放窗口，是 macOS 的标准行为 */
   user-select: none;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--zz-brand);
+  font-family: var(--zz-font-heading);
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+.brand-mark {
+  display: block;
+  position: relative;
+  width: 22px;
+  height: 24px;
+}
+.brand-mark i {
+  position: absolute;
+  width: 14px;
+  height: 13px;
+  transform: skew(-22deg);
+  background: var(--zz-brand);
+}
+.brand-mark i:first-child {
+  left: 1px;
+  top: 3px;
+  opacity: 0.45;
+}
+.brand-mark i:last-child {
+  left: 7px;
+  top: 9px;
+}
+.ai-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--zz-border-default);
+  border-radius: 50%;
+  background: var(--zz-bg-surface);
+  color: var(--zz-brand);
+  font-size: var(--zz-font-sm);
+  font-weight: 600;
+}
+.ai-toggle:hover,
+.ai-toggle[aria-expanded='true'] {
+  border-color: var(--zz-brand);
+  background: var(--zz-bg-selected);
+}
+.ai-toggle:focus-visible {
+  outline: 2px solid var(--zz-brand);
+  outline-offset: 3px;
 }
 </style>

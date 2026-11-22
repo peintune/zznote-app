@@ -51,7 +51,7 @@ export interface Citation {
  * **不匹配** `[文字]`（Markdown 链接文本）与 `[^1]`（脚注语法）——
  * 前者会把正常文字误判成引用，后者是另一种语义。
  */
-const CITATION_PATTERN = /\[(\d+(?:\s*[,、–-]\s*\d+)*)\]/g;
+export const CITATION_PATTERN = /\[(\d+(?:\s*[,、–-]\s*\d+)*)\]/g;
 
 /** 解析一小段编号列表（`1,2` / `1-3`）成编号数组。 */
 export function parseIndexList(text: string): number[] {

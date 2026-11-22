@@ -7,20 +7,27 @@
  */
 
 import { defineStore } from 'pinia';
-import { computed, ref, watch } from 'vue';
+import { computed, onScopeDispose, ref, watch } from 'vue';
+import { COLOR_THEMES, readAppearance, type ColorTheme, type ThemeMode } from '../lib/color-themes';
 
-export type ThemeMode = 'light' | 'dark' | 'system';
+export type { ThemeMode } from '../lib/color-themes';
 /** 编辑器视图模式（ED-02）。 */
 export type EditorMode = 'wysiwyg' | 'source' | 'split';
 
 const STORAGE_KEY = 'zznote.ui';
+export const DEFAULT_ASK_WIDTH = 380;
+const MIN_ASK_WIDTH = 320;
+const MAX_ASK_WIDTH = 640;
 
 interface PersistedUi {
   theme?: ThemeMode;
+  colorTheme?: ColorTheme;
   editorMode?: EditorMode;
   sidebarVisible?: boolean;
   panelVisible?: boolean;
   sidebarWidth?: number;
+  askVisible?: boolean;
+  askWidth?: number;
 }
 
 /** 读取本地偏好；解析失败时用默认值，不让坏数据阻塞启动。 */
@@ -44,11 +51,28 @@ function systemPrefersDark(): boolean {
 export const useUiStore = defineStore('ui', () => {
   const persisted = loadPersisted();
 
-  const theme = ref<ThemeMode>(persisted.theme ?? 'system');
+  const appearance = readAppearance(persisted);
+  const theme = ref<ThemeMode>(appearance.theme);
+  const colorTheme = ref<ColorTheme>(appearance.colorTheme);
   const editorMode = ref<EditorMode>(persisted.editorMode ?? 'wysiwyg');
   const sidebarVisible = ref(persisted.sidebarVisible ?? true);
   const panelVisible = ref(persisted.panelVisible ?? false);
   const sidebarWidth = ref(clampWidth(persisted.sidebarWidth ?? 260));
+
+  const askVisible = ref(persisted.askVisible === true);
+  const askWidth = ref(clampAskWidth(persisted.askWidth ?? DEFAULT_ASK_WIDTH));
+  const viewportWidth = ref(window.innerWidth);
+  const askWidthLimit = computed(() =>
+    Math.min(MAX_ASK_WIDTH, Math.floor(viewportWidth.value / 2)),
+  );
+  const renderedAskWidth = computed(() => Math.min(askWidth.value, askWidthLimit.value));
+
+  function updateViewport(): void {
+    viewportWidth.value = window.innerWidth;
+  }
+
+  window.addEventListener('resize', updateViewport);
+  onScopeDispose(() => window.removeEventListener('resize', updateViewport));
 
   /** 系统深色偏好，跟随变化。 */
   const systemDark = ref(systemPrefersDark());
@@ -60,6 +84,7 @@ export const useUiStore = defineStore('ui', () => {
     };
     // Safari/旧 Chromium 只有 addListener，两个都挂上不冲突。
     query.addEventListener?.('change', onChange);
+    onScopeDispose(() => query.removeEventListener?.('change', onChange));
   }
 
   /** 实际生效的明暗。 */
@@ -70,21 +95,38 @@ export const useUiStore = defineStore('ui', () => {
   /** 把主题写到根元素，CSS token 立即生效。 */
   function applyTheme(): void {
     document.documentElement.dataset.theme = resolvedTheme.value;
+    document.documentElement.dataset.colorTheme = colorTheme.value;
   }
 
   // 任一偏好变化都落盘，并同步 DOM。
   watch(
-    [theme, editorMode, sidebarVisible, panelVisible, sidebarWidth],
+    [
+      theme,
+      colorTheme,
+      editorMode,
+      sidebarVisible,
+      panelVisible,
+      sidebarWidth,
+      askVisible,
+      askWidth,
+    ],
     () => {
       applyTheme();
       const payload: PersistedUi = {
         theme: theme.value,
+        colorTheme: colorTheme.value,
         editorMode: editorMode.value,
         sidebarVisible: sidebarVisible.value,
         panelVisible: panelVisible.value,
         sidebarWidth: sidebarWidth.value,
+        askVisible: askVisible.value,
+        askWidth: askWidth.value,
       };
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      } catch {
+        // 存储受限时仍保留本次内存偏好，不让外观设置阻止工作台启动。
+      }
     },
     { immediate: true },
   );
@@ -93,6 +135,13 @@ export const useUiStore = defineStore('ui', () => {
 
   function setTheme(value: ThemeMode): void {
     theme.value = value;
+  }
+
+  function setColorTheme(value: ColorTheme): void {
+    const choice = COLOR_THEMES.find((item) => item.id === value);
+    if (!choice) return;
+    colorTheme.value = choice.id;
+    theme.value = choice.mode;
   }
 
   function toggleSidebar(): void {
@@ -107,17 +156,29 @@ export const useUiStore = defineStore('ui', () => {
     sidebarWidth.value = clampWidth(value);
   }
 
+  function setAskWidth(value: number): void {
+    askWidth.value = clampAskWidth(Math.min(value, askWidthLimit.value));
+  }
+
   return {
     theme,
+    colorTheme,
     editorMode,
     resolvedTheme,
     sidebarVisible,
     panelVisible,
     sidebarWidth,
+    askVisible,
+    askWidth,
+    askWidthLimit,
+    renderedAskWidth,
+    viewportWidth,
     setTheme,
+    setColorTheme,
     toggleSidebar,
     togglePanel,
     setSidebarWidth,
+    setAskWidth,
   };
 });
 
@@ -125,4 +186,9 @@ export const useUiStore = defineStore('ui', () => {
 function clampWidth(value: number): number {
   if (!Number.isFinite(value)) return 260;
   return Math.min(400, Math.max(180, Math.round(value)));
+}
+
+function clampAskWidth(value: number): number {
+  if (!Number.isFinite(value)) return DEFAULT_ASK_WIDTH;
+  return Math.min(MAX_ASK_WIDTH, Math.max(MIN_ASK_WIDTH, Math.round(value)));
 }

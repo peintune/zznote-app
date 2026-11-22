@@ -14,6 +14,8 @@
  * 用户会觉得「说了关还在写盘」。所以这里只有开启时才落盘。
  */
 
+import { cachedInstallationId } from './installation-id';
+import { telemetryTransport } from './telemetry-transport';
 import { randomUUID } from 'node:crypto';
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -24,7 +26,6 @@ import {
   sanitizeStack,
   sizeBucket,
   type PlatformConfig,
-  type TelemetryBatch,
   type TelemetryEvents,
   type TelemetryEventName,
 } from '@zznote/platform';
@@ -82,13 +83,27 @@ export function createTelemetry(options: {
     },
   );
 
+  let id = '';
   const telemetry = new Telemetry({
+    installationId: () => cachedInstallationId(options.userDataDir),
     store,
     appVersion: options.appVersion,
     enabled: options.initialEnabled === true,
-    sender: buildSender(options),
+    sender: options.platformConfig
+      ? telemetryTransport({
+          config: options.platformConfig,
+          installationId: () => id,
+          platform: options.platform ?? process.platform,
+          arch: options.arch ?? process.arch,
+          osVersion: options.osVersion ?? '',
+          fetchImpl: options.fetchImpl,
+        })
+      : async () => {
+          throw new Error('Platform unavailable');
+        },
   });
 
+  id = telemetry.status().installationId;
   return {
     telemetry,
     track: (name, props) => telemetry.record(name, props),
@@ -100,45 +115,11 @@ export function createTelemetry(options: {
         frames: sanitizeStack(error instanceof Error ? error.stack : String(error)),
       });
     },
-    setEnabled: (enabled) => telemetry.setEnabled(enabled),
+    setEnabled: (enabled) => {
+      telemetry.setEnabled(enabled);
+      id = telemetry.status().installationId;
+    },
     status: () => telemetry.status(),
-  };
-}
-
-/**
- * 构造发送器。
- *
- * 没有 `platformConfig` 时返回一个**只丢弃**的发送器：
- * 环境未配置（开发/离线）时不该让队列无限增长，也不该报错。
- */
-function buildSender(options: {
-  appVersion: string;
-  platformConfig?: PlatformConfig;
-  fetchImpl?: (url: string, init: RequestInit) => Promise<Response>;
-}): (batch: TelemetryBatch) => Promise<void> {
-  const config = options.platformConfig;
-  if (!config) {
-    // 未配置上报地址：直接成功并丢弃（`Telemetry` 会把它从队列移除）。
-    return async () => undefined;
-  }
-
-  const fetchImpl = options.fetchImpl ?? ((url, init) => fetch(url, init));
-  const url = `${config.baseUrl.replace(/\/+$/, '')}/${config.product}/telemetry`;
-
-  return async (batch) => {
-    const response = await fetchImpl(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-App-Version': options.appVersion,
-        ...(config.token ? { Authorization: `Bearer ${config.token}` } : {}),
-      },
-      body: JSON.stringify(batch),
-    });
-    // 4xx 说明请求本身有问题（重试也没用），当作成功丢掉；5xx 才重试。
-    if (!response.ok && response.status >= 500) {
-      throw new Error(`telemetry ${response.status}`);
-    }
   };
 }
 

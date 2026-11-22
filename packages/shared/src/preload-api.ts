@@ -61,6 +61,11 @@ export interface ZzBridge {
     batch(input: IpcInput<'export.batch'>): Promise<IpcResult<IpcOutput<'export.batch'>>>;
   };
   account: {
+    credits(input: IpcInput<'account.credits'>): Promise<IpcResult<IpcOutput<'account.credits'>>>;
+    checkIn(input: IpcInput<'account.checkIn'>): Promise<IpcResult<IpcOutput<'account.checkIn'>>>;
+    catalog(input: IpcInput<'account.catalog'>): Promise<IpcResult<IpcOutput<'account.catalog'>>>;
+    wallet(input: IpcInput<'account.wallet'>): Promise<IpcResult<IpcOutput<'account.wallet'>>>;
+    ledger(input: IpcInput<'account.ledger'>): Promise<IpcResult<IpcOutput<'account.ledger'>>>;
     status(input: IpcInput<'account.status'>): Promise<IpcResult<IpcOutput<'account.status'>>>;
     requestCode(
       input: IpcInput<'account.requestCode'>,
@@ -69,9 +74,6 @@ export interface ZzBridge {
     logout(input: IpcInput<'account.logout'>): Promise<IpcResult<IpcOutput<'account.logout'>>>;
     refresh(input: IpcInput<'account.refresh'>): Promise<IpcResult<IpcOutput<'account.refresh'>>>;
     balance(input: IpcInput<'account.balance'>): Promise<IpcResult<IpcOutput<'account.balance'>>>;
-    redeemLegacy(
-      input: IpcInput<'account.redeemLegacy'>,
-    ): Promise<IpcResult<IpcOutput<'account.redeemLegacy'>>>;
     createOrder(
       input: IpcInput<'account.createOrder'>,
     ): Promise<IpcResult<IpcOutput<'account.createOrder'>>>;
@@ -102,6 +104,17 @@ export interface ZzBridge {
   };
   capture: {
     append(input: IpcInput<'capture.append'>): Promise<IpcResult<IpcOutput<'capture.append'>>>;
+    state(input: IpcInput<'capture.state'>): Promise<IpcResult<IpcOutput<'capture.state'>>>;
+    open(input: IpcInput<'capture.open'>): Promise<IpcResult<IpcOutput<'capture.open'>>>;
+    hide(input: IpcInput<'capture.hide'>): Promise<IpcResult<IpcOutput<'capture.hide'>>>;
+    getPrefs(
+      input: IpcInput<'capture.getPrefs'>,
+    ): Promise<IpcResult<IpcOutput<'capture.getPrefs'>>>;
+    setPrefs(
+      input: IpcInput<'capture.setPrefs'>,
+    ): Promise<IpcResult<IpcOutput<'capture.setPrefs'>>>;
+    /** 小窗每次被唤出时通知它：清空输入并聚焦。返回取消订阅函数。 */
+    onShown(listener: () => void): () => void;
   };
   history: {
     list(input: IpcInput<'history.list'>): Promise<IpcResult<IpcOutput<'history.list'>>>;
@@ -126,6 +139,26 @@ export interface ZzBridge {
   };
   /** AI-08：问笔记。 */
   ai: {
+    conversation: {
+      list(
+        input: IpcInput<'ai.conversation.list'>,
+      ): Promise<IpcResult<IpcOutput<'ai.conversation.list'>>>;
+      get(
+        input: IpcInput<'ai.conversation.get'>,
+      ): Promise<IpcResult<IpcOutput<'ai.conversation.get'>>>;
+      create(
+        input: IpcInput<'ai.conversation.create'>,
+      ): Promise<IpcResult<IpcOutput<'ai.conversation.create'>>>;
+      rename(
+        input: IpcInput<'ai.conversation.rename'>,
+      ): Promise<IpcResult<IpcOutput<'ai.conversation.rename'>>>;
+      delete(
+        input: IpcInput<'ai.conversation.delete'>,
+      ): Promise<IpcResult<IpcOutput<'ai.conversation.delete'>>>;
+      clear(
+        input: IpcInput<'ai.conversation.clear'>,
+      ): Promise<IpcResult<IpcOutput<'ai.conversation.clear'>>>;
+    };
     ask(input: IpcInput<'ai.ask'>): Promise<IpcResult<IpcOutput<'ai.ask'>>>;
     cancelAsk(input: IpcInput<'ai.cancelAsk'>): Promise<IpcResult<IpcOutput<'ai.cancelAsk'>>>;
     /**
@@ -143,6 +176,9 @@ export interface ZzBridge {
     removeProvider(
       input: IpcInput<'ai.removeProvider'>,
     ): Promise<IpcResult<IpcOutput<'ai.removeProvider'>>>;
+    testProvider(
+      input: IpcInput<'ai.testProvider'>,
+    ): Promise<IpcResult<IpcOutput<'ai.testProvider'>>>;
     setRouting(input: IpcInput<'ai.setRouting'>): Promise<IpcResult<IpcOutput<'ai.setRouting'>>>;
   };
 }

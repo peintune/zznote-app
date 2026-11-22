@@ -53,6 +53,9 @@ describe('ai.ask 出参契约（AI-10/AI-11）', () => {
     trace: { degraded: false, hops: [{ hop: 0, terms: [], candidates: 1, added: 1 }] },
     degraded: false,
     timings,
+    conversationId: null,
+    messageId: null,
+    rewritten: null,
   };
   const output = IpcContracts['ai.ask'].output;
 

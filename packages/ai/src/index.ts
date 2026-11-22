@@ -12,16 +12,40 @@
  * Prompt 注册表是 AI-03，deep 检索是 RET-02（见 docs/handbook/07-ai.md）。
  */
 
-export { EndpointError, resolveEndpoint } from './endpoint';
+export { EndpointError, resolveEndpoint, resolveSystemOneEndpoint } from './endpoint';
 export { describeError } from './errors';
 export { IncompleteError, MAX_OUTPUT, MAX_WIRE, generate } from './provider';
 export type { AiService, GenerateOptions, GenerateResult } from './provider';
 export type { ChatMessage, RawToolCallDelta, ToolCall, ToolDefinition } from './types';
 export { MAX_QUEUED, MAX_RUNNING, AiQueue } from './queue';
 export type { AiJob, JobOutcome, Priority, QueueStatus } from './queue';
-export { AiSettings, PURPOSES, validateKey, validateProvider } from './settings';
-export type { ProviderConfig, PublicSettings, Purpose, SafeStorageLike } from './settings';
+export {
+  AiSettings,
+  PROVIDER_KINDS,
+  PURPOSES,
+  canServe,
+  validateKey,
+  validateProvider,
+} from './settings';
+export type {
+  ProviderConfig,
+  ProviderKind,
+  PublicSettings,
+  Purpose,
+  SafeStorageLike,
+} from './settings';
 export { thinkingParameters, thinkingSnapshot } from './thinking';
+export {
+  SYSTEMONE_CANDIDATE_CHARS,
+  SYSTEMONE_MAX_CANDIDATES,
+  SYSTEMONE_PROBE,
+  SystemOneError,
+  buildSystemOneBody,
+  parseSystemOneScores,
+  probeSystemOne,
+  scoreWithSystemOne,
+} from './systemone';
+export type { SystemOneOptions, SystemOneProbeResult } from './systemone';
 export {
   HOSTED_ENDPOINT,
   HOSTED_PROVIDER_ID,
@@ -60,6 +84,13 @@ export {
   summarizeNote,
 } from './organize';
 export {
+  ASK_HISTORY_ASSISTANT_CHARS,
+  ASK_HISTORY_MAX_TURNS,
+  ASK_HISTORY_TOTAL_CHARS,
+  ASK_REWRITE_HISTORY_TURNS,
+  ASK_REWRITE_MAX_CHARS,
+  ASK_REWRITE_SHORT_QUESTION_CHARS,
+  ASK_REWRITE_TIMEOUT_MS,
   askEmptyHintFor,
   askNotes,
   askTitleFor,
@@ -67,8 +98,11 @@ export {
   decideMode,
   parseCitations,
   parseIndexList,
+  prepareAskHistory,
   renderEvidence,
+  rewriteAskQuestion,
   segmentAnswer,
+  shouldRewriteQuestion,
   splitSentences,
 } from './ask';
 export {
@@ -93,9 +127,11 @@ export type {
   AnswerSegment,
   AskDeps,
   AskEvidence,
+  AskHistoryTurn,
   AskResult,
   AskRetrieval,
   AskRetriever,
+  AskRewriteOptions,
   AskTrace,
   Citation,
   CitationSource,
@@ -114,3 +150,5 @@ export type {
 
 /** 包名常量（`tests/workspace.test.ts` 用它验证 workspace 链接）。 */
 export const PACKAGE_NAME = '@zznote/ai' as const;
+
+export { generateHosted } from './hosted-generate';

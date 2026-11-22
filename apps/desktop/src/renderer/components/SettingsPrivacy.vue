@@ -39,7 +39,7 @@ onMounted(load);
 
 <template>
   <section class="privacy">
-    <h3>{{ t('settingsTelemetry') }}</h3>
+    <h2>{{ t('settingsUsageData') }}</h2>
 
     <label class="toggle">
       <input v-model="enabled" type="checkbox" :disabled="saving" @change="toggle" />
@@ -50,6 +50,8 @@ onMounted(load);
       {{ t('telemetryHint') }}
     </p>
 
+    <p class="hint">{{ t('convPrivacy') }}</p>
+
     <p v-if="enabled && queued > 0" class="queued">
       {{ t('telemetryQueued', { count: queued }) }}
     </p>
@@ -57,32 +59,31 @@ onMounted(load);
 </template>
 
 <style scoped>
-.privacy h3 {
+.privacy h2 {
   margin: 0 0 12px;
-  font-size: 13px;
-  color: var(--zz-text);
+  font-size: var(--zz-font-lg);
+  font-weight: 600;
 }
 
 .toggle {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
-  color: var(--zz-text);
+  min-height: 38px;
+  width: fit-content;
+  font-weight: 500;
   cursor: pointer;
 }
 
-.hint {
-  margin: 8px 0 0;
-  font-size: 11px;
-  color: var(--zz-text-secondary);
-  line-height: 1.6;
-  opacity: 0.85;
+.toggle input {
+  margin: 0;
+  accent-color: var(--zz-brand);
 }
 
+.hint,
 .queued {
+  max-width: 64ch;
   margin: 8px 0 0;
-  font-size: 11px;
   color: var(--zz-text-secondary);
 }
 </style>

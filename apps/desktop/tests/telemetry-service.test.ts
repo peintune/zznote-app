@@ -146,7 +146,7 @@ describe('错误脱敏', () => {
 });
 
 describe('上报', () => {
-  it('未配置平台时不报错也不堆积', async () => {
+  it('未配置平台时保留待发送数据', async () => {
     const handle = createTelemetry({
       userDataDir: tempDir(),
       appVersion: '1.0.0',
@@ -155,7 +155,7 @@ describe('上报', () => {
     handle.track('app_start', { cold_start_ms: 1 });
     // 未配置 platformConfig 时发送器是「丢弃」，队列应被清空。
     await handle.telemetry.flush();
-    expect(handle.status().queued).toBe(0);
+    expect(handle.status().queued).toBe(1);
   });
 
   it('配置平台后发出正确请求', async () => {
@@ -175,22 +175,23 @@ describe('上报', () => {
           body: JSON.parse(String(init.body)),
           headers: init.headers as Record<string, string>,
         });
-        return new Response('{}', { status: 200 });
+        return Response.json({ ok: true, inserted: 1 });
       },
     });
 
     handle.track('export_completed', { format: 'docx' });
     await handle.telemetry.flush();
 
-    expect(requests).toHaveLength(1);
-    expect(requests[0]!.url).toBe('https://platform.example.com/zznote/telemetry');
+    expect(requests).toHaveLength(2);
+    expect(requests[0]!.url).toBe('https://platform.example.com/zznote/telemetry/register');
+    expect(requests[1]!.url).toBe('https://platform.example.com/zznote/telemetry/events');
     expect(requests[0]!.headers['X-App-Version']).toBe('2.0.0');
-    expect((requests[0]!.body as { events: { name: string }[] }).events[0]!.name).toBe(
+    expect((requests[1]!.body as { events: { event_name: string }[] }).events[0]!.event_name).toBe(
       'export_completed',
     );
   });
 
-  it('4xx 当作已处理（不重试），5xx 保留队列', async () => {
+  it('4xx 与 5xx 均保留未确认的队列', async () => {
     let status = 400;
     const handle = createTelemetry({
       userDataDir: tempDir(),
@@ -203,13 +204,13 @@ describe('上报', () => {
 
     await handle.telemetry.flush();
     // 4xx 说明请求本身有问题，重试无意义。
-    expect(handle.status().queued).toBe(0);
+    expect(handle.status().queued).toBe(1);
 
     status = 500;
     handle.track('app_start', { cold_start_ms: 1 });
     await handle.telemetry.flush();
     // 5xx 保留，下个退避周期重试。
-    expect(handle.status().queued).toBe(1);
+    expect(handle.status().queued).toBe(2);
   });
 });
 

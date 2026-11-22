@@ -56,8 +56,8 @@ await page.waitForTimeout(1200);
 await page.locator('.nav-item', { hasText: 'AI 服务' }).click();
 await page.waitForTimeout(800);
 
-const hasIntro = await page.locator('.ai-settings .intro').count();
-check('设置页有 AI 服务区块', hasIntro === 1);
+const aiHeading = page.getByRole('heading', { name: 'AI 服务', level: 1, exact: true });
+check('设置页有 AI 服务区块', (await aiHeading.count()) === 1);
 
 const emptyText = await page
   .locator('.ai-settings .empty')
@@ -131,7 +131,7 @@ await page.waitForTimeout(600);
 await page.keyboard.press('Meta+j');
 await page.waitForTimeout(1200);
 const askTitle = await page
-  .locator('[role="dialog"] h2')
+  .locator('.ask-sidebar h2')
   .innerText()
   .catch(() => '');
 console.log(`   问笔记标题: ${JSON.stringify(askTitle)}`);
@@ -159,7 +159,7 @@ const removed = await page.evaluate(async () => {
   return { res, configured: after.data?.configured };
 });
 check('删除 provider 成功', removed.res.ok === true);
-check('删除后状态回到未配置', removed.configured === false, String(removed.configured));
+check('删除后默认回到内置 AI', removed.configured === true, String(removed.configured));
 
 await app.close();
 rmSync(work, { recursive: true, force: true });

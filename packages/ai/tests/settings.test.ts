@@ -228,10 +228,10 @@ describe('按用途分档', () => {
 });
 
 describe('缺少配置时的提示', () => {
-  it('没有任何 provider 时取凭据报「请先配置」', async () => {
+  it('没有自配 provider 时默认内置 AI，未登录提示登录', async () => {
     const settings = new AiSettings(tempDir(), memoryStorage());
     await settings.init();
-    await expect(settings.credentials('chat')).rejects.toThrow('请先在设置');
+    await expect(settings.credentials('chat')).rejects.toThrow('先登录账号');
   });
 
   it('需要 Key 但没配时报错', async () => {

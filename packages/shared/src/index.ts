@@ -5,6 +5,11 @@
 export const PACKAGE_NAME = '@zznote/shared' as const;
 
 export * from './ai-contracts';
+export * from './billing-contracts';
+export * from './conversation-contracts';
 export * from './errors';
 export * from './ipc';
+export { CAPTURE_SHOWN_CHANNEL } from './notes-contracts';
 export * from './preload-api';
+
+export * from './credits-contracts';

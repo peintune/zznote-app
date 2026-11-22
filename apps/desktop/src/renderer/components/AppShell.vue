@@ -1,15 +1,4 @@
-<!--
-  应用外壳根组件（UI-01）。
-
-  布局：
-  ┌──────────────────────────────────────────┐
-  │ 标题栏（可拖拽）                          │
-  ├────────┬─────────────────────┬───────────┤
-  │ 侧栏   │ 标签栏 + 笔记区      │ 右侧面板  │
-  └────────┴─────────────────────┴───────────┘
-
-  设置页是覆盖在笔记区之上的视图，不新开窗口——和旧版一致。
--->
+<!-- UI-08: 阅读工作台、独立问答纸页与按空间暂时收起的导航。 -->
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 
@@ -18,11 +7,13 @@ import { useTreeStore } from '../stores/tree';
 import { useUiStore } from '../stores/ui';
 import { useFilesStore } from '../stores/files';
 import { useNotes } from '../composables/useNotes';
+import { useRefreshOnFocus } from '../composables/useRefreshOnFocus';
 import { useNoteOpen } from '../composables/useNoteOpen';
 import { createShortcutHandler } from '../composables/useShortcuts';
 import { useVaultStore } from '../stores/vault';
+import AiAccountCenter from './AiAccountCenter.vue';
 import AppPanel from './AppPanel.vue';
-import AskPanel from './AskPanel.vue';
+import AskSidebar from './AskSidebar.vue';
 import AppSidebar from './AppSidebar.vue';
 import AppTabBar from './AppTabBar.vue';
 import AppTitleBar from './AppTitleBar.vue';
@@ -44,13 +35,16 @@ const tree = useTreeStore();
 const files = useFilesStore();
 
 const showSettings = ref(false);
-/** 问笔记面板（AI-08）。 */
-const showAsk = ref(false);
-/**
- * 侧栏输入框带来的问题（AI-10）。面板挂载时取走并自动提交；
- * 用 Cmd+J 打开时它是 null，面板保持空白等用户输入。
- */
-const askSeed = ref<string | null>(null);
+const settingsInitial = ref<'ai' | 'appearance'>('appearance');
+const askOpen = computed(() => ui.askVisible && !showSettings.value);
+const sidebarFits = computed(
+  () => !askOpen.value || ui.viewportWidth - ui.sidebarWidth - ui.renderedAskWidth >= 360,
+);
+const panelFits = computed(() => {
+  if (!askOpen.value) return true;
+  const leftWidth = ui.sidebarVisible && sidebarFits.value ? ui.sidebarWidth : 0;
+  return ui.viewportWidth - leftWidth - ui.renderedAskWidth >= 300 + 180;
+});
 const editorRef = ref<InstanceType<typeof NoteEditor> | null>(null);
 const searchMode = ref<'files' | 'full' | null>(null);
 /** 导入向导是否打开（IMP-01）。 */
@@ -60,10 +54,7 @@ const exportPaths = ref<string[] | null>(null);
 
 /**
  * Markdown 走编辑器，其它类型走查看器。
- *
- * 用 `isEditable` 而不是 `isMarkdown`，是因为 `.txt`/代码文件也应该能在编辑器里改
- * （见 `lib/viewers.ts` 的 canEdit）。但 ED-01 的保真管线只认 Markdown，
- * 所以非 Markdown 的编辑走查看器里的 textarea。
+ * 非 Markdown 文件走查看器中的编辑器。
  */
 const isMarkdown = computed(() => {
   const path = vault.activePath;
@@ -100,10 +91,7 @@ onBeforeUnmount(() => {
 const onGlobalKeydown = createShortcutHandler({
   openQuickSearch: () => (searchMode.value = 'files'),
   openFullSearch: () => (searchMode.value = 'full'),
-  toggleAsk: () => {
-    askSeed.value = null;
-    showAsk.value = !showAsk.value;
-  },
+  toggleAsk,
   openSettings: () => (showSettings.value = true),
   openImport: () => (showImport.value = true),
   openHistory: () => {
@@ -131,17 +119,13 @@ const {
 });
 
 /** 侧栏输入框回车：带着问题打开面板（AI-10）。 */
-function onSidebarAsk(question: string): void {
-  askSeed.value = question;
-  showAsk.value = true;
+function toggleAsk(): void {
+  if (showSettings.value) {
+    showSettings.value = false;
+    ui.askVisible = true;
+  } else ui.askVisible = !ui.askVisible;
 }
 
-/**
- * 面板里点一条反链/标签笔记（ED-05）与问笔记的引用（AI-08）。
- *
- * 打开后如果给了行号就跳过去——「提到了但没链接」的条目没有链接可点，
- * 跳到命中行是用户唯一能做的动作。
- */
 function onPanelOpen(relPath: string, line?: number): void {
   openPath(relPath);
   if (line !== undefined) {
@@ -154,6 +138,8 @@ function onPanelOpen(relPath: string, line?: number): void {
  * ED-06 的三件事（今日日记 / 快速记录 / 从模板新建）在 composable 里，
  * 外壳只负责把「打开笔记」与「刷树」这两个能力注进去。
  */
+useRefreshOnFocus({ hasVault: () => vault.hasVault, reloadRoot: () => tree.load('', true) });
+
 const notes = useNotes({
   open: (relPath) => openPath(relPath),
   refresh: () => tree.reload(),
@@ -180,17 +166,24 @@ async function openVault(): Promise<void> {
   const ok = await vault.open(picked.data.path);
   if (ok) await tree.load('');
 }
-
-async function refreshTree(): Promise<void> {
-  await tree.reload();
-}
 </script>
 
 <template>
   <div class="shell">
-    <AppTitleBar @settings="showSettings = true" />
+    <AiAccountCenter
+      @settings="
+        settingsInitial = 'ai';
+        showSettings = true;
+      "
+    />
+    <AppTitleBar :ask-open="askOpen" @ask="toggleAsk" />
 
-    <QuickSearch v-if="searchMode" :initial-mode="searchMode" @close="searchMode = null" />
+    <QuickSearch
+      v-if="searchMode"
+      :initial-mode="searchMode"
+      @open="openPath"
+      @close="searchMode = null"
+    />
 
     <ImportWizard v-if="showImport" @close="showImport = false" />
 
@@ -211,15 +204,6 @@ async function refreshTree(): Promise<void> {
       @cancel="files.cancelRename()"
     />
 
-    <!-- 问笔记（AI-08）：Cmd+J 开合。 -->
-    <AskPanel
-      v-if="showAsk"
-      :key="askSeed ?? ''"
-      :initial-question="askSeed"
-      @close="showAsk = false"
-      @open="(relPath, line) => onPanelOpen(relPath, line)"
-    />
-
     <!-- 未保存拦截（UI-07）：关标签/切笔记前挡住会丢内容的动作。 -->
     <UnsavedConfirm
       v-if="unsaved.pending.value"
@@ -230,11 +214,15 @@ async function refreshTree(): Promise<void> {
       @cancel="unsaved.cancel"
     />
 
-    <div class="body">
+    <div
+      class="body"
+      :class="{ 'ask-open': askOpen }"
+      :style="{ '--zz-ask-width': `${ui.renderedAskWidth}px` }"
+    >
       <AppSidebar
-        v-show="ui.sidebarVisible && !showSettings"
+        v-show="ui.sidebarVisible && sidebarFits && !showSettings"
         @open="openPath"
-        @ask="onSidebarAsk"
+        @search="searchMode = 'files'"
         @import="showImport = true"
         @daily="notes.openDaily"
         @capture="notes.capture"
@@ -249,36 +237,56 @@ async function refreshTree(): Promise<void> {
         它正好出现在侧栏本该出现的位置，点一下原地展开。
       -->
       <button
-        v-if="!ui.sidebarVisible && !showSettings"
+        v-if="(!ui.sidebarVisible || !sidebarFits) && !showSettings"
         class="sidebar-fab zz-no-drag"
         :title="t('layoutSidebarShow')"
-        @click="ui.toggleSidebar()"
+        @click="
+          ui.sidebarVisible = true;
+          if (!sidebarFits) ui.askVisible = false;
+        "
       >
         <ZzIcon name="sidebar" :size="15" />
       </button>
 
-      <main class="main">
-        <template v-if="showSettings">
-          <SettingsView @back="showSettings = false" />
-        </template>
+      <main v-if="showSettings" class="main">
+        <SettingsView
+          :initial="settingsInitial"
+          @back="
+            showSettings = false;
+            settingsInitial = 'appearance';
+          "
+        />
+      </main>
 
-        <template v-else-if="!vault.hasVault">
-          <WelcomeView @open-vault="openVault" @create-note="refreshTree" />
-        </template>
+      <main v-show="!showSettings" class="main">
+        <WelcomeView v-if="!vault.hasVault" @open-vault="openVault" />
 
         <template v-else>
-          <AppTabBar @close="closePath" @settings="showSettings = true" />
+          <AppTabBar @open="openPath" @close="closePath" />
           <div class="content">
             <NoteEditor v-if="isMarkdown" ref="editorRef" />
             <FileViewer v-else />
             <AppPanel
-              v-if="ui.panelVisible"
+              v-if="ui.panelVisible && isMarkdown && vault.activePath"
+              v-show="panelFits"
               @goto="editorRef?.gotoLine($event)"
               @open="onPanelOpen"
             />
           </div>
         </template>
       </main>
+
+      <AskSidebar
+        v-show="askOpen"
+        :visible="askOpen"
+        @settings="
+          settingsInitial = 'ai';
+          showSettings = true;
+        "
+        :width="ui.renderedAskWidth"
+        @close="ui.askVisible = false"
+        @open="onPanelOpen"
+      />
     </div>
   </div>
 </template>

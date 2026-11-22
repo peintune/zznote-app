@@ -29,7 +29,14 @@
  * 但**必须让用户看清是哪一档**——把检索结果伪装成「AI 回答」是欺骗。
  */
 
-import { askNotes, type CitationSource } from '@zznote/ai';
+import {
+  askNotes,
+  rewriteAskQuestion,
+  scoreWithSystemOne,
+  type AskHistoryTurn,
+  type CitationSource,
+} from '@zznote/ai';
+import { ZZ_ERROR_CODES, ZzError } from '@zznote/shared';
 import {
   DOCUMENT_KINDS,
   VaultIndexer,
@@ -40,9 +47,11 @@ import {
 } from '@zznote/index';
 import { DeepRetriever } from '@zznote/retrieval';
 
-import { generateText, hasAiProvider } from './ai-service';
-import { beginAsk, type AskEmit, type AskTimings } from './ask-session';
+import { accountService } from './account-state';
+import { aiSettings, generateText, hasAiProvider, systemOneTarget } from './ai-service';
+import { beginAsk, type AskEmit, type AskTimings, type AskSession } from './ask-session';
 import { createAiJudge } from './retrieval/ai-judge';
+import { SYSTEMONE_THRESHOLD, createSystemOneJudge } from './retrieval/systemone-judge';
 
 /** 一次提问的结果（IPC 契约见 `shared/ipc.ts` 的 `ai.ask`）。 */
 export interface AskOutcome {
@@ -55,6 +64,7 @@ export interface AskOutcome {
   };
   degraded: boolean;
   timings: AskTimings;
+  rewritten: string | null;
 }
 
 /**
@@ -148,6 +158,7 @@ async function searchOnly(
   question: string,
   scope: SearchScope,
   timings: () => AskTimings,
+  session: AskSession,
 ): Promise<AskOutcome> {
   const terms = segmentTerms(question).slice(0, 12);
   // 直接用 `searchFiles` 而不是 `QuickRetriever`：后者只返回路径，没有片段。
@@ -155,6 +166,10 @@ async function searchOnly(
   // PDF/docx 等是二进制，当 UTF-8 读出来是文件结构字节（`2 0 obj << /Length 78 >>`），
   // 用户看到的就是乱码。索引里存的是抽出来的文字，对 Markdown 与二进制文档一视同仁。
   const hits = await indexer.searchFiles(question, 12, scope);
+  session.signal.throwIfAborted();
+  const paths = hits.map((hit) => hit.path);
+  session.retrieval({ phase: 'candidate', hop: 0, paths });
+  session.retrieval({ phase: 'selected', hop: 0, paths });
 
   const sources: CitationSource[] = hits.map((hit, index) => ({
     index: index + 1,
@@ -176,6 +191,7 @@ async function searchOnly(
     },
     degraded: false,
     timings: timings(),
+    rewritten: null,
   };
 }
 
@@ -214,6 +230,8 @@ export interface AskOptions {
   emit?: AskEmit;
   /** 问答范围（AI-12）。 */
   scope?: AskScope;
+  /** 仅由主进程从会话存储读入；IPC 不接受历史。 */
+  history?: readonly AskHistoryTurn[];
 }
 
 /** 问笔记。 */
@@ -222,6 +240,15 @@ export async function ask(
   question: string,
   options: AskOptions = {},
 ): Promise<AskOutcome> {
+  if (!options.forceSearch && hasAiProvider()) {
+    const settings = aiSettings()?.public();
+    const builtin =
+      settings &&
+      (settings.routing.chat === 'hosted' ||
+        !settings.providers.some((provider) => provider.kind === 'chat'));
+    if (builtin && !accountService()?.hostedToken())
+      throw new ZzError('ZZ_AI_SIGNIN_REQUIRED', '请先邮箱登录或注册。');
+  }
   const trimmed = question.trim();
   if (trimmed === '') throw new Error('请输入问题。');
   const indexer = readerFor(vaultRoot);
@@ -231,31 +258,74 @@ export async function ask(
   try {
     session.stage('retrieve');
     if (options.forceSearch || !hasAiProvider()) {
-      return await searchOnly(indexer, trimmed, searchScope, () => session.finish());
+      const result = await searchOnly(
+        indexer,
+        trimmed,
+        searchScope,
+        () => session.finish(),
+        session,
+      );
+      session.signal.throwIfAborted();
+      return result;
     }
+
+    const rewritten = await session.trackRewrite(() =>
+      rewriteAskQuestion(trimmed, {
+        history: options.history ?? [],
+        generate: (messages, signal) => generateText(messages, 'chat', { signal }),
+        signal: session.signal,
+      }),
+    );
+    session.signal.throwIfAborted();
 
     /*
       判定器**每次提问新建一个**：它内部有熔断状态（服务不可用时后续判定直接失败，
       不再逐个等超时），挂在实例上才不会把上一次提问的故障带进这一次。
       判定走 `judge` 用途：`routing.judge` 可以指向便宜模型，这是省钱的关键。
     */
-    const judge = createAiJudge({
-      generate: (messages, generateOptions) =>
-        session.trackJudge(() =>
-          generateText(messages, 'judge', {
-            ...generateOptions,
-            // 用户取消时判定请求也要停，否则取消后还在后台烧 token。
-            signal: session.signal,
-          }),
-        ),
-    });
+    /*
+      判定器按判定服务的**类型**二选一（AI-14）：
+      - `systemone`（JEV）：专用打分接口，只回 0–1 的分数；
+      - 其余：聊天模型按 `judge_evidence` 预设输出 JSON。
+      两者满足同一个 `JudgeFn`，检索层不知道区别。
+    */
+    const jev = await systemOneTarget();
+    const judge = jev
+      ? createSystemOneJudge({
+          target: jev,
+          // 与聊天判定一样计入「判定耗时」、推送「正在判定」阶段，并随取消中断。
+          score: (scoreOptions) =>
+            session.trackJudge(() =>
+              scoreWithSystemOne({ ...scoreOptions, signal: session.signal }),
+            ),
+        })
+      : createAiJudge({
+          generate: (messages, generateOptions) =>
+            session.trackJudge(() =>
+              generateText(messages, 'judge', {
+                ...generateOptions,
+                // 用户取消时判定请求也要停，否则取消后还在后台烧 token。
+                signal: session.signal,
+              }),
+            ),
+        });
     const retriever = new DeepRetriever(indexer, judge, SEGMENTER);
     const result = await askNotes(trimmed, {
+      history: options.history ?? [],
+      retrievalQuestion: rewritten ?? trimmed,
       // `DeepRetriever.retrieve` 多一个 options 参数；`askNotes` 只传问题。
       retriever: {
-        retrieve: (q) => retriever.retrieve(q, { signal: session.signal, scope: searchScope }),
+        retrieve: (q) =>
+          retriever.retrieve(q, {
+            signal: session.signal,
+            scope: searchScope,
+            onProgress: (event) => session.retrieval(event),
+            // JEV 的分数与聊天判定的分数不是一个量纲：入选门槛按判定器取（用户定为 0.5）。
+            ...(jev ? { budget: { threshold: SYSTEMONE_THRESHOLD } } : {}),
+          }),
       },
       generate: (messages) => {
+        session.signal.throwIfAborted();
         // 检索结束、开始生成：界面据此从「正在检索」切到「正在生成」。
         session.stage('generate');
         return generateText(messages, 'chat', {
@@ -265,6 +335,8 @@ export async function ask(
       },
     });
 
+    session.signal.throwIfAborted();
+
     return {
       mode: 'answer',
       answer: result.answer,
@@ -272,7 +344,11 @@ export async function ask(
       trace: contractTrace(result.trace),
       degraded: result.degraded,
       timings: session.finish(),
+      rewritten,
     };
+  } catch (error) {
+    if (session.signal.aborted) throw new ZzError(ZZ_ERROR_CODES.ZZ_AI_CANCELLED, '已取消。');
+    throw error;
   } finally {
     // 正常返回时 `finish()` 已调用；这里兜底异常与取消路径，保证登记被清掉。
     session.finish();

@@ -29,7 +29,7 @@ const shown = computed(() => takeRows(table.value, RENDER_LIMIT));
 
     <textarea
       v-if="view === 'source'"
-      class="source"
+      class="source resize-none"
       spellcheck="false"
       readonly
       :value="content"

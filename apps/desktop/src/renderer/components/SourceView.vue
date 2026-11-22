@@ -45,7 +45,7 @@ defineExpose({ reveal, offsetOfLine });
 <template>
   <textarea
     ref="area"
-    class="source"
+    class="source resize-none"
     spellcheck="false"
     :value="modelValue"
     @input="emit('update:modelValue', ($event.target as HTMLTextAreaElement).value)"
@@ -67,6 +67,14 @@ defineExpose({ reveal, offsetOfLine });
   font-size: var(--zz-font-md);
   line-height: 1.85;
   tab-size: 2;
+}
+
+.source:only-child {
+  max-width: 832px;
+  margin-inline: auto;
+  padding: 32px clamp(20px, 5cqw, 48px);
+  border-inline: 1px solid var(--zz-border-subtle);
+  background: var(--zz-bg-surface);
 }
 
 /*

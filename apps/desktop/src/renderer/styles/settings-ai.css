@@ -6,14 +6,7 @@
 */
 
 .ai-settings {
-  max-width: 560px;
-}
-
-.intro {
-  margin: 0 0 var(--zz-space-4);
-  font-size: var(--zz-font-sm);
-  line-height: 1.7;
-  color: var(--zz-text-secondary);
+  max-width: 720px;
 }
 
 /* 安全存储不可用是「要用户做选择」的警告，不是错误，所以用中性底色 */
@@ -56,6 +49,7 @@
 
 .item {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--zz-space-3);
@@ -95,6 +89,28 @@
 
 .item-key.ok {
   background: var(--zz-success-bg, #eaf3de);
+  color: var(--zz-success-text, #3b6d11);
+}
+
+/* 判定服务的标记：用文字，与「密钥已保存」同一种做法 */
+.item-badge {
+  font-size: var(--zz-font-xs);
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: var(--zz-bg-subtle);
+  color: var(--zz-brand);
+}
+
+/* 连接测试结果：独占一行；失败用危险色，成功用成功色 */
+.probe {
+  flex: 1 0 100%;
+  margin: 0;
+  font-size: var(--zz-font-sm);
+  line-height: 1.6;
+  color: var(--zz-danger-text, #a32d2d);
+}
+
+.probe.ok {
   color: var(--zz-success-text, #3b6d11);
 }
 
@@ -206,6 +222,12 @@
 
 .primary:disabled {
   opacity: 0.5;
+}
+
+.add-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--zz-space-2);
 }
 
 .add {

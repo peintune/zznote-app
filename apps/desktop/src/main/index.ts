@@ -1,13 +1,16 @@
+import { platformConfig } from './platform-config';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { BrowserWindow, app, type Tray } from 'electron';
+import { app, type BrowserWindow, type Tray } from 'electron';
 
 import { startIndexService, stopIndexService } from './index-service';
 import { exportHandlers } from './export-ipc';
 import { importHandlers } from './import-ipc';
 import { ensureBuiltinImporters } from './import-service';
 import { indexHandlers } from './index-ipc';
+import { captureHandlers } from './capture-ipc';
+import { captureService, startCaptureService } from './capture-service';
 import { notesHandlers } from './notes-ipc';
 import { registerIpc } from './ipc';
 import { configureLogger, logger } from './logger';
@@ -21,6 +24,8 @@ import { feedbackHandlers } from './feedback-ipc';
 import { accountHandlers } from './account-ipc';
 import { aiConfigHandlers } from './ai-config-ipc';
 import { aiHandlers } from './ai-ipc';
+import { conversationHandlers } from './conversation-ipc';
+import { initConversationService, closeConversationService } from './conversation-service';
 import { initAiService } from './ai-service';
 import { systemSafeStorage } from './safe-storage';
 import { createTelemetry, coldStartMs } from './telemetry-service';
@@ -91,6 +96,7 @@ if (!app.requestSingleInstanceLock()) {
   void app.whenReady().then(async () => {
     configureLogger();
     await initVaultService();
+    initConversationService(app.getPath('userData'));
     distDir = path.resolve(__dirname, '..');
     registerFileProtocol(path.join(distDir, 'renderer'));
     ensureBuiltinImporters();
@@ -102,6 +108,8 @@ if (!app.requestSingleInstanceLock()) {
         userDataDir: app.getPath('userData'),
         appVersion: app.getVersion(),
         initialEnabled: readTelemetryPreference(),
+        platformConfig: platformConfig(),
+        osVersion: process.getSystemVersion(),
       }),
     );
     // 开关变更要落盘，否则重启后用户的选择会丢失。
@@ -135,12 +143,14 @@ if (!app.requestSingleInstanceLock()) {
       ...importHandlers,
       ...exportHandlers,
       ...notesHandlers,
+      ...captureHandlers,
       ...telemetryHandlers,
       ...accountHandlers,
       ...updateHandlers,
       ...legalHandlers,
       ...feedbackHandlers,
       ...aiHandlers,
+      ...conversationHandlers,
       ...aiConfigHandlers,
     });
     const root = activeVaultRoot();
@@ -149,14 +159,21 @@ if (!app.requestSingleInstanceLock()) {
     mainWindow = createMainWindow(distDir);
     mainWindow.on('closed', () => {
       mainWindow = null;
+      // 隐藏的快速记录小窗不会触发 `window-all-closed`（它只是隐藏，没有关闭），
+      // 所以非 macOS 上主窗口一关，应用就要自己退出，否则会留下一个没有任何可见窗口的进程。
+      // macOS 的惯例是关窗口不退出，保持不变。
+      if (process.platform !== 'darwin') app.quit();
     });
+    // ED-08：全局快速记录（`Alt+Space` 小窗）。小窗常驻隐藏，快捷键可在设置里关闭。
+    startCaptureService(distDir);
     // E2E 跑在无菜单栏的环境里，跳过托盘；其余行为不变。
     if (!isE2E()) tray = createTray(() => mainWindow);
     logger.info('[app] 主窗口已创建');
   });
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) showOrCreate();
+    // 不能数 `getAllWindows()`：隐藏的快速记录小窗也算，主窗口关掉后点 Dock 图标就不会重建。
+    if (!mainWindow || mainWindow.isDestroyed()) showOrCreate();
   });
 
   app.on('window-all-closed', () => {
@@ -164,6 +181,8 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.on('before-quit', () => {
+    closeConversationService();
+    captureService()?.stop();
     tray?.destroy();
     tray = null;
     void stopIndexService();

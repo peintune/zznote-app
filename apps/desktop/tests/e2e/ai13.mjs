@@ -14,6 +14,7 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 
+import { chatFixture } from './chat-fixture.mjs';
 import { launchApp, seedNote } from './harness.mjs';
 
 const check = (label, ok, detail = '') => {
@@ -68,6 +69,7 @@ const { page, vault, close } = await launchApp({
   },
 });
 
+let closeProvider;
 try {
   // 在 app 启动**之后**再写入 PDF：走的是 watcher → worker 的增量路径，
   // 与用户把 PDF 拖进笔记库的真实情形一致，而不只是首次全量扫描。
@@ -122,7 +124,7 @@ try {
 
   // ---- 3. 问笔记：没配 AI 的检索档，PDF 作为证据 ----
   const asked = await page.evaluate(() =>
-    window.zz.ai.ask({ question: 'indemnification clause termination' }),
+    window.zz.ai.ask({ question: 'indemnification clause termination', forceSearch: true }),
   );
   const sources = asked.ok ? asked.data.sources : [];
   console.log(`   问笔记出处: ${JSON.stringify(sources.map((s) => s.path))}`);
@@ -141,17 +143,19 @@ try {
     snippet.slice(0, 60),
   );
 
-  // ---- 4. 界面上能点开 ----
+  closeProvider = await chatFixture(page);
+  // ---- 4. 自配模型界面能显示 PDF 证据 ----
   await page.keyboard.press('Meta+j');
-  await page.waitForSelector('[role="dialog"]', { timeout: 5000 });
-  const dialog = page.locator('[role="dialog"]');
-  await dialog.locator('.search input').fill('indemnification clause');
-  await dialog.locator('.search input').press('Enter');
-  await page.waitForSelector('[role="dialog"] .source', { timeout: 15000 });
+  await page.waitForSelector('.ask-sidebar', { timeout: 5000 });
+  const dialog = page.locator('.ask-sidebar');
+  await dialog.locator('.search textarea').fill('indemnification clause');
+  await dialog.locator('.search textarea').press('Enter');
+  await page.waitForSelector('.ask-sidebar .source', { timeout: 15000 });
   const shown = await dialog.locator('.source-path').allInnerTexts();
   check('界面里显示了 PDF 出处', shown.includes('合同.pdf'), shown.join('|'));
   await page.screenshot({ path: '/tmp/ai13-pdf-ask.png' });
 } finally {
+  if (closeProvider) await closeProvider();
   await close();
 }
 
