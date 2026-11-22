@@ -12,6 +12,8 @@
 import { resolveInVault, type Vault } from '@zznote/core';
 import type { VaultIndexer } from '@zznote/index';
 
+import { hideIfPrivate, isPrivatePath, notReadable } from './privacy';
+
 /** 单次返回的默认字符上限（手册 09：20k，带分页 cursor）。 */
 export const MAX_RESULT_CHARS = 20_000;
 
@@ -87,7 +89,12 @@ export function inScope(relPath: string, scope: McpScope): boolean {
   return true;
 }
 
-/** 校验并解析路径（路径守卫 + 范围检查）。 */
+/**
+ * 校验并解析路径（路径守卫 + 范围检查 + 笔记级隐私）。
+ *
+ * 所有按路径取内容的读工具都经过这里，笔记级隐私（MCP-03）因此不会
+ * 因为新工具漏写一行而漏检。私密笔记抛的错与「文件不存在」逐字相同。
+ */
 export async function safeResolve(ctx: ToolContext, relPath: string): Promise<string> {
   if (relPath.trim() === '') throw new McpToolError('路径不能为空');
   if (!inScope(relPath, ctx.scope)) {
@@ -95,6 +102,7 @@ export async function safeResolve(ctx: ToolContext, relPath: string): Promise<st
   }
   // 路径守卫：越界（`../`、绝对路径、符号链接逃逸）都会被拒。
   await resolveInVault(ctx.vault.root, relPath);
+  if (await isPrivatePath(ctx, relPath)) throw notReadable();
   return relPath;
 }
 
@@ -130,12 +138,15 @@ export async function searchNotes(
   const results = await ctx.indexer.searchFiles(params.query, Math.max(limit * 3, 30));
 
   const hits: NoteHit[] = [];
+  const privacy = new Map<string, boolean>();
   for (const result of results) {
     if (!inScope(result.path, ctx.scope)) continue;
     if (params.folder !== undefined && params.folder !== '') {
       const folder = params.folder.replace(/\/$/, '');
       if (result.path !== folder && !result.path.startsWith(`${folder}/`)) continue;
     }
+    // 索引可能落后于磁盘（用户刚加上 `mcp: false`），所以看磁盘不看索引。
+    if (await isPrivatePath(ctx, result.path, privacy)) continue;
     if (params.tags !== undefined && params.tags.length > 0) {
       const fileTags = await ctx.indexer.tagsOf(result.path);
       if (!params.tags.every((tag) => fileTags.includes(tag.replace(/^#/, '')))) continue;
@@ -175,6 +186,8 @@ export async function readNote(
 }> {
   const relPath = await safeResolve(ctx, params.path);
   const result = await ctx.vault.read(relPath);
+  // 判定与返回用同一份字节：safeResolve 之后文件若刚被改成私密，这里仍拦得住。
+  hideIfPrivate(result.content);
   const frontmatter = result.frontmatter.data;
   const body = result.frontmatter.body;
   const lines = body.split('\n');
