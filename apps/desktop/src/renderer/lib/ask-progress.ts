@@ -59,5 +59,5 @@ export function applyAskEvent(state: AskProgress, event: AiAskEvent): AskProgres
       },
     };
   }
-  return { ...state, stage: event.stage };
+  return event.type === 'stage' ? { ...state, stage: event.stage } : state;
 }

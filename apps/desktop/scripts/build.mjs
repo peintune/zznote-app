@@ -5,7 +5,7 @@
  * - renderer：Vite → 相对路径的 ESM bundle
  */
 
-import { mkdirSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -19,7 +19,6 @@ const src = path.join(root, 'src');
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(path.join(dist, 'renderer'), { recursive: true });
 mkdirSync(path.join(dist, 'workers'), { recursive: true });
-mkdirSync(path.join(dist, 'mcp'), { recursive: true });
 mkdirSync(path.join(dist, 'mcp'), { recursive: true });
 
 const nodeTarget = {
@@ -67,5 +66,12 @@ await buildRenderer({
   configFile: path.join(root, 'vite.config.ts'),
   logLevel: 'warn',
 });
+for (const directory of ['cmaps', 'standard_fonts']) {
+  cpSync(
+    path.join(root, 'node_modules/pdfjs-dist', directory),
+    path.join(dist, 'renderer/pdf-assets', directory),
+    { recursive: true, dereference: true },
+  );
+}
 
 console.log('[build] main / preload / workers（esbuild）+ renderer（vite）已生成');

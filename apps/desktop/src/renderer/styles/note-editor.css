@@ -5,12 +5,14 @@
 */
 
 .editor {
+  --note-paper-width: 760px;
+  --note-paper-gutter: clamp(12px, 3cqw, 36px);
   container: note-editor / inline-size;
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  background: var(--zz-bg-surface);
+  background: var(--zz-bg-canvas);
   overflow: hidden;
 }
 

@@ -56,6 +56,7 @@ export interface GenerateResult {
   incomplete: boolean;
   /** 用量统计（服务端给了才有）。 */
   usage: unknown;
+  reasoningContent?: string;
 }
 
 /** 调用参数。 */
@@ -70,6 +71,7 @@ export interface GenerateOptions {
   /** 流式增量回调；参数是**累计到目前的全文**而不是增量。 */
   onText?: (text: string) => void;
   onUsage?: (usage: unknown) => void;
+  carryReasoning?: boolean;
   onMetrics?: (metrics: {
     firstContentMs: number | null;
     totalMs: number;
@@ -112,6 +114,7 @@ export async function generate(options: GenerateOptions): Promise<GenerateResult
     signal,
     onText = () => undefined,
     onUsage = () => undefined,
+    carryReasoning = false,
     onMetrics = () => undefined,
     requestOptions = {},
     fetchImpl = fetch,
@@ -121,6 +124,7 @@ export async function generate(options: GenerateOptions): Promise<GenerateResult
   const startedAt = Date.now();
   let firstContentMs: number | null = null;
   let reasoningCharacters = 0;
+  let reasoningContent = '';
   let visible = false;
   let totalBytes = 0;
   let result = '';
@@ -232,7 +236,10 @@ export async function generate(options: GenerateOptions): Promise<GenerateResult
       if (!choice) return;
 
       const reasoning = choice.delta?.reasoning_content;
-      if (typeof reasoning === 'string') reasoningCharacters += reasoning.length;
+      if (typeof reasoning === 'string') {
+        reasoningCharacters += reasoning.length;
+        if (carryReasoning) reasoningContent += reasoning;
+      }
 
       append(choice.delta?.content);
       if (choice.delta?.tool_calls) mergeToolCalls(toolCalls, choice.delta.tool_calls);
@@ -304,9 +311,17 @@ export async function generate(options: GenerateOptions): Promise<GenerateResult
         usage = value.usage ?? null;
         const choice = value.choices?.[0];
         const reasoning = choice?.message?.reasoning_content;
-        if (typeof reasoning === 'string') reasoningCharacters += reasoning.length;
+        if (typeof reasoning === 'string') {
+          reasoningCharacters += reasoning.length;
+          if (carryReasoning) reasoningContent = reasoning;
+        }
         append(choice?.message?.content);
-        if (choice?.message?.tool_calls) mergeToolCalls(toolCalls, choice.message.tool_calls);
+        if (choice?.message?.tool_calls) {
+          mergeToolCalls(
+            toolCalls,
+            choice.message.tool_calls.map((call, index) => ({ ...call, index })),
+          );
+        }
         finish = choice?.finish_reason ?? null;
       }
 
@@ -326,7 +341,13 @@ export async function generate(options: GenerateOptions): Promise<GenerateResult
         reasoningCharacters,
       });
 
-      return { text: result, toolCalls, incomplete: false, usage };
+      return {
+        text: result,
+        toolCalls,
+        incomplete: false,
+        usage,
+        ...(reasoningContent ? { reasoningContent } : {}),
+      };
     } finally {
       reader.releaseLock();
     }

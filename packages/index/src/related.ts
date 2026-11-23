@@ -63,7 +63,7 @@ export function candidatesByTag(
     .prepare(
       `SELECT f.path AS path, f.title AS title, count(t.tag) AS shared
          FROM tags t JOIN files f ON f.id = t.file_id
-        WHERE t.tag IN (${placeholders}) AND f.path <> ?
+        WHERE t.tag IN (${placeholders}) AND f.path <> ? AND f.kind <> 'html'
         GROUP BY f.id
         ORDER BY shared DESC, f.path
         LIMIT ?`,
@@ -102,7 +102,7 @@ export function candidatesByTerms(
            FROM chunks_fts
            JOIN chunks c ON c.rowid = chunks_fts.rowid
            JOIN files f ON f.id = c.file_id
-          WHERE chunks_fts MATCH ? AND f.path <> ?
+          WHERE chunks_fts MATCH ? AND f.path <> ? AND f.kind <> 'html'
           GROUP BY f.id
           ORDER BY hits DESC, f.path
           LIMIT ?`,

@@ -18,12 +18,6 @@
   font-weight: 600;
   letter-spacing: 0.04em;
 }
-.wallet-eyebrow {
-  margin: 0;
-  font-size: 11px;
-  letter-spacing: 0.12em;
-  color: var(--zz-text-secondary);
-}
 .wallet-intro {
   font-size: 12px;
   line-height: 1.8;
@@ -211,14 +205,24 @@
   z-index: 1;
 }
 .wallet.compact .wallet-balance strong {
-  font-size: 28px;
+  font-size: var(--zz-font-md);
+  letter-spacing: normal;
+}
+.wallet.compact .wallet-balance {
+  flex-direction: row;
+  align-items: baseline;
+  flex-wrap: wrap;
 }
 .wallet.compact .wallet-offer {
-  flex-direction: column;
-  align-items: stretch;
   margin-top: 8px;
-  padding: 14px 0;
+  padding: 8px 0;
 }
 .wallet.compact .wallet-primary {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--zz-brand);
+  text-decoration: underline;
+  text-underline-offset: 3px;
   white-space: normal;
 }

@@ -54,6 +54,32 @@ describe('问答会话存储', () => {
     vi.restoreAllMocks();
   });
 
+  it('upgrades existing version-one conversations and commits an Agent reply with its checkpoint removal', () => {
+    const initial = open();
+    const id = initial.create(vault);
+    initial.appendTurn(vault, id, TURN);
+    initial.close();
+    store = undefined;
+    const old = new DatabaseSync(filename);
+    old.exec(
+      'DROP TABLE agent_document_files; DROP TABLE agent_documents; DROP TABLE agent_runs; PRAGMA user_version = 1',
+    );
+    old.close();
+
+    const migrated = open();
+    expect(migrated.get(vault, id).messages).toHaveLength(2);
+    const pending = migrated.startAgentRun(vault, id, '继续任务', null, 'original-model');
+    migrated.saveAgentCheckpoint(pending.task.id, Uint8Array.of(1, 2, 3));
+    const reopened = open();
+    expect(reopened.get(vault, id).pendingAgent).toEqual(pending.task);
+    expect(reopened.getAgentRun(vault, id)?.checkpoint).toEqual(Uint8Array.of(1, 2, 3));
+    expect(() => reopened.appendTurn(vault, id, TURN, 'wrong-run')).toThrow();
+    expect(reopened.get(vault, id).messages).toHaveLength(2);
+    reopened.appendTurn(vault, id, TURN, pending.task.id);
+    expect(reopened.get(vault, id).messages).toHaveLength(4);
+    expect(reopened.getAgentRun(vault, id)).toBeNull();
+  });
+
   it('重开后保留会话和每条消息的范围、引用与元数据', () => {
     vi.spyOn(Date, 'now').mockReturnValue(100);
     const initial = open();
@@ -259,7 +285,7 @@ describe('问答会话存储', () => {
 
   it('遇到未来版本的会话库时保留现有库', () => {
     const db = new DatabaseSync(filename);
-    db.exec('PRAGMA user_version = 2');
+    db.exec('PRAGMA user_version = 99');
     db.close();
     const original = readFileSync(filename);
 

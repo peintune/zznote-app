@@ -30,7 +30,7 @@
     正文限宽（UI-03）：宽屏下不限宽的话一行能到 1000px+，读起来来回摆头。
     760px 约合 38 个汉字/行，接近印刷品的舒适区间；窄窗口时自动收缩。
   */
-  max-width: 760px;
+  max-width: var(--note-paper-width, 760px);
   margin: 0 auto;
   padding: clamp(24px, 5cqw, 44px) clamp(20px, 5cqw, 56px) 18vh;
   background: var(--zz-bg-surface);
@@ -42,11 +42,8 @@
 }
 
 .surface:not(.split) .tiptap-host {
-  padding-inline: clamp(12px, 3cqw, 36px);
+  padding-inline: var(--note-paper-gutter);
   background: var(--zz-bg-canvas);
-}
-.surface:not(.split) .tiptap-content {
-  border-inline: 1px solid var(--zz-border-subtle);
 }
 
 .tiptap-host .tiptap-content > * + * {

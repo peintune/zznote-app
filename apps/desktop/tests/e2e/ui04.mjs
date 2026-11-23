@@ -52,6 +52,14 @@ mkdirSync(path.join(vault, '项目'), { recursive: true });
 writeFileSync(path.join(vault, '项目', 'a.xlsx'), 'x');
 writeFileSync(path.join(vault, '报告.pdf'), 'x');
 
+const officeFiles = [
+  { name: '项目计划.DOCX', icon: 'file-word' },
+  { name: '项目预算.xlsx', icon: 'file-excel' },
+  { name: '项目汇报.ppt', icon: 'file-powerpoint' },
+  { name: '演示文稿.pptx', icon: 'file-powerpoint' },
+];
+for (const { name } of officeFiles) writeFileSync(path.join(vault, name), 'fixture');
+
 const childEnv = { ...process.env };
 delete childEnv.ELECTRON_RUN_AS_NODE;
 
@@ -88,6 +96,22 @@ const colors = new Set(icons.map((i) => i.color).filter(Boolean));
 check('不同类型文件有不同颜色', colors.size >= 3, `${colors.size} 种颜色`);
 const paths = new Set(icons.map((i) => i.path));
 check('不同类型文件有不同图标形状', paths.size >= 3, `${paths.size} 种形状`);
+
+for (const { name, icon } of officeFiles) {
+  const badge = page.locator(`[data-path="${name}"] [data-file-icon="${icon}"]`);
+  check(`${name} 使用对应的办公软件标识`, (await badge.count()) === 1);
+}
+
+const filter = page.getByRole('button', { name: '筛选文件', exact: true });
+await filter.click();
+await page.getByRole('textbox', { name: '筛选文件' }).fill('项目汇报.ppt');
+const filtered = page.locator('.filter-item [data-file-icon="file-powerpoint"]');
+await filtered.waitFor();
+await filtered.click();
+await page.locator('.tab.active [data-file-icon="file-powerpoint"]').waitFor();
+await page.locator('.viewer [data-file-icon="file-powerpoint"]').waitFor();
+await filter.click();
+await page.screenshot({ path: '/tmp/zznote-file-icons.png' });
 
 // ---- 2. 保存不报错 ----
 await page.locator('.sidebar .row', { hasText: 'note' }).first().click();

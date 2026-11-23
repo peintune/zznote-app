@@ -106,6 +106,7 @@ describe('问答会话界面', () => {
       conversationId: 'saved',
       requestId: expect.any(String),
       scope: { includeCode: true },
+      agent: true,
     });
   });
 

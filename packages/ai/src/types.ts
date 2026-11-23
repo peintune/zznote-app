@@ -14,6 +14,10 @@ export interface ChatMessage {
   content: string;
   /** `role: 'tool'` 时必填：对应哪一次调用。 */
   tool_call_id?: string;
+  /** `role: 'assistant'` 时可以携带本轮请求的工具调用。 */
+  tool_calls?: ToolCall[];
+  /** Provider-private reasoning to replay within the active tool loop. */
+  reasoning_content?: string;
 }
 
 /** 工具定义（OpenAI function calling 形状）。 */

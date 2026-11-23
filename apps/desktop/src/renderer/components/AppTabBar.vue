@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { t } from '../i18n/zh-CN';
-import { fileVisual } from '../lib/file-types';
 import { useVaultStore } from '../stores/vault';
+import FileTypeIcon from './FileTypeIcon.vue';
 import ZzIcon from './ZzIcon.vue';
 
 const vault = useVaultStore();
@@ -28,11 +28,15 @@ function onAuxClick(event: MouseEvent, relPath: string): void {
           :title="tab.relPath"
           @click="emit('open', tab.relPath)"
         >
-          <ZzIcon :name="fileVisual(tab.relPath).icon" :size="15" />
+          <FileTypeIcon :path="tab.relPath" />
           <span class="label">{{ tab.title }}</span>
           <span v-if="tab.dirty" class="dirty" :title="t('editorUnsaved')" />
         </button>
-        <button class="close" :title="t('workspaceCloseTab', { name: tab.title })" @click="emit('close', tab.relPath)">
+        <button
+          class="close"
+          :title="t('workspaceCloseTab', { name: tab.title })"
+          @click="emit('close', tab.relPath)"
+        >
           <ZzIcon name="close" :size="13" />
         </button>
       </div>
@@ -42,12 +46,11 @@ function onAuxClick(event: MouseEvent, relPath: string): void {
 
 <style scoped>
 .tabbar {
-  height: var(--zz-tabbar-height);
   flex: 0 0 auto;
   display: flex;
   align-items: center;
   background: var(--zz-bg-canvas);
-  border-bottom: 1px solid var(--zz-border-subtle);
+  margin: 8px var(--workspace-inset) 0;
   overflow: hidden;
 }
 
@@ -55,7 +58,7 @@ function onAuxClick(event: MouseEvent, relPath: string): void {
   display: flex;
   align-items: center;
   gap: var(--zz-space-1);
-  padding: 3px var(--zz-space-3);
+  padding: 0;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;

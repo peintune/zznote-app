@@ -1,7 +1,47 @@
 // ported from pasteguana/lib/account.js @8252ba8
 import { WalletSchema } from '@zznote/shared';
 import { HOSTED_ENDPOINT } from './hosted';
-import { MAX_OUTPUT, MAX_WIRE, type GenerateOptions, type GenerateResult } from './provider';
+import {
+  generate,
+  MAX_OUTPUT,
+  MAX_WIRE,
+  type GenerateOptions,
+  type GenerateResult,
+} from './provider';
+
+async function checkHostedResponse(response: Response): Promise<Response> {
+  if (response.ok) return response;
+  // 仅用于识别错误类别，不展示服务端可能回显的内容。
+  let text = '';
+  const reader = response.body?.getReader();
+  try {
+    if (reader) {
+      const chunk = await reader.read();
+      text = new TextDecoder().decode(chunk.value?.subarray(0, 16_384));
+    }
+  } finally {
+    await reader?.cancel().catch(() => {});
+    reader?.releaseLock();
+  }
+  if (response.status === 401 || response.status === 403)
+    throw new Error('登录已过期，请重新邮箱登录。');
+  if (/余额|积分|insufficient/i.test(text))
+    throw new Error('AI 积分不足，请签到领取免费积分或充值后重试。');
+  if (/尚未开放|未配置/i.test(text)) throw new Error('内置 AI 暂未开放，可配置自己的大模型。');
+  throw new Error('内置 AI 暂时不可用，请稍后手动重试。');
+}
+
+/** 工具调用走平台已有的 Chat Completions 通道，由平台记录实际用量。 */
+export async function generateHostedAgentTurn(options: GenerateOptions): Promise<GenerateResult> {
+  if (!options.key) throw new Error('请先邮箱登录或注册，再使用内置 AI。');
+  const fetcher = options.fetchImpl ?? fetch;
+  return generate({
+    ...options,
+    service: { ...options.service, stream: false },
+    requestOptions: { ...options.requestOptions, request_id: crypto.randomUUID() },
+    fetchImpl: async (url, init) => checkHostedResponse(await fetcher(url, init)),
+  });
+}
 
 /** 同 pasteguana：估价 → UUID 幂等任务 → NDJSON 增量 → 服务端结算收据。 */
 export async function generateHosted(options: GenerateOptions): Promise<GenerateResult> {
@@ -22,27 +62,7 @@ export async function generateHosted(options: GenerateOptions): Promise<Generate
       signal,
       redirect: 'error',
     });
-    if (!response.ok) {
-      // 只用有限字节识别错误类别，绝不展示回显的凭据/笔记/上游消息。
-      let text = '';
-      const reader = response.body?.getReader();
-      try {
-        if (reader) {
-          const chunk = await reader.read();
-          text = new TextDecoder().decode(chunk.value?.subarray(0, 16_384));
-        }
-      } finally {
-        await reader?.cancel().catch(() => {});
-        reader?.releaseLock();
-      }
-      if (response.status === 401 || response.status === 403)
-        throw new Error('登录已过期，请重新邮箱登录。');
-      if (/余额|积分|insufficient/i.test(text))
-        throw new Error('AI 积分不足，请签到领取免费积分或充值后重试。');
-      if (/尚未开放|未配置/i.test(text)) throw new Error('内置 AI 暂未开放，可配置自己的大模型。');
-      throw new Error('内置 AI 暂时不可用，请稍后手动重试。');
-    }
-    return response;
+    return checkHostedResponse(response);
   }
   const quoteResponse = await request('/ai/quote', { messages });
   const quoteReader = quoteResponse.body?.getReader();

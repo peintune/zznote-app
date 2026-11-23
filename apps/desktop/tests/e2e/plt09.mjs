@@ -92,7 +92,7 @@ try {
   await dialog.getByRole('button', { name: '关闭账号与积分', exact: true }).click();
   assert.equal(await reminder.count(), 0);
   await page.getByRole('button', { name: 'AI 助手', exact: true }).click();
-  await page.locator('.ask-account-bar button').click();
+  await page.locator('.ask-account-bar a').click();
   await dialog.getByRole('button', { name: '退出 AI 账号', exact: true }).click();
   await dialog.locator('#account-email').waitFor();
   await dialog.getByRole('button', { name: '关闭账号与积分', exact: true }).click();

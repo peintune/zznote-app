@@ -38,7 +38,7 @@
 | `--zz-border-subtle` / `default` / `strong` | 三级描边 |
 | `--zz-brand` / `brand-hover` | 品牌色（选中、焦点、主按钮） |
 | `--zz-danger` / `warning` / `success` | 语义色 |
-| `--zz-file-<kind>` | 文件类型色（12 类，深浅各一套） |
+| `--zz-file-<kind>` | 文件类型和 Office 标识配色，分浅色与深色 |
 | `--zz-code-<role>` | 语法高亮色（keyword/string/number/comment/function/type/variable/tag） |
 
 **层级规则**：相邻两层容器的背景必须有差异（canvas → surface 或反向），靠描边而不是阴影分隔。
@@ -91,7 +91,7 @@
 | 输入框 | 26px 高，1px 描边，focus 时描边变品牌色而不是加外发光 |
 | 标签页 | 最大 220px，激活态使用选中底色，未保存显示 6px 圆点 |
 | 树节点 | 缩进 14px/层；目录在前、同类按 `localeCompare('zh-CN')` 排序 |
-| 文件图标 | 12 类（md/text/code/sheet/pdf/doc/slide/image/audio/video/archive/plain），**每类独立形状 + 独立颜色**；形状是主信息、颜色是加速，色弱用户靠形状也能分辨 |
+| 文件图标 | Office 文档使用 W、X、P 文件标识，PDF 与 Pages、Numbers、Keynote 使用各自的图形。通用格式按内容类型使用独立轮廓和配色。文件树、标签页、搜索结果和兜底查看器共用同一套映射 |
 | 右键菜单 | 第一列图标 16px 定宽（有无图标都对齐）；分组用 1px 分隔线；危险项 hover 用 `--zz-danger` 底而不是品牌色 |
 | 弹出菜单 | 贴按钮向上/向下弹（底部工具条一律向上）；当前项右侧打勾 |
 | 代码块 | 语法高亮走 `--zz-code-*` token；语言标注在右上角（`pre[data-language]::after`）；注释斜体、不加粗（会破坏等宽对齐） |

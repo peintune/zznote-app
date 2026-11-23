@@ -101,6 +101,7 @@ export type {
 
 // HTML 转换拆成 tokenizer 与序列化器两个文件（各自在 400 行内），对外统一导出。
 export { htmlTitle, htmlToMarkdown, rewriteLocalImages } from './html-markdown';
+export { publicPageText } from './public-page-text';
 export { decodeEntities, parseHtml } from './html-parse';
 export type { HtmlNode } from './html-parse';
 

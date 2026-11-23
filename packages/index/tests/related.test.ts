@@ -54,9 +54,11 @@ async function setup(): Promise<void> {
     { path: 'b.md', title: '倒排索引', tags: ['检索'], seg: ['倒排 索引 检索 词频'] },
     { path: 'c.md', title: '键盘', tags: ['开箱'], seg: ['键盘 手感 打字'] },
     { path: 'd.md', title: '笔记', tags: [], seg: ['生活 杂记'] },
+    { path: 'e.html', title: '网页快照', tags: ['检索'], seg: ['倒排 索引 导航'] },
   ];
   for (const file of files) {
-    insertFile.run(file.path, null, 'note', file.title, 0, 0, '', '', null, 0);
+    const kind = file.path.endsWith('.html') ? 'html' : 'md';
+    insertFile.run(file.path, null, kind, file.title, 0, 0, '', '', null, 0);
     const id = Number(db.prepare('SELECT id FROM files WHERE path = ?').get(file.path)?.['id']);
     for (const tag of file.tags) insertTag.run(id, tag);
     insertChunk.run(id, 0, '', file.seg.join(' '), file.seg.join(' '), 1, 1, 10, 0);
@@ -95,7 +97,7 @@ describe('candidatesByTag', () => {
 describe('candidatesByTerms', () => {
   it('命中正文词的笔记会出现，并按命中块数排序', () => {
     const rows = candidatesByTerms(db, ['倒排', '索引'], 'a.md', 40);
-    expect(rows.map((row) => row.path)).toContain('b.md');
+    expect(rows.map((row) => row.path)).toEqual(['b.md']);
   });
 
   it('不相关的笔记不会出现', () => {

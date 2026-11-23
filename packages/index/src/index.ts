@@ -20,3 +20,4 @@ export * from './related-notes';
 export * from './tag-migration';
 export * from './pdf-text';
 export * from './indexer';
+export { extractPdfText } from './pdf-text';

@@ -36,6 +36,10 @@ const MESSAGES: Record<string, string> = {
 
   ZZ_AI_CREDITS_REQUIRED: creditsMessages.creditsInsufficient,
   ZZ_AI_SIGNIN_REQUIRED: creditsMessages.creditsLoginRequired,
+  ZZ_AI_OUTPUT_LIMIT: '模型回答被截断。可以继续任务或缩小问题范围。',
+  ZZ_AI_TASK_LIMIT: '本轮调用次数已用完，可以继续任务。',
+  ZZ_AI_TOOL_RESPONSE_INVALID: '模型返回的工具调用无法执行。可以继续任务。',
+  ZZ_AI_SERVICE_FAILED: 'AI 服务未完成请求，可以重试或检查模型配置。',
   ZZ_ACCOUNT_SIGNIN_REQUIRED: creditsMessages.historySignInHint,
 
   // 通用

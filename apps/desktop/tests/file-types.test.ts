@@ -1,14 +1,12 @@
 /**
  * 文件类型图标映射（UI-04）。
  *
- * 用户反馈「不同类型的文件需要不同颜色的不同 icon」——这个映射一旦错，
- * 界面上就是「.ts 和 .py 长得一样」，肉眼很难在大量文件里发现，
- * 所以用测试守住「同族不同色、未知有兜底」这两条。
+ * 办公文件按应用区分，通用格式按内容分类。
  */
 
 import { describe, expect, it } from 'vitest';
 
-import { extensionOf, fileVisual, FILE_KIND_BY_EXT } from '../src/renderer/lib/file-types';
+import { extensionOf, fileVisual } from '../src/renderer/lib/file-types';
 
 describe('扩展名解析', () => {
   it('取最后一个点之后的部分并转小写', () => {
@@ -50,24 +48,32 @@ describe('文件类型视觉', () => {
     expect(a.colorVar).toBe(b.colorVar);
   });
 
-  it('每种类型都有独立的图标（形状是主信息，色弱也能分辨）', () => {
-    /*
-      按扩展名遍历全部映射，收集「kind → 图标」：
-      - 同一个 kind 内的所有扩展名必须拿到同一个图标（.ts 与 .py 一致）；
-      - 不同 kind 的图标不能重复，否则形状就不带信息了。
-    */
-    const iconByKind = new Map<string, string>();
-    for (const [ext, kind] of Object.entries(FILE_KIND_BY_EXT)) {
-      const icon = fileVisual(`file${ext}`).icon;
-      const existing = iconByKind.get(kind);
-      if (existing) expect(icon).toBe(existing);
-      else iconByKind.set(kind, icon);
-    }
+  it.each([
+    { icon: 'file-word', files: ['报告.doc', '收据.DOCX', '模板.dotx', '宏.docm'] },
+    { icon: 'file-excel', files: ['预算.xls', '报表.XLSX', '模板.xltx', '宏.xlsm'] },
+    { icon: 'file-powerpoint', files: ['演示.ppt', '汇报.PPTX', '模板.potx', '放映.ppsx'] },
+    { icon: 'file-pages', files: ['方案.pages'] },
+    { icon: 'file-numbers', files: ['预算.numbers'] },
+    { icon: 'file-keynote', files: ['汇报.key'] },
+  ])('使用 $icon 标识应用格式', ({ icon, files }) => {
+    for (const filename of files) expect(fileVisual(`目录/${filename}`).icon).toBe(icon);
+  });
 
-    const kinds = new Set(Object.values(FILE_KIND_BY_EXT));
-    expect(iconByKind.size).toBe(kinds.size);
-    // 图标两两不同
-    expect(new Set(iconByKind.values()).size).toBe(iconByKind.size);
+  it('PDF 和通用格式用各自的内容图标', () => {
+    const files = [
+      '报告.pdf',
+      '数据.csv',
+      '文档.odt',
+      '演示.odp',
+      '照片.png',
+      '曲目.mp3',
+      '影片.mp4',
+      '备份.zip',
+    ];
+    const icons = files.map((filename) => fileVisual(filename).icon);
+    expect(new Set(icons).size).toBe(files.length);
+    expect(fileVisual('数据.csv').icon).toBe('file-sheet');
+    expect(fileVisual('演示.odp').icon).toBe('file-slide');
   });
 
   it('未知扩展名有兜底，不返回 undefined', () => {

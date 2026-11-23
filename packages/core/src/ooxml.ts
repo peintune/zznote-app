@@ -274,7 +274,9 @@ export function columnToIndex(ref: string): number {
 }
 
 /** 抽 pptx：按幻灯片输出文本。 */
-export function extractPptx(data: Uint8Array): ExtractedText & { slides: string[][] } {
+export function extractPptx(
+  data: Uint8Array,
+): ExtractedText & { slides: string[][]; thumbnail?: Uint8Array } {
   const { files, warnings } = unzip(data);
 
   const slideFiles = filesUnder(files, 'ppt/slides/slide')
@@ -288,17 +290,39 @@ export function extractPptx(data: Uint8Array): ExtractedText & { slides: string[
 
   const slides = slideFiles.map((file) => {
     const xml = decodeXml(file.data);
-    // 幻灯片文本也在 `<a:t>` 里。
-    return [...xml.matchAll(/<a:t(?:\s[^>]*)?>([\s\S]*?)<\/a:t>/g)]
-      .map((match) => decodeEntities(match[1] ?? '').trim())
-      .filter((text) => text !== '');
+    const paragraphs = [...xml.matchAll(/<a:p(?:\s[^>]*)?>([\s\S]*?)<\/a:p>/g)];
+    if (!paragraphs.length)
+      return slideTextRuns(xml)
+        .map((text) => text.trim())
+        .filter(Boolean);
+    return paragraphs
+      .map((paragraph) =>
+        slideTextRuns(paragraph[1] ?? '')
+          .join('')
+          .trim(),
+      )
+      .filter(Boolean);
   });
 
   const text = slides
     .map((parts, index) => `## 幻灯片 ${index + 1}\n${parts.join('\n')}`)
     .join('\n\n');
 
-  return { text, blocks: slides.length, warnings, slides };
+  const thumbnail =
+    findFile(files, 'docProps/thumbnail.jpeg') ?? findFile(files, 'docProps/thumbnail.png');
+  return {
+    text,
+    blocks: slides.length,
+    warnings,
+    slides,
+    ...(thumbnail && thumbnail.data.length <= 512 * 1024 ? { thumbnail: thumbnail.data } : {}),
+  };
+}
+
+function slideTextRuns(xml: string): string[] {
+  return [...xml.matchAll(/<a:t(?:\s[^>]*)?>([\s\S]*?)<\/a:t>|<a:br(?:\s[^>]*)?\/>/g)].map(
+    (match) => (match[1] === undefined ? '\n' : decodeEntities(match[1])),
+  );
 }
 
 /** 从 `ppt/slides/slide12.xml` 取 12。 */

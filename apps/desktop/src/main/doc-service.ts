@@ -9,7 +9,9 @@
  * 是 CPU 密集的，放主进程至少不算错（真要优化应搬 worker，见 ADR 遗留）。
  */
 
-import { extractByExtension } from '@zznote/preview';
+import { stat } from 'node:fs/promises';
+import { nativeImage } from 'electron';
+import { extractByExtension, extractPptx } from '@zznote/preview';
 import { ZZ_ERROR_CODES, ZzError, type IpcOutput } from '@zznote/shared';
 
 import { activeVault } from './vault-service';
@@ -18,7 +20,38 @@ import { activeVault } from './vault-service';
 export type DocContent = IpcOutput<'vault.readDoc'>;
 
 /** 支持的扩展名。 */
-const SUPPORTED = new Set(['docx', 'xlsx', 'pptx']);
+const SUPPORTED = new Set(['docx', 'xlsx']);
+
+async function presentationThumbnail(
+  file: string,
+  embedded?: Uint8Array,
+): Promise<string | undefined> {
+  let image = embedded && nativeImage.createFromBuffer(Buffer.from(embedded));
+  if (
+    (!image || image.isEmpty()) &&
+    (process.platform === 'darwin' || process.platform === 'win32')
+  ) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      image = await Promise.race([
+        nativeImage.createThumbnailFromPath(file, { width: 960, height: 540 }),
+        new Promise<undefined>((resolve) => {
+          timer = setTimeout(() => resolve(undefined), 4000);
+        }),
+      ]).catch(() => undefined);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  if (!image || image.isEmpty()) return undefined;
+  const { width, height } = image.getSize();
+  if (width > 960 || height > 680) {
+    const scale = Math.min(960 / width, 680 / height);
+    image = image.resize({ width: Math.max(1, Math.round(width * scale)) });
+  }
+  const bytes = image.toPNG({ scaleFactor: 1 });
+  return bytes.length <= 1_500_000 ? bytes.toString('base64') : undefined;
+}
 
 /** 读并解析文档。 */
 export async function readDoc(relPath: string): Promise<DocContent> {
@@ -28,6 +61,30 @@ export async function readDoc(relPath: string): Promise<DocContent> {
   }
 
   const extension = (relPath.split('.').pop() ?? '').toLowerCase();
+  if (extension === 'ppt' || extension === 'pptx') {
+    const file = await vault.resolve(relPath);
+    const info = await stat(file.absolute);
+    if (!info.isFile()) throw new ZzError(ZZ_ERROR_CODES.ZZ_FILE_NOT_FOUND, '演示文稿不存在');
+    if (info.size > 50 * 1024 * 1024) return { kind: extension, text: '', blocks: 0, warnings: [] };
+    let extracted: ReturnType<typeof extractPptx> | undefined;
+    if (extension === 'pptx') {
+      const data = await vault.readBinary(relPath);
+      try {
+        extracted = extractPptx(data);
+      } catch {
+        // Office thumbnail providers may still show a preview when text extraction fails.
+      }
+    }
+    const thumbnail = await presentationThumbnail(file.absolute, extracted?.thumbnail);
+    return {
+      kind: extension,
+      text: extracted?.text ?? '',
+      blocks: extracted?.blocks ?? 0,
+      warnings: extracted?.warnings ?? [],
+      slides: extracted?.slides,
+      thumbnail,
+    };
+  }
   if (!SUPPORTED.has(extension)) {
     throw new ZzError(ZZ_ERROR_CODES.ZZ_INVALID_INPUT, `不支持解析 .${extension} 文件`);
   }
@@ -51,9 +108,5 @@ export async function readDoc(relPath: string): Promise<DocContent> {
   if (Array.isArray(detailed['sheets'])) {
     base.sheets = detailed['sheets'] as DocContent['sheets'];
   }
-  if (Array.isArray(detailed['slides'])) {
-    base.slides = detailed['slides'] as DocContent['slides'];
-  }
-
   return base;
 }

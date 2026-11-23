@@ -73,7 +73,7 @@ const DocxParagraphSchema = z
 /** 文档解析结果（PV-03）。四种文档共用一条通道，按 `kind` 区分载荷。 */
 export const DocContentSchema = z
   .object({
-    kind: z.enum(['docx', 'xlsx', 'pptx']),
+    kind: z.enum(['docx', 'xlsx', 'pptx', 'ppt']),
     /** 纯文本，进索引与搜索用。 */
     text: z.string(),
     blocks: z.number().int().nonnegative(),
@@ -86,5 +86,6 @@ export const DocContentSchema = z
       .optional(),
     /** pptx 专用。 */
     slides: z.array(z.array(z.string())).optional(),
+    thumbnail: z.string().max(2_000_000).optional(),
   })
   .strict();

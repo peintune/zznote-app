@@ -20,6 +20,7 @@ export interface HtmlOptions {
   resolveImage?: (src: string) => string | null;
   /** 是否把 `[[双链]]` 转成纯文本（导出场景没有「跳转」的概念）。 */
   flattenWikiLinks?: boolean;
+  safe?: boolean | undefined;
 }
 
 /** 渲染结果。 */
@@ -43,6 +44,7 @@ export function renderHtmlDocument(
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
+${options.safe ? "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'\">" : ''}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(options.title)}</title>
 <style>${BASE_STYLE}</style>
@@ -102,6 +104,7 @@ function renderBlock(node: RootContent, state: RenderState): string {
       return renderTable(node, state);
 
     case 'html':
+      if (state.options.safe) return escapeHtml(node.value);
       // 原始 HTML 原样输出：导出的是用户自己的内容，且渲染目标是浏览器而非应用内。
       return node.value;
 
@@ -212,6 +215,8 @@ function renderInlineNode(node: InlineNode, state: RenderState): string {
       return `<code>${escapeHtml(node.value ?? '')}</code>`;
 
     case 'link': {
+      if (state.options.safe && !/^(?:https?:\/\/|mailto:)/i.test(node.url ?? ''))
+        return renderInline(node.children ?? [], state);
       const title = node.title ? ` title="${escapeAttr(node.title)}"` : '';
       return `<a href="${escapeAttr(node.url ?? '')}"${title}>${renderInline(node.children ?? [], state)}</a>`;
     }
@@ -251,6 +256,8 @@ function renderImage(node: InlineNode, state: RenderState): string {
   } else if (state.options.resolveImage) {
     state.missed += 1;
   }
+
+  if (state.options.safe && !inlined) return escapeHtml(alt);
 
   const title = node.title ? ` title="${escapeAttr(node.title)}"` : '';
   return `<img src="${escapeAttr(finalSrc)}" alt="${escapeAttr(alt)}"${title}${widthAttr}>`;

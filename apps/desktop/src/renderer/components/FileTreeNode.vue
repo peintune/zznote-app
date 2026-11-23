@@ -12,7 +12,7 @@ import { computed, nextTick, ref, useId } from 'vue';
 
 import { useFilesStore } from '../stores/files';
 import { useTreeStore, type TreeEntry } from '../stores/tree';
-import { fileVisual } from '../lib/file-types';
+import FileTypeIcon from './FileTypeIcon.vue';
 import ZzIcon from './ZzIcon.vue';
 
 const props = defineProps<{
@@ -39,19 +39,6 @@ const loading = computed(() => tree.isLoading(props.entry.path));
 const children = computed(() => tree.childrenOf(props.entry.path));
 const active = computed(() => props.activePath === props.entry.path);
 const renaming = computed(() => files.renaming === props.entry.path);
-
-/**
- * 文件类型图标与颜色（UI-04）。
- *
- * 目录不走 `fileVisual`：目录只有「展开/收起」两种形态，形状本身就带信息，
- * 再上色反而和里面的文件抢视觉。
- */
-const visual = computed(() => fileVisual(props.entry.name));
-const iconName = computed(() => {
-  if (isDir.value) return expanded.value ? 'folder-open' : 'folder';
-  return visual.value.icon;
-});
-const iconColor = computed(() => (isDir.value ? undefined : `var(${visual.value.colorVar})`));
 
 const renameInput = ref<HTMLInputElement | null>(null);
 const dragOver = ref(false);
@@ -167,12 +154,11 @@ function onKeydown(event: KeyboardEvent): void {
       <span v-else class="chevron placeholder" />
 
       <ZzIcon
-        :name="iconName"
-        :size="16"
-        class="type-icon"
-        :class="{ 'type-icon-folder': isDir }"
-        :style="{ color: iconColor }"
+        v-if="isDir"
+        :name="expanded ? 'folder-open' : 'folder'"
+        class="type-icon type-icon-folder"
       />
+      <FileTypeIcon v-else :path="entry.name" class="type-icon" />
 
       <input
         v-if="renaming"

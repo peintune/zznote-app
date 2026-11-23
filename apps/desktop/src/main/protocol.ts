@@ -9,6 +9,17 @@ import { vaultRoot } from './paths';
 const SCHEME = 'zznote-file';
 export const APP_URL = `${SCHEME}://app/index.html`;
 const APP_ORIGIN = `${SCHEME}://app/`;
+const PRESENTATION_CSP = [
+  "default-src 'none'",
+  'script-src zznote-file://presentation',
+  "style-src 'unsafe-inline' zznote-file://presentation",
+  'img-src data: blob:',
+  'font-src data: blob:',
+  "connect-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  'frame-ancestors zznote-file://app',
+].join('; ');
 
 /** 01-architecture.md 的 CSP，额外收紧 object-src / base-uri / form-action。 */
 const CSP = [
@@ -25,6 +36,8 @@ const CSP = [
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.pdf': 'application/pdf',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.md': 'text/markdown; charset=utf-8',
@@ -71,6 +84,12 @@ export function registerFileProtocol(rendererDir: string): void {
     if (url.protocol !== `${SCHEME}:`) return reject('协议不匹配');
 
     if (url.hostname === 'app') return serve(rendererDir, url.pathname);
+    if (
+      url.hostname === 'presentation' &&
+      (url.pathname === '/presentation.html' || url.pathname.startsWith('/assets/'))
+    ) {
+      return serve(rendererDir, url.pathname, true);
+    }
     if (url.hostname === 'vault') {
       const root = vaultRoot();
       return root ? serve(root, url.pathname) : reject('未登记笔记库');
@@ -96,7 +115,7 @@ function hasTraversal(raw: string): boolean {
   return /(?:^|[/\\])\.\.(?:[/\\]|$)/.test(decoded) || decoded.includes('\\');
 }
 
-async function serve(root: string, pathname: string): Promise<Response> {
+async function serve(root: string, pathname: string, presentation = false): Promise<Response> {
   let relative: string;
   try {
     relative = decodeURIComponent(pathname).replace(/^\/+/, '');
@@ -122,7 +141,8 @@ async function serve(root: string, pathname: string): Promise<Response> {
     status: 200,
     headers: {
       'Content-Type': MIME[path.extname(target).toLowerCase()] ?? 'application/octet-stream',
-      'Content-Security-Policy': CSP,
+      'Content-Security-Policy': presentation ? PRESENTATION_CSP : CSP,
+      ...(presentation ? { 'Access-Control-Allow-Origin': 'null' } : {}),
       'X-Content-Type-Options': 'nosniff',
     },
   });

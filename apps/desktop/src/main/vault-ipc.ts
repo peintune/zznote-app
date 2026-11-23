@@ -7,6 +7,7 @@ import { shell } from 'electron';
 import { isExecutable } from './executable-guard';
 import { onActiveVaultChanged } from './index-service';
 import { readDoc } from './doc-service';
+import { readPreview } from './document-preview';
 import { handleIpc, type IpcHandler } from './ipc';
 import { maybeSnapshot } from './notes-service';
 import { activeVault, activeVaultRoot, updateVaults, vaultRegistry } from './vault-service';
@@ -113,6 +114,8 @@ export const vaultHandlers: Partial<Record<IpcChannel, IpcHandler>> = {
 
   'vault.readDoc': (raw) =>
     handleIpc('vault.readDoc', raw, async (input) => readDoc(input.relPath)),
+  'vault.readPreview': (raw) =>
+    handleIpc('vault.readPreview', raw, (input) => readPreview(input.relPath)),
 
   'vault.writeBinary': (raw) =>
     handleIpc('vault.writeBinary', raw, async (input) => {

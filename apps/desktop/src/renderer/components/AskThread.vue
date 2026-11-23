@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onMounted, ref, watch } from 'vue';
+import type { AgentPlan } from '@zznote/shared';
 
 import type { ConversationMessage } from '../composables/useConversation';
 import { t } from '../i18n/zh-CN';
@@ -17,6 +18,10 @@ const props = defineProps<{
   hasVault: boolean;
   error: string | null;
   retrieval: RetrievalProgress;
+  plan: AgentPlan;
+  conversationId: string | null;
+  vaultId: string | null;
+  busy: boolean;
 }>();
 
 const emit = defineEmits<{ open: [relPath: string, line?: number] }>();
@@ -40,7 +45,7 @@ watch(
   },
 );
 watch(
-  () => [props.messages, props.pending, props.streamed, props.error, props.retrieval],
+  () => [props.messages, props.pending, props.streamed, props.error, props.retrieval, props.plan],
   async () => {
     await nextTick();
     scrollToLatest();
@@ -74,15 +79,29 @@ function stageHint(): string {
         />
         <AskReply
           :message="message"
+          :document-context="vaultId && conversationId ? { vaultId, conversationId } : undefined"
           :scoped="Boolean(messages[index - 1]?.scope?.file || messages[index - 1]?.scope?.folder)"
+          :action-context="
+            !busy && index === messages.length - 1 && vaultId && conversationId
+              ? { vaultId, conversationId }
+              : undefined
+          "
           @open="(path, line) => emit('open', path, line)"
         />
       </template>
     </template>
+    <p v-if="error && !pending && streamed" class="answer partial">
+      {{ streamed }}
+    </p>
     <template v-if="pending">
       <p class="question">
         {{ pending }}
       </p>
+      <ol v-if="plan.length" class="agent-plan" :aria-label="t('agentPlan')">
+        <li v-for="(step, index) in plan" :key="index" :data-status="step.status">
+          {{ step.content }} <small>{{ t(`agentStep_${step.status}`) }}</small>
+        </li>
+      </ol>
       <AskRetrieval
         v-if="retrieval.candidateCount"
         :progress="retrieval"
@@ -96,7 +115,7 @@ function stageHint(): string {
       </p>
     </template>
     <p v-else-if="!error && messages.length === 0" class="empty">
-      {{ !hasVault ? t('convNoVault') : configured ? t('askIdle') : t('askIdleSearchOnly') }}
+      {{ !hasVault ? t('convNoVault') : configured ? t('askAgentIdle') : t('askIdleSearchOnly') }}
     </p>
   </div>
 </template>
@@ -126,6 +145,16 @@ function stageHint(): string {
 .stage-hint,
 .empty {
   font-size: var(--zz-font-sm);
+}
+
+.agent-plan {
+  margin: 0 0 12px;
+  padding-inline-start: 22px;
+  font-size: var(--zz-font-sm);
+}
+
+.agent-plan small {
+  color: var(--zz-text-secondary);
 }
 
 .error {

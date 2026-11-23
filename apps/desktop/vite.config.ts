@@ -24,7 +24,10 @@ export default defineConfig({
     target: 'chrome152',
     sourcemap: true,
     rollupOptions: {
-      input: path.join(root, 'src/renderer/index.html'),
+      input: {
+        app: path.join(root, 'src/renderer/index.html'),
+        presentation: path.join(root, 'src/renderer/presentation.html'),
+      },
     },
     // 应用是本地加载（file://），没有网络传输成本；单包 1.6MB / gzip 400KB 可接受。
     // Tiptap + ProseMirror + KaTeX + remark 都在这一包里，拆包对单页应用没有收益

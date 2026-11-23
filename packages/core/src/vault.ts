@@ -12,6 +12,7 @@ import { isErrno, resolveInVault, toVaultRelative } from './paths';
 import {
   buildRenameMap,
   collectReferenceEdits,
+  type RenameMap,
   type ReferenceEdit,
   type ScanTarget,
 } from './references';
@@ -184,6 +185,17 @@ export class Vault {
     return collectReferenceEdits(targets, map);
   }
 
+  async previewQualifiedRenames(
+    maps: readonly RenameMap[],
+    signal?: AbortSignal,
+  ): Promise<ReferenceEdit[][]> {
+    const targets = await this.collectMarkdown(signal);
+    return maps.map((map) => {
+      signal?.throwIfAborted();
+      return collectReferenceEdits(targets, map);
+    });
+  }
+
   /**
    * 重命名并更新引用（CORE-02）。
    *
@@ -207,12 +219,13 @@ export class Vault {
   }
 
   /** 收集库内所有 Markdown 文件的内容（跳过 .zznote 等隐藏目录）。 */
-  private async collectMarkdown(): Promise<ScanTarget[]> {
+  private async collectMarkdown(signal?: AbortSignal): Promise<ScanTarget[]> {
     const out: ScanTarget[] = [];
 
     const walk = async (relDir: string): Promise<void> => {
       const entries = await this.list(relDir);
       for (const entry of entries) {
+        signal?.throwIfAborted();
         const name = entry.path.split('/').pop() ?? entry.path;
         // 跳过隐藏目录与依赖目录：它们不属于笔记内容。
         if (name.startsWith('.') || name === 'node_modules') continue;

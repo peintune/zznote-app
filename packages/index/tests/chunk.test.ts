@@ -3,6 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { chunkMarkdown, chunkPlainText } from '../src/chunk';
 
 describe('chunkMarkdown', () => {
+  it('滤掉导入网页的导航和脚本，并保留正文行号', () => {
+    const chunks = chunkMarkdown(
+      '<nav>导航\n搜索菜单</nav>\n\n&lt;script&gt;跟踪代码&lt;/script&gt;\n\n真实正文。',
+    );
+    expect(chunks).toMatchObject([{ text: '真实正文。', startLine: 6, endLine: 6 }]);
+  });
+
   it('按标题层级生成 heading_path，且行号跳过 frontmatter', () => {
     const text = [
       '---',

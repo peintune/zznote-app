@@ -46,7 +46,7 @@ it('没有 node_modules/.bin/vite 仍能生成主进程与 renderer 产物', asy
     `,
     );
     mkdirSync(path.join(root, 'node_modules'));
-    for (const name of ['esbuild', 'vite']) {
+    for (const name of ['esbuild', 'vite', 'pdfjs-dist']) {
       const packageRoot = path.dirname(require.resolve(`${name}/package.json`));
       symlinkSync(
         packageRoot,
@@ -69,6 +69,8 @@ it('没有 node_modules/.bin/vite 仍能生成主进程与 renderer 产物', asy
     expect(readFileSync(path.join(root, 'dist/renderer/index.html'), 'utf8')).toContain(
       'build fixture',
     );
+    expect(existsSync(path.join(root, 'dist/renderer/pdf-assets/cmaps'))).toBe(true);
+    expect(existsSync(path.join(root, 'dist/renderer/pdf-assets/standard_fonts'))).toBe(true);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

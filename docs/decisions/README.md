@@ -115,5 +115,16 @@
 | 0095 | [MCP 笔记级隐私开关：`mcp: false` 逐篇隐藏](0095-mcp-note-privacy-switch.md) | 已接受 |
 | 0098 | [外部 AI（MCP）设置页，启用写权限，并堵住范围白名单的三个绕过](0098-mcp-settings-and-scope-hardening.md) | 已接受 |
 | 0099 | [首次启动：说明数据去向，让用户选择是否发送匿名统计](0099-first-run-telemetry-choice.md) | 已接受 |
+| 0081 | [内置 AI 按 2 万 token 消耗 100 积分计费](0081-hosted-ai-token-rate.md) | 已接受 |
+| 0082 | [桌面通用助手的工具循环](0082-desktop-agent-loop.md) | 已接受 |
+| 0083 | [启用 Deep Agents 与本地任务恢复](0083-deep-agents-runtime-and-checkpoints.md) | 已接受 |
+| 0084 | [Agent 批量整理与文档成品](0084-agent-file-batches-and-documents.md) | 已接受 |
+| 0085 | [Agent 混合研究和公开数据源](0085-agent-mixed-research-and-market-data.md) | 已接受 |
+| 0086 | [统一助手入口与演示文稿预览](0086-unified-assistant-and-presentation-preview.md) | 已接受 |
+| 0087 | [PDF 和演示文稿的分页预览、助手成品与引文](0087-multipage-previews-and-agent-output.md) | 已接受 |
+| 0088 | [演示文稿滚动与工具调用修正](0088-slide-navigation-and-agent-recovery.md) | 已接受 |
+| 0089 | [实际多页 PPT 加载与助手正文导出](0089-pptx-batch-loading-and-text-export.md) | 已接受 |
+| 0090 | [助手导出 PowerPoint 与过滤工具标记](0090-agent-pptx-and-tool-markup.md) | 已接受 |
+| 0091 | [Deep Agents 保留模型推理和工具执行](0091-agent-reasoning-and-native-tools.md) | 已接受 |
 
 M0-04 的六份 ADR 共享一份可复现证据目录：[`evidence/`](evidence/)，按 `SPK-1` ~ `SPK-6` 分文件，含实测命令、原始输出、版本与许可证、URL 与 HTTP 状态，以及明确列出的未验证项。

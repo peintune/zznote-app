@@ -26,7 +26,7 @@ const status = ref<ProStatus>({
   problem: null,
 });
 
-/** 上次操作的错误（登录失败、下单失败等）。 */
+/** 上次操作的错误（如验证码或登录失败）。 */
 const lastError = ref('');
 
 /** 是否正在请求（用于禁用按钮，防重复点击）。 */
@@ -90,42 +90,6 @@ async function logout(): Promise<void> {
   }
 }
 
-/**
- * 恢复购买。
- *
- * 与登出的差别：只清 error，不动授权——
- * 网络失败时本地授权还在，用户仍是 Pro。
- */
-async function restore(): Promise<void> {
-  busy.value = true;
-  lastError.value = '';
-  try {
-    const result = await window.zz.account.refresh({});
-    if (result.ok) status.value = result.data;
-    else lastError.value = result.error.message;
-  } finally {
-    busy.value = false;
-  }
-}
-
-/** 购买：下单并打开收银台。 */
-async function purchase(sku: string): Promise<boolean> {
-  busy.value = true;
-  lastError.value = '';
-  try {
-    const result = await window.zz.account.createOrder({ sku });
-    if (!result.ok) {
-      lastError.value = result.error.message;
-      return false;
-    }
-    // 地址已由主进程校验过域名，直接交给系统浏览器打开。
-    await window.zz.app.openExternal({ url: result.data.checkoutUrl });
-    return true;
-  } finally {
-    busy.value = false;
-  }
-}
-
 /** 账号 store。 */
 export function useAccountStore() {
   return {
@@ -137,7 +101,5 @@ export function useAccountStore() {
     requestCode,
     login,
     logout,
-    restore,
-    purchase,
   };
 }

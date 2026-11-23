@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { AI_CONTRACTS, AskScopeSchema, AskTimingsSchema } from './ai-contracts';
+import { AgentBatchReceiptSchema } from './agent-contracts';
 
 export const ConversationIdSchema = z.uuid();
 export const ConversationTitleSchema = z
@@ -18,6 +19,17 @@ export const ConversationMetaSchema = z
     rewritten: askResult.rewritten,
     timings: AskTimingsSchema.nullable(),
     trace: askResult.trace.optional(),
+    actions: askResult.actions,
+    appliedActions: z.array(z.number().int().min(0).max(3)).max(4).optional(),
+    batches: z
+      .array(
+        z
+          .object({ index: z.number().int().min(0).max(3), receipt: AgentBatchReceiptSchema })
+          .strict(),
+      )
+      .max(4)
+      .optional(),
+    webSources: askResult.webSources,
   })
   .strict();
 
@@ -34,11 +46,21 @@ export const ConversationMessageSchema = z
   })
   .strict();
 
+export const PendingAgentRunSchema = z
+  .object({
+    id: z.uuid(),
+    question: z.string().min(1).max(2000),
+    scope: AskScopeSchema.nullable(),
+  })
+  .strict();
+
 export const ConversationDetailSchema = z
   .object({
     id: ConversationIdSchema,
     title: z.string(),
     messages: z.array(ConversationMessageSchema),
+    pendingAgent: PendingAgentRunSchema.optional(),
+    pendingAgentModelChanged: z.boolean().optional(),
   })
   .strict();
 
@@ -55,6 +77,7 @@ export type ConversationMeta = z.infer<typeof ConversationMetaSchema>;
 export type ConversationMessage = z.infer<typeof ConversationMessageSchema>;
 export type ConversationDetail = z.infer<typeof ConversationDetailSchema>;
 export type ConversationSummary = z.infer<typeof ConversationSummarySchema>;
+export type PendingAgentRun = z.infer<typeof PendingAgentRunSchema>;
 
 const empty = z.object({}).strict();
 const byId = z.object({ id: ConversationIdSchema }).strict();

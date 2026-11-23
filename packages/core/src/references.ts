@@ -43,6 +43,8 @@ export interface RenameMap {
   fromPath: string;
   /** 新相对路径（含扩展名）。 */
   toPath: string;
+  /** 仅匹配限定到笔记库路径的引用。目录会匹配下面的路径。 */
+  qualified?: 'file' | 'directory';
 }
 
 /** 正在扫描的一个文件。 */
@@ -87,6 +89,16 @@ export function buildRenameMap(fromPath: string, toPath: string): RenameMap {
 
 /** 新名字的候选写法（用于决定替换成什么）。 */
 function replacementFor(target: string, map: RenameMap): string {
+  if (map.qualified) {
+    const canonical = target.replace(/^\.\//, '');
+    const next =
+      map.qualified === 'directory'
+        ? map.toPath + canonical.slice(map.fromPath.length)
+        : /\.(md|markdown)$/i.test(map.fromPath) && canonical !== map.fromPath
+          ? map.toPath.replace(/\.(md|markdown)$/i, '')
+          : map.toPath;
+    return target.startsWith('./') ? `./${next}` : next;
+  }
   const isPath = target.includes('/');
   const hasExt = /\.(md|markdown)$/i.test(target);
 
@@ -98,8 +110,15 @@ function replacementFor(target: string, map: RenameMap): string {
 }
 
 /** 引用是否指向被重命名的文件。 */
-function matches(target: string, alias: Set<string>): boolean {
+function matches(target: string, alias: Set<string>, map: RenameMap, source: string): boolean {
   const trimmed = target.replace(/^\.\//, '').trim();
+  if (map.qualified) {
+    if (target.startsWith('./') && source.includes('/')) return false;
+    if (!target.startsWith('./') && !trimmed.includes('/')) return false;
+    if (map.qualified === 'directory')
+      return trimmed === map.fromPath || trimmed.startsWith(`${map.fromPath}/`);
+    return trimmed === map.fromPath || trimmed === map.fromPath.replace(/\.(md|markdown)$/i, '');
+  }
   return alias.has(trimmed);
 }
 
@@ -118,7 +137,7 @@ export function rewriteReferences(
 
   // 1) Obsidian 双链与嵌入：用 parseLinks（已屏蔽代码块）。
   for (const link of parseLinks(content)) {
-    if (!matches(link.target, alias)) continue;
+    if (!matches(link.target, alias, map, path)) continue;
 
     const next = replacementFor(link.target, map);
     // raw 形如 `![[A#h|x]]`，把 target 那一段换掉，其余（!、#h、|x）原样保留。
@@ -139,12 +158,14 @@ export function rewriteReferences(
   // 2) Markdown 链接 `[x](A.md)` 与 `![x](A.png)`。
   // 单独扫一遍是因为 parseLinks 只管 `[[ ]]` 方言。
   const mdLink = /(!?)\[([^\]\n]*)\]\(([^)\s]+)(\s+"[^"]*")?\)/g;
-  for (const match of content.matchAll(mdLink)) {
+  // Markdown links may be relative to the containing note. Batch mode rewrites
+  // qualified wikilinks, whose destinations can be identified from the vault root.
+  for (const match of map.qualified ? [] : content.matchAll(mdLink)) {
     const start = match.index ?? 0;
     const target = (match[3] ?? '').trim();
     // 去掉可能的锚点与查询串再比较。
     const [bare, anchor] = splitAnchor(target);
-    if (!matches(bare, alias)) continue;
+    if (!matches(bare, alias, map, path)) continue;
 
     const nextBare = replacementFor(bare, map);
     if (nextBare === bare) continue;

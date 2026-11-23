@@ -7,7 +7,7 @@
 <script setup lang="ts">
 import { t } from '../i18n/zh-CN';
 import type { FileItem, FullItem, SearchMode, Snippet } from '../composables/useQuickSearch';
-import ZzIcon from './ZzIcon.vue';
+import FileTypeIcon from './FileTypeIcon.vue';
 
 defineProps<{
   mode: SearchMode;
@@ -58,7 +58,7 @@ function clip(text: string): string {
         :class="{ active: index === cursor }"
         @click="emit('pick', index)"
       >
-        <ZzIcon name="note" :size="13" class="item-icon" />
+        <FileTypeIcon :path="item.path" />
         <span class="item-title">{{ item.title || item.path }}</span>
         <span class="item-path">{{ item.path }}</span>
       </button>
@@ -76,6 +76,7 @@ function clip(text: string): string {
         @click="emit('pick', index)"
       >
         <div class="hit-head">
+          <FileTypeIcon :path="item.path" />
           <span class="item-title">{{ item.title || item.path }}</span>
           <span class="hit-count">{{ t('searchHitCount', { count: item.hits }) }}</span>
           <span class="item-path">{{ item.path }}</span>
@@ -125,11 +126,6 @@ function clip(text: string): string {
   background: var(--zz-bg-selected);
 }
 
-.item-icon {
-  color: var(--zz-text-tertiary);
-  flex: 0 0 auto;
-}
-
 .item-title {
   font-size: var(--zz-font-md);
   color: var(--zz-text-primary);
@@ -150,7 +146,7 @@ function clip(text: string): string {
 
 .hit-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--zz-space-2);
 }
 

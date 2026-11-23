@@ -7,6 +7,23 @@
 
 import { z } from 'zod';
 
+import {
+  AgentActionKeySchema,
+  AgentActionSchema,
+  AgentBatchReceiptSchema,
+  AgentDataProviderSchema,
+  AgentDocumentSchema,
+  AgentFormatSchema,
+  AgentPathSchema,
+  AgentPlanSchema,
+  AgentWebSourceSchema,
+  LegacyAgentActionSchema,
+} from './agent-contracts';
+
+const AgentWebStatusSchema = z
+  .object({ configured: z.boolean(), managed: z.boolean(), secure: z.boolean() })
+  .strict();
+
 /** 服务协议（AI-14）：`chat` 是 OpenAI 兼容聊天接口，`systemone` 是 JEV 判定接口。 */
 export const ProviderKindSchema = z.enum(['chat', 'systemone']);
 
@@ -64,6 +81,8 @@ export const AskScopeSchema = z
   })
   .strict();
 
+export type AskScope = z.infer<typeof AskScopeSchema>;
+
 /** AI 通道。 */
 export const AI_CONTRACTS = {
   /*
@@ -79,6 +98,11 @@ export const AI_CONTRACTS = {
         question: z.string().trim().min(1).max(2000),
         /** 强制只检索、不生成（用户手动切换）。 */
         forceSearch: z.boolean().optional(),
+        agent: z.boolean().optional(),
+        /** 继续该会话已保存的 Agent 任务。实际问题与范围从主进程读取。 */
+        resumeAgent: z.boolean().optional(),
+        /** 显式使用当前模型重跑原任务，丢弃旧模型的检查点。 */
+        restartAgent: z.boolean().optional(),
         /**
          * 本次提问的编号，由界面生成（AI-11）。
          * 流式事件与「取消」都靠它认人：界面可能连点两次提问，
@@ -93,7 +117,9 @@ export const AI_CONTRACTS = {
       .strict(),
     output: z
       .object({
-        mode: z.enum(['search', 'answer']),
+        mode: z.enum(['search', 'answer', 'agent']),
+        actions: z.array(AgentActionSchema).max(4).optional(),
+        webSources: z.array(AgentWebSourceSchema).max(10).optional(),
         answer: z.string(),
         sources: z.array(
           z
@@ -138,6 +164,47 @@ export const AI_CONTRACTS = {
     channel: 'ai.cancelAsk',
     input: z.object({ requestId: z.string().min(1).max(64) }).strict(),
     output: z.object({ found: z.boolean() }).strict(),
+  },
+  'ai.applyAgentAction': {
+    channel: 'ai.applyAgentAction',
+    input: AgentActionKeySchema,
+    output: LegacyAgentActionSchema,
+  },
+  'ai.applyAgentBatch': {
+    channel: 'ai.applyAgentBatch',
+    input: AgentActionKeySchema.extend({
+      dirtyPaths: z.array(AgentPathSchema.min(1)).max(500),
+      retry: z.boolean().optional(),
+    }),
+    output: AgentBatchReceiptSchema,
+  },
+  'ai.agentDocument': {
+    channel: 'ai.agentDocument',
+    input: z.discriminatedUnion('operation', [
+      AgentActionKeySchema.extend({ operation: z.literal('preview') }),
+      AgentActionKeySchema.extend({ operation: z.literal('status') }),
+      AgentActionKeySchema.extend({ operation: z.literal('save'), format: AgentFormatSchema }),
+      AgentActionKeySchema.extend({ operation: z.literal('retry'), format: AgentFormatSchema }),
+    ]),
+    output: z
+      .object({
+        document: AgentDocumentSchema,
+        preview: z.string().max(150_000).optional(),
+        saved: z.boolean().optional(),
+      })
+      .strict(),
+  },
+  'ai.agentWebStatus': {
+    channel: 'ai.agentWebStatus',
+    input: z.object({ provider: AgentDataProviderSchema.optional() }).strict(),
+    output: AgentWebStatusSchema,
+  },
+  'ai.saveAgentWebKey': {
+    channel: 'ai.saveAgentWebKey',
+    input: z
+      .object({ key: z.string().max(4096), provider: AgentDataProviderSchema.optional() })
+      .strict(),
+    output: AgentWebStatusSchema,
   },
   /*
     AI 配置状态：界面据此决定「问笔记」显示什么措辞，
@@ -280,6 +347,13 @@ export const AI_CONTRACTS = {
 export const AI_ASK_EVENT_CHANNEL = 'ai.askProgress' as const;
 
 export const AiAskEventSchema = z.discriminatedUnion('type', [
+  z
+    .object({
+      type: z.literal('plan'),
+      requestId: z.string().min(1).max(64),
+      plan: AgentPlanSchema,
+    })
+    .strict(),
   z
     .object({
       type: z.literal('retrieval'),

@@ -47,6 +47,24 @@
   white-space: nowrap;
 }
 
+.agent-resume {
+  margin: 0 12px 8px;
+  padding: 8px;
+  border: 1px solid var(--zz-border-default);
+  border-radius: var(--zz-radius-sm);
+  font-size: var(--zz-font-sm);
+  overflow-wrap: anywhere;
+}
+
+.agent-resume p {
+  margin: 0 0 6px;
+}
+.agent-resume button {
+  padding: 4px 8px;
+  border-radius: var(--zz-radius-sm);
+  background: var(--zz-bg-selected);
+}
+
 .icon-button {
   display: grid;
   flex: 0 0 auto;

@@ -1,71 +1,234 @@
-<!--
-  PDF 查看器（PV-03）。
-
-  用 Chromium 内置的 PDF 查看器：Electron 里的 `<iframe>`/`<embed>` 指向 `zznote-file://`
-  就能调起它，自带滚动、缩放、页码、搜索、文字选择与复制。
-
-  为什么不用 pdf.js：`pdfjs-dist` 解包 37MB（含 worker、字体、CMap），
-  而我们能拿到的一切（渲染、搜索、选择）Chromium 已经提供，且性能更好。
-  代价是**样式不可定制**（工具栏是 Chromium 的），以及「缩略图侧栏」依赖它自带的实现。
--->
 <script setup lang="ts">
-import { computed } from 'vue';
-
+import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
+import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { t } from '../../i18n/zh-CN';
+import { unwrap } from '../../lib/ipc';
 
 const props = defineProps<{ relPath: string }>();
+const emit = defineEmits<{ failed: [] }>();
+const viewport = ref<HTMLDivElement>();
+const canvas = ref<HTMLCanvasElement>();
+const doc = shallowRef<PDFDocumentProxy>();
+const page = ref(1);
+const paintedPage = ref(0);
+const zoom = ref(1);
+const width = ref(0);
+const loading = ref(true);
+const problem = ref(false);
+let observer: ResizeObserver | undefined;
+let active: RenderTask | undefined;
 
-/**
- * 用 `zznote-file://` 协议加载。
- *
- * 加 `#toolbar=1&navpanes=1` 让 Chromium 显示工具栏与缩略图侧栏；
- * `#view=FitH` 让页面宽度自适应（默认是 100% 缩放，宽页面要横向滚动）。
- */
-const src = computed(() => {
-  const encoded = props.relPath
-    .split('/')
-    .map((part) => encodeURIComponent(part))
-    .join('/');
-  return `zznote-file://vault/${encoded}#toolbar=1&navpanes=1&view=FitH`;
+onMounted(() => {
+  if (!viewport.value) return;
+  observer = new ResizeObserver(([entry]) => {
+    width.value = Math.floor(entry?.contentRect.width ?? 0);
+  });
+  observer.observe(viewport.value);
 });
+onBeforeUnmount(() => observer?.disconnect());
+
+function failed() {
+  problem.value = true;
+  loading.value = false;
+  emit('failed');
+}
+
+watch(
+  () => props.relPath,
+  async (relPath, _, cleanup) => {
+    let current = true;
+    let dispose: (() => Promise<void>) | undefined;
+    cleanup(() => {
+      current = false;
+      active?.cancel();
+      void dispose?.().catch(() => undefined);
+    });
+    loading.value = true;
+    problem.value = false;
+    doc.value = undefined;
+    page.value = 1;
+    paintedPage.value = 0;
+    zoom.value = 1;
+    try {
+      const [data, pdf] = await Promise.all([
+        unwrap(window.zz.vault.readPreview({ relPath })),
+        import('pdfjs-dist'),
+      ]);
+      if (!current) return;
+      if (data.format !== 'pdf') throw new Error();
+      pdf.GlobalWorkerOptions.workerSrc = new URL(pdfWorker, window.location.href).href;
+      const task = pdf.getDocument({
+        data: new Uint8Array(data.bytes),
+        useWasm: false,
+        cMapUrl: new URL('./pdf-assets/cmaps/', window.location.href).href,
+        cMapPacked: true,
+        standardFontDataUrl: new URL('./pdf-assets/standard_fonts/', window.location.href).href,
+      });
+      dispose = () => task.destroy();
+      const document = await task.promise;
+      if (current) doc.value = document;
+    } catch {
+      if (current) failed();
+    }
+  },
+  { immediate: true },
+);
+
+watch(
+  [doc, page, zoom, width],
+  async ([document, number, scale, available], _, cleanup) => {
+    if (!document || !available || !canvas.value) return;
+    let current = true;
+    let render: RenderTask | undefined;
+    cleanup(() => {
+      current = false;
+      render?.cancel();
+    });
+    try {
+      const previous = active;
+      previous?.cancel();
+      const [original] = await Promise.all([
+        document.getPage(number),
+        previous?.promise.catch(() => undefined),
+      ]);
+      const surface = canvas.value;
+      if (!current || !surface) return;
+      const originalSize = original.getViewport({ scale: 1 });
+      const fit = Math.max(0.1, (available - 24) / originalSize.width);
+      const view = original.getViewport({ scale: Math.min(fit, 1.4) * scale });
+      const ratio = Math.min(
+        window.devicePixelRatio || 1,
+        2,
+        Math.sqrt(10_000_000 / (view.width * view.height)),
+      );
+      surface.width = Math.ceil(view.width * ratio);
+      surface.height = Math.ceil(view.height * ratio);
+      surface.style.width = `${view.width}px`;
+      surface.style.height = `${view.height}px`;
+      render = original.render({
+        canvas: surface,
+        viewport: view,
+        transform: [ratio, 0, 0, ratio, 0, 0],
+      });
+      active = render;
+      await render.promise;
+      if (current) {
+        paintedPage.value = number;
+        loading.value = false;
+      }
+    } catch {
+      if (current) failed();
+    } finally {
+      if (active === render) active = undefined;
+    }
+  },
+  { flush: 'post' },
+);
+
+async function openExternal() {
+  await window.zz.vault.openExternalFile({ relPath: props.relPath });
+}
 </script>
 
 <template>
   <div class="pdf-viewer">
-    <p class="hint">
-      {{ t('pdfHint') }}
-    </p>
-    <!--
-      用 <embed> 而不是 <iframe>：Chromium 的 PDF 查看器在 embed 里占满容器更稳定，
-      iframe 偶尔会在容器高度变化时留白。
-    -->
-    <embed class="frame" type="application/pdf" :src="src" />
+    <div v-if="doc && !problem" class="preview-bar">
+      <button
+        type="button"
+        :aria-label="t('previewPrevious')"
+        :disabled="page <= 1"
+        @click="page--"
+      >
+        ‹
+      </button>
+      <output>{{ t('previewPageCount', { page, count: doc.numPages }) }}</output>
+      <button
+        type="button"
+        :aria-label="t('previewNext')"
+        :disabled="page >= doc.numPages"
+        @click="page++"
+      >
+        ›
+      </button>
+      <span class="spacer" />
+      <button
+        type="button"
+        :aria-label="t('previewZoomOut')"
+        :disabled="zoom <= 0.5"
+        @click="zoom -= 0.25"
+      >
+        −
+      </button>
+      <button
+        type="button"
+        :aria-label="t('previewZoomIn')"
+        :disabled="zoom >= 2"
+        @click="zoom += 0.25"
+      >
+        +
+      </button>
+    </div>
+    <div ref="viewport" class="pdf-viewport">
+      <p v-if="loading" role="status">{{ t('editorLoading') }}</p>
+      <p v-else-if="problem" role="alert">
+        {{ t('previewPdfError') }}
+        <button type="button" class="text-link" @click="openExternal">
+          {{ t('pptxOpenExternal') }}
+        </button>
+      </p>
+      <canvas v-show="!loading && !problem" ref="canvas" :data-page="paintedPage" />
+    </div>
   </div>
 </template>
 
 <style scoped>
 .pdf-viewer {
   flex: 1;
-  min-height: 0;
   display: flex;
   flex-direction: column;
-  background: var(--zz-bg-canvas);
+  min-width: 0;
+  min-height: 0;
 }
-
-.hint {
-  flex: 0 0 auto;
-  margin: 0;
-  padding: 4px var(--zz-space-3);
-  font-size: var(--zz-font-xs);
-  color: var(--zz-text-tertiary);
-  border-bottom: 1px solid var(--zz-border-subtle);
-  background: var(--zz-bg-surface);
+.preview-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px 8px;
+  font-size: var(--zz-font-sm);
 }
-
-.frame {
+.preview-bar button {
+  min-width: 28px;
+  height: 28px;
+  border-radius: var(--zz-radius-sm);
+  font-size: 17px;
+}
+.preview-bar button:hover:enabled {
+  background: var(--zz-bg-hover);
+}
+.spacer {
+  flex: 1;
+}
+.pdf-viewport {
   flex: 1;
   min-height: 0;
-  width: 100%;
-  border: none;
+  overflow: auto;
+  background: var(--zz-bg-canvas);
+  padding: 10px 0;
+}
+.pdf-viewport p {
+  margin: 16px 12px;
+  text-align: center;
+  font-size: var(--zz-font-sm);
+}
+canvas {
+  display: block;
+  background: white;
+  margin: 0 auto;
+}
+.text-link {
+  text-decoration: underline;
+  color: var(--zz-brand);
+  margin-left: 8px;
 }
 </style>

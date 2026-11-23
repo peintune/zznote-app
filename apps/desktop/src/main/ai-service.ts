@@ -14,17 +14,24 @@
  * - **AI 回答**（配了 Key）：`DeepRetriever` + `qa_answer`，逐句带引用。
  */
 
-import { ZzError } from '@zznote/shared';
+import { createHash } from 'node:crypto';
+import { visibleModelText, ZzError } from '@zznote/shared';
 import { accountService } from './account-state';
+import { initAgentWebSettings } from './agent-web-settings';
 
 import {
   AiQueue,
   AiSettings,
   generate,
   generateHosted,
+  generateHostedAgentTurn,
   HOSTED_ENDPOINT,
+  OUTPUT_LIMIT_MESSAGE,
   type ChatMessage,
+  type GenerateOptions,
+  type GenerateResult,
   type SafeStorageLike,
+  type ToolDefinition,
 } from '@zznote/ai';
 
 let settings: AiSettings | null = null;
@@ -39,6 +46,7 @@ export function cancelHostedAi(): void {
 export async function initAiService(directory: string, storage: SafeStorageLike): Promise<void> {
   settings = new AiSettings(directory, storage);
   await settings.init();
+  await initAgentWebSettings(directory, storage);
   // 并发 2 / 排队 8 是 `AiQueue` 的默认值（手册 07）。问笔记是交互式操作，
   // 不该被后台整理任务挤掉，所以用默认优先级 submit。
   queue = new AiQueue(async (options) => {
@@ -51,7 +59,8 @@ export async function initAiService(directory: string, storage: SafeStorageLike)
         throw new Error('登录账号已变化，请重新发送。');
       const sessionSignal = hostedSession.signal;
       try {
-        return await generateHosted({
+        const transport = options.tools === undefined ? generateHosted : generateHostedAgentTurn;
+        return await transport({
           ...options,
           signal: AbortSignal.any([...(options.signal ? [options.signal] : []), sessionSignal]),
         });
@@ -119,26 +128,98 @@ export async function generateText(
     onText?: (text: string) => void;
   } = {},
 ): Promise<string> {
-  if (!settings || !queue) throw new Error('AI 服务尚未初始化。');
+  return (await generateResult(messages, purpose, options)).text;
+}
+
+async function agentCredentials() {
+  if (!settings) throw new Error('AI 服务尚未初始化。');
+  const account = accountService();
+  const email = account?.current().email.toLowerCase() ?? '';
+  const credentials = await settings.credentials('chat', account?.hostedToken());
+  const { id, endpoint, model } = credentials.service;
+  const identity = [
+    id,
+    endpoint,
+    model,
+    id === 'hosted' ? email : '',
+    settings.public().routing.judge,
+  ];
+  return {
+    credentials,
+    binding: createHash('sha256').update(JSON.stringify(identity)).digest('hex'),
+  };
+}
+
+export async function agentBinding(): Promise<string> {
+  return (await agentCredentials()).binding;
+}
+
+export async function createAgentGenerator(
+  signal: AbortSignal,
+  expectedBinding?: string,
+  onText?: (text: string) => void,
+) {
+  const { credentials, binding } = await agentCredentials();
+  if (expectedBinding && expectedBinding !== binding)
+    throw new Error('请切回任务原来的账号和模型后继续。');
+  const deepseekThinking = /^(?:deepseek-flash|deepseek-v4(?:\.1)?-(?:flash|pro))$/i.test(
+    credentials.service.model,
+  );
+  return (messages: ChatMessage[], tools: ToolDefinition[]) => {
+    onText?.('');
+    return submitResult({
+      ...credentials,
+      messages: deepseekThinking
+        ? messages.map((message) =>
+            message.role === 'assistant'
+              ? { ...message, reasoning_content: message.reasoning_content ?? '' }
+              : message,
+          )
+        : messages,
+      tools,
+      carryReasoning: deepseekThinking,
+      signal,
+      ...(onText ? { onText: (text: string) => onText(visibleModelText(text, true)) } : {}),
+      requestOptions: {
+        max_tokens: credentials.service.id === 'hosted' ? 2048 : deepseekThinking ? 6144 : 4096,
+        ...(deepseekThinking
+          ? { thinking: { type: 'enabled' }, reasoning_effort: 'low' }
+          : tools.length
+            ? { parallel_tool_calls: false }
+            : {}),
+      },
+    });
+  };
+}
+
+async function generateResult(
+  messages: ChatMessage[],
+  purpose: 'chat' | 'judge' | 'organize',
+  options: Pick<GenerateOptions, 'signal' | 'requestOptions' | 'onText' | 'tools'>,
+): Promise<GenerateResult> {
+  if (!settings) throw new Error('AI 服务尚未初始化。');
   const { service, key } = await settings.credentials(purpose, accountService()?.hostedToken());
-  const { outcome } = queue.submit({
-    service,
-    key,
-    messages,
-    ...(options.signal ? { signal: options.signal } : {}),
-    ...(options.requestOptions ? { requestOptions: options.requestOptions } : {}),
-    ...(options.onText ? { onText: options.onText } : {}),
-  });
+  return submitResult({ service, key, messages, ...options });
+}
+
+async function submitResult(
+  options: GenerateOptions & { service: GenerateOptions['service'] & { id: string } },
+) {
+  if (!queue) throw new Error('AI 服务尚未初始化。');
+  const { service } = options;
+  const { outcome } = queue.submit(options);
   const result = await outcome;
   if (result.status === 'failed') {
     if (service.id === 'hosted' && /积分不足|余额不足/.test(result.error))
       throw new ZzError('ZZ_AI_CREDITS_REQUIRED', 'AI 积分不足，请签到或充值。');
     if (service.id === 'hosted' && /登录/.test(result.error))
       throw new ZzError('ZZ_AI_SIGNIN_REQUIRED', '请先邮箱登录或注册。');
-    throw new Error(result.error);
+    if (result.error === OUTPUT_LIMIT_MESSAGE)
+      throw new ZzError('ZZ_AI_OUTPUT_LIMIT', OUTPUT_LIMIT_MESSAGE);
+    throw new ZzError('ZZ_AI_SERVICE_FAILED', result.error);
   }
   if (result.status === 'cancelled') throw new Error('已取消。');
-  return result.result.text;
+  return result.result;
 }
 
 /** 关闭队列（退出时调用，让进行中的请求 abort）。 */

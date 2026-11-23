@@ -144,3 +144,9 @@
   color: var(--zz-text-secondary);
   font-size: var(--zz-font-xs);
 }
+.web-source {
+  padding: 0;
+  text-align: start;
+  color: var(--zz-brand);
+  text-decoration: underline;
+}

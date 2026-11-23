@@ -29,18 +29,22 @@ const {
   scopeChoice,
   includeCode,
   pendingQuestion,
+  pendingAgent,
+  pendingAgentModelChanged,
   busy,
   error,
   refreshHistory,
   select,
+  refreshPendingModel,
   newConversation,
   send,
+  resumeAgent,
   startQuestion,
   rename,
   remove,
   clearHistory,
 } = useConversation({ vaultId: currentId, vaultLoading, activePath });
-const { asking, cancelling, streamed, stage, retrieval, error: askError } = ask;
+const { asking, cancelling, streamed, stage, retrieval, plan, error: askError } = ask;
 const resize = useSidebarResize({
   getWidth: () => props.width,
   setWidth: ui.setAskWidth,
@@ -84,6 +88,7 @@ watch(
   (visible) => {
     if (!visible) return;
     void refreshStatus();
+    void refreshPendingModel();
     void focusComposer();
   },
   { immediate: true },
@@ -238,8 +243,19 @@ defineExpose({
         :has-vault="vault.hasVault"
         :error="error ?? askError"
         :retrieval="retrieval"
+        :plan="plan"
+        :conversation-id="activeId"
+        :vault-id="vaultReady ? currentId : null"
+        :busy="busy"
         @open="onOpen"
       />
+
+      <div v-if="pendingAgent && !pendingQuestion" class="agent-resume">
+        <p>{{ pendingAgent.question }}</p>
+        <button type="button" :disabled="busy || !vaultReady" @click="resumeAgent">
+          {{ t(pendingAgentModelChanged ? 'agentRestartWithModel' : 'agentResume') }}
+        </button>
+      </div>
 
       <AskComposer
         ref="composer"

@@ -74,6 +74,30 @@ const server = createServer((request, response) => {
     // 生成请求：回答里引用 [1]。
     state.answerRequests.push(payload);
     response.writeHead(200, { 'Content-Type': 'application/json' });
+    if (
+      payload.tools?.some((tool) => tool.function.name === 'search_notes') &&
+      !payload.messages.some((message) => message.role === 'tool')
+    ) {
+      const call = {
+        id: 'call_retrieval',
+        type: 'function',
+        function: {
+          name: 'search_notes',
+          arguments: JSON.stringify({ query: user, mode: 'deep' }),
+        },
+      };
+      response.end(
+        JSON.stringify({
+          choices: [
+            {
+              message: { role: 'assistant', content: null, tool_calls: [call] },
+              finish_reason: 'tool_calls',
+            },
+          ],
+        }),
+      );
+      return;
+    }
     response.end(completion('握手依赖冰线装置控制超时[1]。'));
   });
 });
@@ -175,7 +199,7 @@ try {
     .locator('.degraded')
     .innerText()
     .catch(() => '');
-  check('界面显示降级提示', hint.includes('快速检索'), hint);
+  check('界面显示证据判定未完成', hint.includes('未完成证据判定'), hint);
 
   await page.screenshot({ path: '/tmp/ai10-degraded.png' });
 
@@ -200,8 +224,8 @@ try {
   check('回答自动出现且带引用编号', answerText.includes('握手依赖冰线装置'), answerText);
   check('有可点的引用按钮', (await page.locator('.ask-sidebar .answer .cite').count()) >= 1);
   check(
-    '确实发出了一次生成请求',
-    state.answerRequests.length === requestsBefore + 1,
+    '助手先请求检索，再生成回答',
+    state.answerRequests.length === requestsBefore + 2,
     `${state.answerRequests.length - requestsBefore} 次`,
   );
   check('提交后追问输入框已清空', (await dialog.locator('.search textarea').inputValue()) === '');

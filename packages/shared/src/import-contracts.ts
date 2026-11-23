@@ -141,4 +141,14 @@ export const IMPORT_EXPORT_CONTRACTS = {
     input: z.object({ relPath: z.string().max(4096) }).strict(),
     output: DocContentSchema,
   },
+  'vault.readPreview': {
+    channel: 'vault.readPreview',
+    input: z.object({ relPath: z.string().min(1).max(4096) }).strict(),
+    output: z
+      .object({
+        format: z.enum(['pdf', 'pptx', 'html']),
+        bytes: z.instanceof(Uint8Array),
+      })
+      .strict(),
+  },
 } as const;

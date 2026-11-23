@@ -17,10 +17,10 @@
 | CSV/TSV | csv, tsv | 表格视图（虚拟滚动）+ 源码视图 | 源码 | ✅ | ★ |
 | HTML | html, htm | **沙箱预览**（见下文）+ 源码视图 | 源码 | ✅（去掉标签） | ★ |
 | 图片 | png jpg jpeg gif webp svg avif bmp ico | 图片查看器（缩放、旋转、显示 EXIF 信息） | ❌ | 文件名 | ★ |
-| PDF | pdf | pdf.js（缩略图、搜索、页码跳转、文字选择复制） | ❌（标注放到 v3.1） | ✅ | ★ |
+| PDF | pdf | PDF.js 本地渲染，可翻页和缩放 | ❌（标注放到 v3.1） | ✅ | ★ |
 | Word | docx | docx-preview（或 @vue-office/docx） | ❌ | ✅（mammoth） | ★ |
 | Excel | xlsx, xls | SheetJS 解析 + 表格视图（多工作表） | ❌ | ✅（按工作表截断） | ★ |
-| PPT | pptx | @vue-office/pptx；效果不好时提示"用系统应用打开" | ❌ | ✅（抽取文字） | 二级 |
+| PPT | pptx、ppt | PPTX 逐页渲染，可滚动或用上一页、下一页切换。macOS 旧版 PPT 通过系统快速查看渲染，支持同样的导航。 | ❌ | PPTX 抽取文字 | 二级 |
 | 音频 | mp3 m4a wav ogg flac | `<audio>` 播放 + 波形（可选） | ❌ | 文件名（转写放到 v3.1） | ★ |
 | 视频 | mp4 webm mov | `<video>` 播放 | ❌ | 文件名 | ★ |
 | 电子书 | epub | epub.js（v3.1） | ❌ | ✅ | 二级 |
@@ -30,6 +30,7 @@
 
 - **许可证注意**：SheetJS 社区版要从官方 CDN 的 tgz 安装（npm 上的旧版本有漏洞），许可证是 Apache-2.0。pdf.js 是 Apache-2.0。docx-preview 是 Apache-2.0。@vue-office 是 MIT。选定后写进 ADR。
 - 大文件：超过 50MB 先提示，再打开；查看器内部尽量用流式或分页加载。
+- `vault.readPreview` 读取笔记库内最多 192 MiB 的 PPTX，或最多 64 MiB 的 PDF、旧版 PPT。PDF 由本地 Worker 分页处理。PPTX 从可见的隔离视口分批装载，文字和首图作为回退。PPTX 和旧版 PPT 共用滚动视口与页码，见 ADR 0087 至 0089。
 
 ## HTML 安全预览（重点）
 

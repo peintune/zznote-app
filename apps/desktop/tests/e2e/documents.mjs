@@ -15,6 +15,31 @@ import assert from 'node:assert/strict';
 
 import { launchApp } from './harness.mjs';
 
+function makePdf() {
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 160 120] /Contents 5 0 R >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 160 120] /Contents 6 0 R >>',
+    ...['1 0 0 rg', '0 0 1 rg'].map((color) => {
+      const content = `${color}\n10 10 140 100 re f\n`;
+      return `<< /Length ${content.length} >>\nstream\n${content}endstream`;
+    }),
+  ];
+  let pdf = '%PDF-1.4\n';
+  const offsets = objects.map((object, index) => {
+    const offset = String(pdf.length).padStart(10, '0');
+    pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
+    return `${offset} 00000 n \n`;
+  });
+  return Buffer.from(
+    pdf +
+      `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.join('')}trailer\n` +
+      `<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${pdf.length}\n%%EOF\n`,
+    'ascii',
+  );
+}
+
 const { page, close } = await launchApp({ prefix: 'zznote-docs-e2e-' });
 
 try {
@@ -76,7 +101,7 @@ try {
     return (crc ^ 0xffffffff) >>> 0;
   }
 
-  // 三个文档写进笔记库。
+  // 写进笔记库，经真实查看器加载。
   const docxBytes = makeZip({
     '[Content_Types].xml': '<Types/>',
     'word/document.xml':
@@ -93,12 +118,53 @@ try {
   });
   const pptxBytes = makeZip({
     'ppt/slides/slide1.xml': '<p:sld><a:t>季度回顾</a:t><a:t>增长 30%</a:t></p:sld>',
+    'ppt/slides/slide2.xml':
+      '<p:sld><a:p><a:r><a:t>合并 </a:t></a:r><a:r><a:t>文本</a:t></a:r></a:p></p:sld>',
+    'docProps/thumbnail.png': Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRfsAAAAASUVORK5CYII=',
+      'base64',
+    ),
+  });
+
+  const presentation = 'http://schemas.openxmlformats.org/presentationml/2006/main';
+  const drawing = 'http://schemas.openxmlformats.org/drawingml/2006/main';
+  const relationship = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const slideTitles = ['第一页', '第二页 · 预算', '第三页', '第四页', '第五页', '第六页'];
+  const pptxSlides = makeZip({
+    'ppt/presentation.xml':
+      `<p:presentation xmlns:p="${presentation}" xmlns:r="${relationship}">` +
+      '<p:sldIdLst>' +
+      slideTitles.map((_, i) => `<p:sldId id="${256 + i}" r:id="rId${i + 1}"/>`).join('') +
+      '</p:sldIdLst><p:sldSz cx="9144000" cy="5143500"/></p:presentation>',
+    'ppt/_rels/presentation.xml.rels':
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      slideTitles
+        .map((_, i) => i + 1)
+        .map(
+          (i) =>
+            `<Relationship Id="rId${i}" Type="${relationship}/slide" Target="slides/slide${i}.xml"/>`,
+        )
+        .join('') +
+      '</Relationships>',
+    ...Object.fromEntries(
+      slideTitles.map((title, i) => [
+        `ppt/slides/slide${i + 1}.xml`,
+        `<p:sld xmlns:p="${presentation}" xmlns:a="${drawing}"><p:cSld><p:spTree><p:sp>` +
+          '<p:nvSpPr><p:cNvPr id="1" name="Caption"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>' +
+          '<p:spPr><a:xfrm><a:off x="200000" y="200000"/><a:ext cx="6000000" cy="1000000"/>' +
+          '</a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>' +
+          `<p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>${title}</a:t></a:r></a:p>` +
+          '</p:txBody></p:sp></p:spTree></p:cSld></p:sld>',
+      ]),
+    ),
   });
 
   for (const [name, bytes] of [
     ['文档/合同.docx', docxBytes],
     ['文档/报价.xlsx', xlsxBytes],
     ['文档/回顾.pptx', pptxBytes],
+    ['文档/预算.pptx', pptxSlides],
+    ['文档/分页.pdf', makePdf()],
   ]) {
     await page.evaluate(
       async ({ path: relPath, base64 }) => {
@@ -129,9 +195,11 @@ try {
   );
   assert.equal(pptxParsed.ok, true);
   assert.deepEqual(pptxParsed.data.slides?.[0], ['季度回顾', '增长 30%']);
+  assert.deepEqual(pptxParsed.data.slides?.[1], ['合并 文本']);
 
   // 界面：xlsx 应渲染成表格。
-  await page.locator('.sidebar .icon-button[title="重试"]').click();
+  await page.locator('.sidebar').getByTitle('更多', { exact: true }).click();
+  await page.getByRole('menuitem', { name: '刷新文件列表' }).click();
   await page.waitForFunction(
     () => document.querySelector('.sidebar')?.textContent?.includes('文档'),
     undefined,
@@ -158,10 +226,87 @@ try {
   // pptx 界面。
   await page.locator('.sidebar .row', { hasText: '回顾.pptx' }).first().click();
   await page.waitForSelector('.pptx-viewer', { timeout: 15000 });
-  const pptxText = await page.locator('.pptx-viewer').innerText();
-  assert.ok(pptxText.includes('季度回顾'), 'pptx 查看器应显示幻灯片文字');
+  await page.locator('.pptx-viewer').getByText('季度回顾', { exact: true }).waitFor();
+  await page.waitForFunction(() => {
+    const thumbnail = document.querySelector('.pptx-viewer img.thumbnail');
+    return thumbnail?.complete && thumbnail.naturalWidth > 0;
+  });
+  const layout = await page.locator('.main .content').evaluate((element) => {
+    const tabs = element.previousElementSibling;
+    const style = getComputedStyle(element);
+    const tabStyle = tabs && getComputedStyle(tabs);
+    return {
+      above:
+        tabs?.classList.contains('tabbar') &&
+        tabs.getBoundingClientRect().bottom <= element.getBoundingClientRect().top,
+      insets: [parseFloat(style.marginLeft), parseFloat(style.marginRight)],
+      tabsInsets: [parseFloat(tabStyle?.marginLeft), parseFloat(tabStyle?.marginRight)],
+      borders: [
+        style.borderTopWidth,
+        style.borderRightWidth,
+        style.borderBottomWidth,
+        style.borderLeftWidth,
+      ],
+    };
+  });
+  assert.ok(layout.above, '文件标签位于内容上方');
+  assert.ok(layout.insets.every((inset) => inset >= 12));
+  assert.deepEqual(layout.tabsInsets, layout.insets);
+  assert.deepEqual(layout.borders, ['0px', '0px', '0px', '0px']);
 
-  console.log('[e2e] ✅ PV-03 文档查看器（docx/xlsx/pptx 解析与渲染）冒烟通过');
+  await page.locator('[data-path="文档/预算.pptx"]').click();
+  const frame = page.frameLocator('iframe[title="PowerPoint"]');
+  await frame.locator('[data-slide-index="0"] [data-mounted]').getByText('第一页').waitFor();
+  await frame.locator('[data-slide-index="1"] [data-mounted]').getByText('第二页 · 预算').waitFor();
+  assert.equal(await frame.locator('body').evaluate(() => typeof window.zz), 'undefined');
+  const scrollArea = frame.locator('#slides');
+  const frameBounds = await scrollArea.boundingBox();
+  assert.ok(frameBounds);
+  const slideHeight = await frame
+    .locator('[data-slide-index="0"]')
+    .evaluate((el) => el.clientHeight);
+  const pageIndicator = page.locator('.presentation-pages output');
+  assert.equal((await pageIndicator.innerText()).trim(), '1 / 6');
+  await page.mouse.move(
+    frameBounds.x + frameBounds.width / 2,
+    frameBounds.y + frameBounds.height / 2,
+  );
+  await page.mouse.wheel(0, slideHeight);
+  await page.waitForFunction(
+    () => document.querySelector('.presentation-pages output')?.textContent?.trim() === '2 / 6',
+  );
+  assert.ok(await scrollArea.evaluate((el) => el.scrollTop > 0));
+  await page.getByRole('button', { name: '上一页', exact: true }).click();
+  await page.waitForFunction(
+    () => document.querySelector('.presentation-pages output')?.textContent?.trim() === '1 / 6',
+  );
+  await page.getByRole('button', { name: '下一页', exact: true }).click();
+  await page.waitForFunction(
+    () => document.querySelector('.presentation-pages output')?.textContent?.trim() === '2 / 6',
+  );
+  await page.mouse.move(
+    frameBounds.x + frameBounds.width / 2,
+    frameBounds.y + frameBounds.height / 2,
+  );
+  await page.mouse.wheel(0, slideHeight * 8);
+  await page.waitForFunction(
+    () => document.querySelector('.presentation-pages output')?.textContent?.trim() === '6 / 6',
+  );
+  await frame.locator('[data-slide-index="5"] [data-mounted]').getByText('第六页').waitFor();
+
+  await page.locator('[data-path="文档/分页.pdf"]').click();
+  async function pageColor(number) {
+    const surface = page.locator(`.pdf-viewer canvas[data-page="${number}"]`);
+    await surface.waitFor();
+    return surface.evaluate((canvas) => [
+      ...canvas.getContext('2d').getImageData(canvas.width >> 1, canvas.height >> 1, 1, 1).data,
+    ]);
+  }
+  assert.deepEqual(await pageColor(1), [255, 0, 0, 255]);
+  await page.getByRole('button', { name: '下一页', exact: true }).click();
+  assert.deepEqual(await pageColor(2), [0, 0, 255, 255]);
+
+  console.log('[e2e] ✅ PV-03 文档查看器（Word、Excel、PowerPoint 六页与 PDF 双页）通过');
 
   console.log('[e2e] PV-03 端到端验收通过');
 } finally {

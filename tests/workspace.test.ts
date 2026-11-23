@@ -94,6 +94,8 @@ const APPROVED_EXTERNAL_DEPS = [
   'mdast-util-math',
   // AI-13（ADR 0068）：PDF 正文抽取。MIT，pdfjs-dist 的无依赖 serverless 打包。
   'unpdf',
+  // ADR 0090：本地生成可编辑的 PowerPoint 文件，MIT。
+  'pptxgenjs',
 ];
 
 const readJson = (relative: string): WorkspacePackage =>
