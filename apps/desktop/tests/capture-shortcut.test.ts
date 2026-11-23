@@ -120,14 +120,28 @@ describe('capture prefs', () => {
   };
 
   it('文件不存在时默认开启（手册 04 的默认）', () => {
-    expect(readCapturePrefs(tmpFile())).toEqual({ globalShortcut: true });
+    expect(readCapturePrefs(tmpFile())).toEqual({
+      globalShortcut: true,
+      accelerator: 'CommandOrControl+Shift+Space',
+    });
   });
 
   it('关闭是用户的选择：写 false 落盘，重启后仍然关闭', () => {
     const file = tmpFile();
-    expect(writeCapturePrefs(file, { globalShortcut: false })).toBe(true);
-    expect(readCapturePrefs(file)).toEqual({ globalShortcut: false });
-    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ globalShortcut: false });
+    expect(
+      writeCapturePrefs(file, {
+        globalShortcut: false,
+        accelerator: 'CommandOrControl+Shift+Space',
+      }),
+    ).toBe(true);
+    expect(readCapturePrefs(file)).toEqual({
+      globalShortcut: false,
+      accelerator: 'CommandOrControl+Shift+Space',
+    });
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({
+      globalShortcut: false,
+      accelerator: 'CommandOrControl+Shift+Space',
+    });
   });
 
   it.each([
@@ -138,12 +152,18 @@ describe('capture prefs', () => {
   ])('%s → 回到默认值（开启），不抛', (_name, content) => {
     const file = tmpFile();
     writeFileSync(file, content);
-    expect(readCapturePrefs(file)).toEqual({ globalShortcut: true });
+    expect(readCapturePrefs(file)).toEqual({
+      globalShortcut: true,
+      accelerator: 'CommandOrControl+Shift+Space',
+    });
   });
 
   it('写不进去（目录不存在）时返回 false 而不是抛', () => {
     expect(
-      writeCapturePrefs('/nonexistent-dir-zz/capture-prefs.json', { globalShortcut: true }),
+      writeCapturePrefs('/nonexistent-dir-zz/capture-prefs.json', {
+        globalShortcut: true,
+        accelerator: 'CommandOrControl+Shift+Space',
+      }),
     ).toBe(false);
   });
 });

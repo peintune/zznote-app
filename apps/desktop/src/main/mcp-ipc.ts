@@ -11,8 +11,5 @@ export const mcpHandlers = {
     handleIpc('mcp.saveSettings', raw, (input: IpcInput<'mcp.saveSettings'>) =>
       saveMcpSettings(input),
     ),
-  'mcp.buildConfig': (raw: unknown) =>
-    handleIpc('mcp.buildConfig', raw, (input: IpcInput<'mcp.buildConfig'>) =>
-      buildMcpConfig(input),
-    ),
+  'mcp.buildConfig': (raw: unknown) => handleIpc('mcp.buildConfig', raw, () => buildMcpConfig()),
 };

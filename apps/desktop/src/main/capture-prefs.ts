@@ -12,19 +12,36 @@
 
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 
+import { DEFAULT_ACCELERATOR, isValidAccelerator } from '@zznote/shared';
+
 export interface CapturePrefs {
   /** 是否启用全局快捷键。 */
   globalShortcut: boolean;
+  /** 快捷键，Electron 的加速键写法（如 `CommandOrControl+Shift+Space`）。 */
+  accelerator: string;
 }
 
-export const DEFAULT_CAPTURE_PREFS: CapturePrefs = { globalShortcut: true };
+export const DEFAULT_CAPTURE_PREFS: CapturePrefs = {
+  globalShortcut: true,
+  accelerator: DEFAULT_ACCELERATOR,
+};
 
 export function readCapturePrefs(file: string): CapturePrefs {
   try {
-    const raw = JSON.parse(readFileSync(file, 'utf8')) as { globalShortcut?: unknown };
-    return typeof raw.globalShortcut === 'boolean'
-      ? { globalShortcut: raw.globalShortcut }
-      : { ...DEFAULT_CAPTURE_PREFS };
+    const raw = JSON.parse(readFileSync(file, 'utf8')) as {
+      globalShortcut?: unknown;
+      accelerator?: unknown;
+    };
+    const globalShortcut =
+      typeof raw.globalShortcut === 'boolean'
+        ? raw.globalShortcut
+        : DEFAULT_CAPTURE_PREFS.globalShortcut;
+    // 旧版文件没有 accelerator 字段，或者字段不合法：都回到默认值，而不是把坏值交给 Electron。
+    const accelerator =
+      typeof raw.accelerator === 'string' && isValidAccelerator(raw.accelerator)
+        ? raw.accelerator
+        : DEFAULT_ACCELERATOR;
+    return { globalShortcut, accelerator };
   } catch {
     return { ...DEFAULT_CAPTURE_PREFS };
   }

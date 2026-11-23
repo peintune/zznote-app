@@ -118,56 +118,52 @@ describe('normalizeFolders / validateFolders', () => {
   });
 });
 
-describe('buildConfig', () => {
+describe('buildConfig：一句话指令（UI-11）', () => {
   const settings = { allowWrite: true, exclude: ['私密'] };
 
-  it('Claude Code：一条 claude mcp add 命令，环境变量用 -e，命令行放在 -- 之后', () => {
-    const built = buildConfig('claude-code', launch, settings, true);
-    expect(built.text.startsWith('claude mcp add zznote ')).toBe(true);
-    expect(built.text).toContain("-e 'ZZNOTE_MCP_MODE=readwrite'");
-    expect(built.text).toContain("-e 'ZZNOTE_MCP_EXCLUDE=私密'");
-    expect(built.text).toContain(
-      ` -- '${launch.command}' '${launch.script}' '--vault' '${launch.vault}'`,
-    );
-    expect(built.effective).toBe('readwrite');
+  it('一句话里带齐 Agent 完成配置需要的全部信息：服务名、启动命令、脚本、笔记库、环境变量', () => {
+    const { text } = buildConfig(launch, settings, true);
+    expect(text).toContain('「zznote」');
+    expect(text).toContain(`启动命令是 ${launch.command}`);
+    expect(text).toContain(launch.script);
+    expect(text).toContain(`--vault ${launch.vault}`);
+    expect(text).toContain('ZZNOTE_MCP_MODE=readwrite');
+    expect(text).toContain('ZZNOTE_MCP_PRO=1');
+    expect(text).toContain('ZZNOTE_MCP_EXCLUDE=私密');
+    expect(text).toContain('ELECTRON_RUN_AS_NODE=1');
   });
 
-  it('路径里有单引号也不会破坏命令（shell 转义）', () => {
-    const tricky = { ...launch, vault: "/Users/o'brien/笔记" };
-    const built = buildConfig('claude-code', tricky, settings, true);
-    expect(built.text).toContain(`'/Users/o'\\''brien/笔记'`);
+  it('是一句话：不要求用户执行命令，也不出现 JSON 或 claude 命令', () => {
+    const { text } = buildConfig(launch, settings, true);
+    expect(text).not.toContain('claude mcp add');
+    expect(text).not.toContain('{');
+    expect(text).not.toContain('\n');
   });
 
-  it.each(['claude-desktop', 'cursor', 'generic'] as const)(
-    '%s：合法 JSON，结构是 mcpServers.zznote',
-    (client) => {
-      const built = buildConfig(client, launch, settings, true);
-      const parsed = JSON.parse(built.text) as {
-        mcpServers: { zznote: { command: string; args: string[]; env: Record<string, string> } };
-      };
-      const entry = parsed.mcpServers.zznote;
-      expect(entry.command).toBe(launch.command);
-      expect(entry.args).toEqual([launch.script, '--vault', launch.vault]);
-      expect(entry.env.ZZNOTE_MCP_MODE).toBe('readwrite');
-      expect(entry.env.ELECTRON_RUN_AS_NODE).toBe('1');
-    },
-  );
+  it('不替换 Agent 已有的配置', () => {
+    const { text } = buildConfig(launch, settings, true);
+    expect(text).toContain('只新增这一项');
+  });
 
-  it('勾了读写但不是 Pro：配置是只读，并明说原因', () => {
-    const built = buildConfig('claude-desktop', launch, settings, false);
+  it('权限语义不变：读写 + Pro 才是 readwrite', () => {
+    expect(buildConfig(launch, settings, true).effective).toBe('readwrite');
+  });
+
+  it('勾了读写但不是 Pro：仍是只读，并明说原因', () => {
+    const built = buildConfig(launch, settings, false);
     expect(built.effective).toBe('read');
-    expect(JSON.parse(built.text).mcpServers.zznote.env.ZZNOTE_MCP_MODE).toBe('read');
+    expect(built.text).toContain('ZZNOTE_MCP_MODE=read');
     expect(built.note).toContain('需要 Pro');
   });
 
   it('只读配置不带「读写」提示', () => {
-    const built = buildConfig('generic', launch, { allowWrite: false, exclude: [] }, true);
+    const built = buildConfig(launch, { allowWrite: false, exclude: [] }, true);
     expect(built.effective).toBe('read');
     expect(built.note).not.toContain('读写模式');
   });
 
-  it('配置里没有任何密钥字段', () => {
-    const text = buildConfig('generic', launch, settings, true).text.toLowerCase();
+  it('配置里没有任何密钥字段（一句话更容易被随手粘贴出去，所以这条必须守住）', () => {
+    const text = buildConfig(launch, settings, true).text.toLowerCase();
     for (const word of ['token', 'secret', 'password', 'apikey', 'api_key']) {
       expect(text).not.toContain(word);
     }

@@ -52,6 +52,9 @@ export const captureHandlers = {
 
   'capture.setPrefs': (raw: unknown) =>
     handleIpc('capture.setPrefs', raw, (input: IpcInput<'capture.setPrefs'>) =>
-      requireService().setPrefs(input.globalShortcut),
+      requireService().setPrefs({
+        ...(input.globalShortcut === undefined ? {} : { globalShortcut: input.globalShortcut }),
+        ...(input.accelerator === undefined ? {} : { accelerator: input.accelerator }),
+      }),
     ),
 };

@@ -81,18 +81,16 @@ export function saveMcpSettings(input: IpcInput<'mcp.saveSettings'>): McpSetting
   return clean;
 }
 
-export function buildMcpConfig(input: IpcInput<'mcp.buildConfig'>): IpcOutput<'mcp.buildConfig'> {
+export function buildMcpConfig(): IpcOutput<'mcp.buildConfig'> {
   const vault = activeVaultRoot();
   if (!vault) throw new ZzError(ZZ_ERROR_CODES.ZZ_VAULT_NOT_FOUND, '尚未打开笔记库');
   const script = resolveScript();
   if (!script) {
     throw new ZzError(ZZ_ERROR_CODES.ZZ_FILE_NOT_FOUND, '找不到 MCP 启动脚本，请使用安装版');
   }
-  const built = buildConfig(
-    input.client,
+  return buildConfig(
     { command: process.execPath, script, vault },
     readMcpSettings(),
     currentTier() === 'pro',
   );
-  return { client: input.client, ...built };
 }

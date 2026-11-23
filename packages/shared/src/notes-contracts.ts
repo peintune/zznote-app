@@ -6,6 +6,7 @@
  */
 
 import { z } from 'zod';
+import { isValidAccelerator } from './accelerator';
 
 /** `ipc.ts` 里的相对路径规则（这里重复声明避免循环依赖）。 */
 const RelPath = z.string().max(4096);
@@ -74,12 +75,36 @@ export const NOTES_CONTRACTS = {
   'capture.getPrefs': {
     channel: 'capture.getPrefs',
     input: z.object({}).strict(),
-    output: z.object({ globalShortcut: z.boolean(), registered: z.boolean() }).strict(),
+    output: z
+      .object({
+        globalShortcut: z.boolean(),
+        accelerator: z.string(),
+        registered: z.boolean(),
+      })
+      .strict(),
   },
   'capture.setPrefs': {
     channel: 'capture.setPrefs',
-    input: z.object({ globalShortcut: z.boolean() }).strict(),
-    output: z.object({ globalShortcut: z.boolean(), registered: z.boolean() }).strict(),
+    // 两个字段都可选：只改开关，或只改快捷键。至少要有一个，否则是空操作，没必要。
+    input: z
+      .object({
+        globalShortcut: z.boolean().optional(),
+        accelerator: z
+          .string()
+          .refine(isValidAccelerator, { message: '快捷键格式不对，需要修饰键加一个主键' })
+          .optional(),
+      })
+      .strict()
+      .refine((value) => value.globalShortcut !== undefined || value.accelerator !== undefined, {
+        message: '至少要指定开关或快捷键',
+      }),
+    output: z
+      .object({
+        globalShortcut: z.boolean(),
+        accelerator: z.string(),
+        registered: z.boolean(),
+      })
+      .strict(),
   },
   'history.list': {
     channel: 'history.list',

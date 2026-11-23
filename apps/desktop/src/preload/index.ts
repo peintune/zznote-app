@@ -108,7 +108,7 @@ const bridge: ZzBridge = {
   mcp: {
     getSettings: (input) => invoke('mcp.getSettings', input),
     saveSettings: (input) => invoke('mcp.saveSettings', input),
-    buildConfig: (input) => invoke('mcp.buildConfig', input),
+    buildConfig: () => invoke('mcp.buildConfig', {}),
   },
   feedback: {
     submit: (input) => invoke('feedback.submit', input),

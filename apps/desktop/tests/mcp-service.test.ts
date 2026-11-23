@@ -61,9 +61,18 @@ afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
+/**
+ * 一句话里的环境变量：`KEY=VALUE`，多个之间用中文逗号分隔（见 buildConfig）。
+ * 值含空格、逗号、引号时是双引号包着的（见 quoteIfNeeded），这里还原成原值。
+ * 不认引号的旧解析器会把 `a b` 截成 `a`：这正是下面隐私回归测试要抓的。
+ */
 const env = (text: string): Record<string, string> =>
-  (JSON.parse(text) as { mcpServers: { zznote: { env: Record<string, string> } } }).mcpServers
-    .zznote.env;
+  Object.fromEntries(
+    [...text.matchAll(/([A-Z_]+)=("(?:[^"\\]|\\.)*"|[^，。\s]*)/g)].map((match) => {
+      const raw = match[2]!;
+      return [match[1]!, raw.startsWith('"') ? raw.slice(1, -1).replace(/\\"/g, '"') : raw];
+    }),
+  );
 
 describe('设置的读写', () => {
   it('没有文件时是默认值：只读、不排除任何目录', () => {
@@ -116,7 +125,7 @@ describe('buildMcpConfig：权限随授权变化', () => {
   it('Pro + 勾选读写 → 读写', () => {
     state.tier = 'pro';
     saveMcpSettings({ allowWrite: true, exclude: ['私密'] });
-    const built = buildMcpConfig({ client: 'claude-desktop' });
+    const built = buildMcpConfig();
     expect(built.effective).toBe('readwrite');
     expect(env(built.text)).toMatchObject({
       ZZNOTE_MCP_MODE: 'readwrite',
@@ -127,7 +136,7 @@ describe('buildMcpConfig：权限随授权变化', () => {
 
   it('免费版 + 勾选读写 → 只读，并说明原因', () => {
     saveMcpSettings({ allowWrite: true, exclude: [] });
-    const built = buildMcpConfig({ client: 'claude-desktop' });
+    const built = buildMcpConfig();
     expect(built.effective).toBe('read');
     expect(env(built.text)).toMatchObject({ ZZNOTE_MCP_MODE: 'read', ZZNOTE_MCP_PRO: '0' });
     expect(built.note).toContain('需要 Pro');
@@ -136,29 +145,30 @@ describe('buildMcpConfig：权限随授权变化', () => {
   it('授权失效后重新生成：同样的设置不再给读写（旧配置不会自己更新，见 ADR 0098）', () => {
     state.tier = 'pro';
     saveMcpSettings({ allowWrite: true, exclude: [] });
-    expect(buildMcpConfig({ client: 'generic' }).effective).toBe('readwrite');
+    expect(buildMcpConfig().effective).toBe('readwrite');
     state.tier = 'free';
-    expect(buildMcpConfig({ client: 'generic' }).effective).toBe('read');
+    expect(buildMcpConfig().effective).toBe('read');
+  });
+
+  it('带空格的排除目录完整交给 Agent（隐私：不能被截断后漏排除）', () => {
+    saveMcpSettings({ allowWrite: false, exclude: ['my private', '私密'] });
+    const built = buildMcpConfig();
+    expect(env(built.text).ZZNOTE_MCP_EXCLUDE).toBe('my private,私密');
   });
 
   it('脚本路径与笔记库路径是真实的', () => {
-    const built = buildMcpConfig({ client: 'generic' });
-    const entry = (JSON.parse(built.text) as { mcpServers: { zznote: { args: string[] } } })
-      .mcpServers.zznote.args;
-    expect(entry).toEqual([
-      path.join(state.resources, 'mcp', 'zznote-mcp.cjs'),
-      '--vault',
-      state.vault,
-    ]);
+    const built = buildMcpConfig();
+    expect(built.text).toContain(path.join(state.resources, 'mcp', 'zznote-mcp.cjs'));
+    expect(built.text).toContain(`--vault ${state.vault}`);
   });
 
   it('没有笔记库：报错而不是生成指向空路径的配置', () => {
     state.vault = undefined;
-    expect(() => buildMcpConfig({ client: 'generic' })).toThrow('笔记库');
+    expect(() => buildMcpConfig()).toThrow('笔记库');
   });
 
   it('找不到脚本：报错而不是生成一个跑不起来的配置', () => {
     rmSync(path.join(state.resources, 'mcp'), { recursive: true });
-    expect(() => buildMcpConfig({ client: 'generic' })).toThrow('启动脚本');
+    expect(() => buildMcpConfig()).toThrow('启动脚本');
   });
 });

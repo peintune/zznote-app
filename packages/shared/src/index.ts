@@ -17,3 +17,4 @@ export * from './mcp-contracts';
 export * from './preload-api';
 
 export * from './credits-contracts';
+export * from './accelerator';

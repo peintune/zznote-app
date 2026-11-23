@@ -22,7 +22,7 @@
 
 import path from 'node:path';
 
-import type { McpClient, McpSettings } from '@zznote/shared';
+import type { McpSettings } from '@zznote/shared';
 
 export interface McpLaunch {
   /** 启动命令：App 二进制（Electron 当 Node 用，见 ADR 0010）。 */
@@ -87,58 +87,50 @@ export function validateFolders(folders: readonly string[]): string | null {
   return null;
 }
 
-/** shell 单引号转义：把 `'` 变成 `'\''`。 */
-function shellQuote(value: string): string {
-  return `'${value.replace(/'/g, `'\\''`)}'`;
+/**
+ * 值里有空格、逗号、引号或中文标点时加双引号（内部的双引号转义为 `\"`）。
+ * 只有需要的才加，常见的 `readwrite`、`1` 保持原样，句子读起来不啰嗦。
+ */
+export function quoteIfNeeded(value: string): string {
+  if (value !== '' && !/[\s,，。"'“”]/.test(value)) return value;
+  return `"${value.replace(/"/g, '\\"')}"`;
 }
 
-export function buildConfig(
-  client: McpClient,
-  launch: McpLaunch,
-  settings: McpSettings,
-  pro: boolean,
-): BuiltConfig {
+/**
+ * 生成一句话指令（UI-11）：用户复制后交给任何 Agent，由 Agent 自己把 zznote 加进它的 MCP 配置。
+ *
+ * 一句话里必须包含 Agent 完成配置所需的全部信息：服务名、启动命令、脚本、笔记库、
+ * 环境变量（权限与排除目录）。少一样，Agent 就得回头问用户，那就失去了「一句话」的意义。
+ *
+ * 权限语义与以前完全一致：环境变量由 `buildEnv` 决定，非 Pro 勾读写仍是只读。
+ */
+export function buildConfig(launch: McpLaunch, settings: McpSettings, pro: boolean): BuiltConfig {
   const env = buildEnv(settings, pro);
   const effective = env.ZZNOTE_MCP_MODE === 'readwrite' ? 'readwrite' : 'read';
   const args = [launch.script, '--vault', launch.vault];
 
+  // 环境变量里 `ELECTRON_RUN_AS_NODE` 是实现细节，Agent 必须带上，但不需要给用户看。
+  // 值里含空格、逗号、引号时要加双引号：否则 Agent 按空格切分会把 `a b` 拆成两个目录，
+  // 排除规则就少了一条，这是隐私问题，不是格式问题。
+  const envPairs = Object.entries(env)
+    .map(([key, value]) => `${key}=${quoteIfNeeded(value)}`)
+    .join('，');
+
+  const text = [
+    `请把名为「${SERVER_NAME}」的 MCP 服务器加入你的配置（stdio 方式），然后重新加载 MCP 服务。`,
+    `启动命令是 ${launch.command}，参数依次是：${args.join(' ')}。`,
+    `启动时的环境变量：${envPairs}。`,
+    '如果你的配置已有其它服务，只新增这一项，不要替换整个配置。',
+  ].join('');
+
   const notes: string[] = [];
   if (settings.allowWrite && !pro) {
-    notes.push('你勾选了允许写入，但读写需要 Pro，这份配置仍是只读。');
+    notes.push('你勾选了允许写入，但读写需要 Pro，这份指令仍是只读。');
   }
   if (effective === 'readwrite') {
     notes.push('读写模式：外部 Agent 可以新建、追加、修改笔记。每次修改前会先存一份历史版本。');
   }
-
-  if (client === 'claude-code') {
-    // `claude mcp add <name> -e K=V ... -- <command> <args...>`：`--` 之后都是子进程的命令行。
-    const envFlags = Object.entries(env)
-      .map(([key, value]) => `-e ${shellQuote(`${key}=${value}`)}`)
-      .join(' ');
-    const tail = [launch.command, ...args].map(shellQuote).join(' ');
-    notes.push('在终端里运行这条命令。默认只对当前目录的项目生效；加 `-s user` 则对所有项目生效。');
-    return {
-      text: `claude mcp add ${SERVER_NAME} ${envFlags} -- ${tail}`,
-      effective,
-      note: notes.join('\n'),
-    };
-  }
-
-  const entry = { command: launch.command, args, env };
-  const snippet = JSON.stringify({ mcpServers: { [SERVER_NAME]: entry } }, null, 2);
-
-  if (client === 'claude-desktop') {
-    notes.push(
-      '把 `mcpServers` 里的 `zznote` 合并进 Claude Desktop 的配置文件（设置 → 开发者 → 编辑配置），然后重启 Claude Desktop。已有其它服务时只加这一项，不要整个替换。',
-    );
-  } else if (client === 'cursor') {
-    notes.push(
-      '放进 Cursor 的 `~/.cursor/mcp.json`（或项目里的 `.cursor/mcp.json`），已有内容时只加这一项。',
-    );
-  } else {
-    notes.push('任何支持 stdio 方式 MCP 服务的客户端都可以用这份 JSON。');
-  }
-  return { text: snippet, effective, note: notes.join('\n') };
+  return { text, effective, note: notes.join('\n') };
 }
 
 /** 打包后 `zznote-mcp.cjs` 的位置（`extraResources` 放在 asar 之外）。 */

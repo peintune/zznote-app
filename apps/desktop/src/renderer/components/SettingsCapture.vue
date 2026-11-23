@@ -6,30 +6,43 @@
   - 被别的软件占用时要明说，而不是显示「已开启」让用户按了没反应还找不到原因。
 -->
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
 import { t } from '../i18n/zh-CN';
+import { acceleratorFromKeyboard, formatAccelerator } from '../lib/accelerator-capture';
 
 const enabled = ref(true);
+const accelerator = ref('CommandOrControl+Shift+Space');
 const registered = ref(false);
 const saving = ref(false);
+/** 正在录入：下一次按下的组合键会成为新的快捷键。 */
+const recording = ref(false);
+/** 录入时按住的修饰键（只按修饰键时给用户看「正在录入…」的进度）。 */
+const error = ref('');
+
+const mac = navigator.userAgent.includes('Macintosh');
+const shown = computed(() => formatAccelerator(accelerator.value, mac));
 
 async function load(): Promise<void> {
   const result = await window.zz.capture.getPrefs({}).catch(() => null);
   if (result?.ok) {
     enabled.value = result.data.globalShortcut;
+    accelerator.value = result.data.accelerator;
     registered.value = result.data.registered;
   }
 }
 
-async function toggle(): Promise<void> {
+async function save(input: { globalShortcut?: boolean; accelerator?: string }): Promise<void> {
   saving.value = true;
+  error.value = '';
   try {
-    const result = await window.zz.capture.setPrefs({ globalShortcut: enabled.value });
+    const result = await window.zz.capture.setPrefs(input);
     if (result.ok) {
       enabled.value = result.data.globalShortcut;
+      accelerator.value = result.data.accelerator;
       registered.value = result.data.registered;
     } else {
+      error.value = t('captureSettingSaveFailed');
       await load();
     }
   } finally {
@@ -37,7 +50,39 @@ async function toggle(): Promise<void> {
   }
 }
 
+function toggle(): void {
+  void save({ globalShortcut: enabled.value });
+}
+
+function startRecording(): void {
+  recording.value = true;
+  error.value = '';
+  window.addEventListener('keydown', onRecordKey, true);
+}
+
+function stopRecording(): void {
+  recording.value = false;
+  window.removeEventListener('keydown', onRecordKey, true);
+}
+
+function onRecordKey(event: KeyboardEvent): void {
+  // 录入期间把按键拦下来，否则 Esc、Tab 之类会去触发页面上别的东西。
+  event.preventDefault();
+  event.stopPropagation();
+  if (event.key === 'Escape') {
+    stopRecording();
+    return;
+  }
+  const next = acceleratorFromKeyboard(event);
+  // 只按了修饰键、或组合不合法：继续等，不保存。
+  if (next === null) return;
+  stopRecording();
+  if (next === accelerator.value) return;
+  void save({ accelerator: next });
+}
+
 onMounted(load);
+onBeforeUnmount(stopRecording);
 </script>
 
 <template>
@@ -47,8 +92,25 @@ onMounted(load);
       <input v-model="enabled" type="checkbox" :disabled="saving" @change="toggle" />
       <span>{{ t('captureSettingShortcut') }}</span>
     </label>
+
+    <div class="shortcut-row">
+      <span class="label">{{ t('captureSettingKeyLabel') }}</span>
+      <kbd class="keys" :class="{ recording }">
+        {{ recording ? t('captureSettingRecording') : shown }}
+      </kbd>
+      <button
+        type="button"
+        class="change"
+        :disabled="saving || !enabled"
+        @click="recording ? stopRecording() : startRecording()"
+      >
+        {{ recording ? t('captureSettingCancel') : t('captureSettingChange') }}
+      </button>
+    </div>
+
     <p class="hint">{{ t('captureSettingHint') }}</p>
     <p v-if="enabled && !registered" class="warn" role="alert">{{ t('captureSettingTaken') }}</p>
+    <p v-if="error" class="warn" role="alert">{{ error }}</p>
   </section>
 </template>
 
@@ -87,5 +149,48 @@ onMounted(load);
 
 .warn {
   color: var(--zz-warning);
+}
+
+.shortcut-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.label {
+  font-size: var(--zz-font-sm);
+  color: var(--zz-text-secondary);
+}
+
+.keys {
+  min-width: 150px;
+  padding: 4px 10px;
+  border: 1px solid var(--zz-border-default);
+  border-radius: var(--zz-radius-sm);
+  background: var(--zz-bg-canvas);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--zz-font-sm);
+  text-align: center;
+}
+
+.keys.recording {
+  border-color: var(--zz-brand);
+  color: var(--zz-brand);
+}
+
+.change {
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--zz-border-default);
+  border-radius: var(--zz-radius-sm);
+  background: var(--zz-bg-surface);
+  font-size: var(--zz-font-sm);
+  cursor: pointer;
+}
+
+.change:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 </style>

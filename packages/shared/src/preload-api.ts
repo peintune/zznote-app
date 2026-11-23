@@ -88,9 +88,7 @@ export interface ZzBridge {
     saveSettings(
       input: IpcInput<'mcp.saveSettings'>,
     ): Promise<IpcResult<IpcOutput<'mcp.saveSettings'>>>;
-    buildConfig(
-      input: IpcInput<'mcp.buildConfig'>,
-    ): Promise<IpcResult<IpcOutput<'mcp.buildConfig'>>>;
+    buildConfig(): Promise<IpcResult<IpcOutput<'mcp.buildConfig'>>>;
   };
   feedback: {
     submit(input: IpcInput<'feedback.submit'>): Promise<IpcResult<IpcOutput<'feedback.submit'>>>;

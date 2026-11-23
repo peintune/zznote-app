@@ -9,7 +9,6 @@
 -->
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import type { McpClient } from '@zznote/shared';
 
 import { t } from '../i18n/zh-CN';
 import { friendlyError } from '../lib/error-messages';
@@ -23,18 +22,10 @@ const draft = ref('');
 const draftError = ref('');
 const saveError = ref('');
 
-const client = ref<McpClient>('claude-code');
 const built = ref<{ text: string; effective: 'read' | 'readwrite'; note: string } | null>(null);
 const buildError = ref('');
 const copied = ref<'idle' | 'ok' | 'failed'>('idle');
 let copiedTimer: ReturnType<typeof setTimeout> | null = null;
-
-const clients: { id: McpClient; label: string }[] = [
-  { id: 'claude-code', label: t('mcpClientClaudeCode') },
-  { id: 'claude-desktop', label: t('mcpClientClaudeDesktop') },
-  { id: 'cursor', label: t('mcpClientCursor') },
-  { id: 'generic', label: t('mcpClientGeneric') },
-];
 
 const canBuild = computed(() => hasVault.value && scriptAvailable.value);
 
@@ -55,7 +46,7 @@ async function rebuild(): Promise<void> {
   buildError.value = '';
   copied.value = 'idle';
   if (!canBuild.value) return;
-  const result = await window.zz.mcp.buildConfig({ client: client.value }).catch(() => null);
+  const result = await window.zz.mcp.buildConfig().catch(() => null);
   if (result?.ok) built.value = result.data;
   else if (result) buildError.value = friendlyError(result.error.code, result.error.message);
 }
@@ -95,11 +86,6 @@ async function addFolder(): Promise<void> {
 async function removeFolder(folder: string): Promise<void> {
   exclude.value = exclude.value.filter((item) => item !== folder);
   await save();
-}
-
-async function pickClient(next: McpClient): Promise<void> {
-  client.value = next;
-  await rebuild();
 }
 
 async function copy(): Promise<void> {
@@ -152,20 +138,8 @@ onMounted(load);
     <p v-if="draftError" class="warn" role="alert">{{ draftError }}</p>
     <p v-if="saveError" class="warn" role="alert">{{ saveError }}</p>
 
-    <h2>{{ t('mcpClientTitle') }}</h2>
-    <div class="tabs" role="tablist">
-      <button
-        v-for="item in clients"
-        :key="item.id"
-        role="tab"
-        :aria-selected="client === item.id"
-        :class="{ active: client === item.id }"
-        @click="pickClient(item.id)"
-      >
-        {{ item.label }}
-      </button>
-    </div>
-
+    <h2>{{ t('mcpOneLineTitle') }}</h2>
+    <p class="hint">{{ t('mcpOneLineHint') }}</p>
     <template v-if="built">
       <p class="mode" :class="built.effective">
         {{ built.effective === 'readwrite' ? t('mcpModeReadWrite') : t('mcpModeRead') }}

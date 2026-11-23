@@ -14,9 +14,6 @@
  * Node 里单测。
  */
 
-/** 手册 04 的默认快捷键。 */
-export const CAPTURE_ACCELERATOR = 'Alt+Space';
-
 export interface ShortcutApi {
   register(accelerator: string, callback: () => void): boolean;
   unregister(accelerator: string): void;
@@ -24,37 +21,88 @@ export interface ShortcutApi {
 }
 
 export interface CaptureShortcut {
+  /** 当前加速键（用户可以改）。 */
+  accelerator(): string;
   /** 想启用：返回是否真的注册成功（被占用时为 `false`）。已注册时直接返回 `true`。 */
   enable(): boolean;
   /** 关闭并注销。 */
   disable(): void;
   /** 当前是否持有这个快捷键。 */
   registered(): boolean;
+  /**
+   * 换成新的加速键。新键注册失败时**保留旧键**：用户改错或被占用，不能让他连原来的也失去。
+   * 返回是否切换成功。
+   */
+  change(next: string): boolean;
+  /**
+   * 只记下新的加速键，**不向系统注册**。仅供 E2E 使用：测试里不能占用开发者机器上的真实快捷键，
+   * 但界面要能看到修改后的值。
+   */
+  recordOnly(next: string): void;
 }
 
-export function createCaptureShortcut(api: ShortcutApi, onTrigger: () => void): CaptureShortcut {
+export function createCaptureShortcut(
+  api: ShortcutApi,
+  onTrigger: () => void,
+  initialAccelerator: string,
+): CaptureShortcut {
+  let current = initialAccelerator;
   /** 是不是**我们**注册的。不能只问 `api.isRegistered`：那也会把别的软件的占用算进来。 */
   let owned = false;
 
+  function tryRegister(accelerator: string): boolean {
+    try {
+      return api.register(accelerator, onTrigger);
+    } catch {
+      // 无效的加速键字符串会抛，按「没注册上」处理。
+      return false;
+    }
+  }
+
+  function release(): void {
+    if (!owned) return;
+    try {
+      api.unregister(current);
+    } finally {
+      owned = false;
+    }
+  }
+
+  function enable(): boolean {
+    if (owned) return true;
+    owned = tryRegister(current);
+    return owned;
+  }
+
   return {
-    enable() {
-      if (owned) return true;
-      try {
-        owned = api.register(CAPTURE_ACCELERATOR, onTrigger);
-      } catch {
-        // 个别平台上无效的加速键字符串会抛，按「没注册上」处理。
-        owned = false;
-      }
-      return owned;
-    },
-    disable() {
-      if (!owned) return;
-      try {
-        api.unregister(CAPTURE_ACCELERATOR);
-      } finally {
-        owned = false;
-      }
-    },
+    accelerator: () => current,
+    enable,
+    disable: release,
     registered: () => owned,
+    recordOnly(next) {
+      release();
+      current = next;
+    },
+    change(next) {
+      if (next === current) return enable();
+      // 先试新键：成功了再释放旧键，失败则旧键不动。
+      const wasOwned = owned;
+      const candidate = tryRegister(next);
+      if (!candidate) {
+        // 新键不可用：旧键保持原样（如果之前就持有）。
+        owned = wasOwned;
+        return false;
+      }
+      if (wasOwned) {
+        try {
+          api.unregister(current);
+        } catch {
+          // 注销旧键失败不影响新键已经生效。
+        }
+      }
+      current = next;
+      owned = true;
+      return true;
+    },
   };
 }

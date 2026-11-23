@@ -29,8 +29,6 @@ export const McpSettingsSchema = z
 export type McpSettings = z.infer<typeof McpSettingsSchema>;
 
 /** 支持生成配置的客户端。 */
-export const McpClientSchema = z.enum(['claude-code', 'claude-desktop', 'cursor', 'generic']);
-export type McpClient = z.infer<typeof McpClientSchema>;
 
 export const MCP_CONTRACTS = {
   'mcp.getSettings': {
@@ -55,15 +53,15 @@ export const MCP_CONTRACTS = {
   },
   'mcp.buildConfig': {
     channel: 'mcp.buildConfig',
-    input: z.object({ client: McpClientSchema }).strict(),
+    // 不再按客户端生成：一句话交给任何 Agent，由 Agent 自己完成配置。
+    input: z.object({}).strict(),
     output: z
       .object({
-        client: McpClientSchema,
-        /** 要复制的文本：Claude Code 是一条命令，其余是 JSON 片段。 */
+        /** 一句话指令：用户复制后交给 Agent，Agent 自己把 zznote 加进它的 MCP 配置。 */
         text: z.string(),
-        /** 这份配置实际生效的权限；非 Pro 时即使勾了读写，这里也是 `read`。 */
+        /** 这份指令实际生效的权限；非 Pro 时即使勾了读写，这里也是 `read`。 */
         effective: z.enum(['read', 'readwrite']),
-        /** 给用户看的补充说明（放在哪个文件里、勾了读写但不是 Pro 等）。 */
+        /** 给用户看的补充说明（如勾了读写但不是 Pro）。 */
         note: z.string(),
       })
       .strict(),
