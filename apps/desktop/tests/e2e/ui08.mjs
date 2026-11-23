@@ -34,9 +34,20 @@ const server = createServer(async (request, response) => {
       }),
     );
     end();
-  } else if (system.includes('改写成可直接检索的独立问题')) {
-    send('缓存有效期如何配置');
-    end();
+  } else if (payload.tools?.length && payload.messages.at(-1).role !== 'tool') {
+    const call = {
+      index: 0,
+      id: 'cache_notes',
+      type: 'function',
+      function: {
+        name: 'search_notes',
+        arguments: JSON.stringify({ query: '缓存有效期', mode: 'deep' }),
+      },
+    };
+    response.write(
+      `data: ${JSON.stringify({ choices: [{ delta: { tool_calls: [call] }, finish_reason: 'tool_calls' }] })}\n\n`,
+    );
+    response.end('data: [DONE]\n\n');
   } else {
     generated += 1;
     send('缓存有效期为三十秒');
@@ -150,7 +161,7 @@ try {
   await input.press('Enter');
   await aside.locator('.answer.streaming').waitFor();
   await aside.getByRole('button', { name: '停止', exact: true }).click();
-  await aside.locator('.reply[data-status="cancelled"]').waitFor();
+  await aside.getByRole('button', { name: '继续任务' }).waitFor();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(780, 680));
   await page.waitForFunction(() => window.innerWidth === 780);
   await page.locator('.zz-sidebar').waitFor({ state: 'hidden' });

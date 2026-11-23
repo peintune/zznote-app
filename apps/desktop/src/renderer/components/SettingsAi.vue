@@ -32,6 +32,7 @@ import { errorText, unwrap } from '../lib/ipc';
 import ZzIcon from './ZzIcon.vue';
 import SettingsAiSource from './SettingsAiSource.vue';
 import SettingsAiForm, { type ProviderDraft } from './SettingsAiForm.vue';
+import SettingsAgentSearch from './SettingsAgentSearch.vue';
 
 interface ProviderView extends ProviderDraft {
   hasKey: boolean;
@@ -275,6 +276,7 @@ onMounted(refresh);
         </div>
       </div>
     </template>
+    <SettingsAgentSearch />
   </div>
 </template>
 

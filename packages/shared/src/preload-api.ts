@@ -34,6 +34,9 @@ export interface ZzBridge {
     listFiles(input: IpcInput<'vault.listFiles'>): Promise<IpcResult<IpcOutput<'vault.listFiles'>>>;
     mkdir(input: IpcInput<'vault.mkdir'>): Promise<IpcResult<IpcOutput<'vault.mkdir'>>>;
     readDoc(input: IpcInput<'vault.readDoc'>): Promise<IpcResult<IpcOutput<'vault.readDoc'>>>;
+    readPreview(
+      input: IpcInput<'vault.readPreview'>,
+    ): Promise<IpcResult<IpcOutput<'vault.readPreview'>>>;
     writeBinary(
       input: IpcInput<'vault.writeBinary'>,
     ): Promise<IpcResult<IpcOutput<'vault.writeBinary'>>>;
@@ -149,6 +152,15 @@ export interface ZzBridge {
       ): Promise<IpcResult<IpcOutput<'ai.conversation.clear'>>>;
     };
     ask(input: IpcInput<'ai.ask'>): Promise<IpcResult<IpcOutput<'ai.ask'>>>;
+    applyAgentAction(
+      input: IpcInput<'ai.applyAgentAction'>,
+    ): Promise<IpcResult<IpcOutput<'ai.applyAgentAction'>>>;
+    applyAgentBatch(
+      input: IpcInput<'ai.applyAgentBatch'>,
+    ): Promise<IpcResult<IpcOutput<'ai.applyAgentBatch'>>>;
+    agentDocument(
+      input: IpcInput<'ai.agentDocument'>,
+    ): Promise<IpcResult<IpcOutput<'ai.agentDocument'>>>;
     cancelAsk(input: IpcInput<'ai.cancelAsk'>): Promise<IpcResult<IpcOutput<'ai.cancelAsk'>>>;
     /**
      * 订阅问笔记的进度事件（AI-11）：回答文字与阶段切换。返回取消订阅函数。
@@ -159,6 +171,12 @@ export interface ZzBridge {
     onAskProgress(listener: (event: AiAskEvent) => void): () => void;
     status(input: IpcInput<'ai.status'>): Promise<IpcResult<IpcOutput<'ai.status'>>>;
     getSettings(input: IpcInput<'ai.getSettings'>): Promise<IpcResult<IpcOutput<'ai.getSettings'>>>;
+    agentWebStatus(
+      input: IpcInput<'ai.agentWebStatus'>,
+    ): Promise<IpcResult<IpcOutput<'ai.agentWebStatus'>>>;
+    saveAgentWebKey(
+      input: IpcInput<'ai.saveAgentWebKey'>,
+    ): Promise<IpcResult<IpcOutput<'ai.saveAgentWebKey'>>>;
     saveProvider(
       input: IpcInput<'ai.saveProvider'>,
     ): Promise<IpcResult<IpcOutput<'ai.saveProvider'>>>;

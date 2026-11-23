@@ -4,7 +4,6 @@ export const walletMessages = {
   walletAiDefault: '自动选择（优先已配置服务）',
   walletAiSourceHint: '内置 AI 需要邮箱登录，并按用量消耗积分。用途未单独指定时跟随回答服务。',
   walletTitle: 'AI 钱包',
-  walletEyebrow: '为灵感留一点余量',
   walletIntro: '内置 AI 按实际用量消耗积分，积分随账号保留。使用自己的 API Key 不消耗积分。',
   walletBalance: '可用余额',
   walletRechargeTotal: '累计充值',

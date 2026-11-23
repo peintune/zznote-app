@@ -27,6 +27,7 @@ export { renderHtmlDocument, escapeHtml, splitWidth, stripWikiLink } from './htm
 export type { HtmlOptions, HtmlRenderResult } from './html';
 
 export { escapeXml, markdownToDocx } from './docx';
+export { markdownToPptx } from './pptx';
 export type { DocxNote, DocxResult } from './docx';
 export { contentTypes, documentRels, rootRels, stylesXml } from './docx-package';
 

@@ -17,7 +17,7 @@
  * 规则 13：日志与错误上报里不能出现笔记内容；载荷越小，意外被带出去的东西越少。
  */
 
-import { ZZ_ERROR_CODES, ZzError, type AiAskEvent } from '@zznote/shared';
+import { ZZ_ERROR_CODES, ZzError, type AgentPlan, type AiAskEvent } from '@zznote/shared';
 
 /** 推送函数：生产环境是 `webContents.send`，测试里是数组 push。 */
 export type AskEmit = (event: AiAskEvent) => void;
@@ -53,6 +53,7 @@ export interface AskSession {
   readonly signal: AbortSignal;
   /** 标记进入某个阶段（推送给界面，并为耗时计时）。 */
   stage(name: 'retrieve' | 'judge' | 'generate'): void;
+  plan(plan: AgentPlan): void;
   /**
    * 包住一次判定调用：计次、计时，并推送 `judge` 阶段。
    * 判定耗时单独记，不算进本地检索——否则「检索慢」会被误解成 BM25 慢。
@@ -98,6 +99,10 @@ export function beginAsk(requestId: string | undefined, emit: AskEmit): AskSessi
 
   return {
     signal: controller.signal,
+
+    plan(plan) {
+      if (requestId) push({ type: 'plan', requestId, plan });
+    },
 
     stage(name) {
       if (name === 'generate') generateStartedAt = Date.now();

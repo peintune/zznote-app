@@ -32,6 +32,7 @@
 
 ## 切块（建索引时）
 
+- Markdown 切块前清除导入网页的导航、脚本和样式，保留正文行号。切块规则版本纳入索引指纹。
 - Markdown 按标题层级切分，每块目标 200–800 字。超长的段落按句子边界再切，相邻块重叠 1 句。
 - 每块存 `heading_path`，例如"文件标题 > 二级标题 > 三级标题"。FTS 分三列：`title_seg`、`heading_seg`、`seg`，bm25 权重建议 `bm25(chunks_fts, 4.0, 2.0, 1.0)`，评测时再调。
 - frontmatter 里的 tags、aliases 写进 `title_seg`。

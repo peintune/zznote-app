@@ -10,7 +10,7 @@ import { computed } from 'vue';
 
 import { t } from '../../i18n/zh-CN';
 import { formatSize, resolveViewer } from '../../lib/viewers';
-import ZzIcon from '../ZzIcon.vue';
+import FileTypeIcon from '../FileTypeIcon.vue';
 
 const props = defineProps<{
   relPath: string;
@@ -29,7 +29,7 @@ const modified = computed(() => {
 <template>
   <div class="fallback">
     <div class="card">
-      <ZzIcon name="file" :size="28" class="icon" />
+      <FileTypeIcon :path="relPath" :size="28" class="icon" />
       <p class="name">
         {{ relPath }}
       </p>
@@ -70,7 +70,6 @@ const modified = computed(() => {
 
 .icon {
   margin: 0 auto var(--zz-space-3);
-  color: var(--zz-text-tertiary);
 }
 
 .name {

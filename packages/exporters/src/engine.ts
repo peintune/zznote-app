@@ -150,6 +150,7 @@ function exportSingleHtml(request: ExportRequest): ExportResult {
     const noteDir = note.path.includes('/') ? note.path.slice(0, note.path.lastIndexOf('/')) : '';
     const options: HtmlOptions = {
       title: deriveTitle(request.notes),
+      safe: request.safeHtml,
       flattenWikiLinks: true,
       resolveImage: (src) => {
         // 远程图片保持原样（导出后可能还能看）。
@@ -171,7 +172,10 @@ function exportSingleHtml(request: ExportRequest): ExportResult {
     );
   }
 
-  const head = renderHtmlDocument({ children: [] }, { title: deriveTitle(request.notes) }).html;
+  const head = renderHtmlDocument(
+    { children: [] },
+    { title: deriveTitle(request.notes), safe: request.safeHtml },
+  ).html;
   const html = head.replace(
     '<article class="zznote">\n\n</article>',
     `<article class="zznote">\n${sections.join('\n<hr>\n')}\n</article>`,

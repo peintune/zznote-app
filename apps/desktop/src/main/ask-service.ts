@@ -29,35 +29,32 @@
  * 但**必须让用户看清是哪一档**——把检索结果伪装成「AI 回答」是欺骗。
  */
 
+import { askNotes, rewriteAskQuestion, type AskHistoryTurn, type CitationSource } from '@zznote/ai';
 import {
-  askNotes,
-  rewriteAskQuestion,
-  scoreWithSystemOne,
-  type AskHistoryTurn,
-  type CitationSource,
-} from '@zznote/ai';
-import { ZZ_ERROR_CODES, ZzError } from '@zznote/shared';
-import {
-  DOCUMENT_KINDS,
-  VaultIndexer,
-  ZH_STOPWORDS,
-  EN_STOPWORDS,
-  segmentTerms,
-  type SearchScope,
-} from '@zznote/index';
-import { DeepRetriever } from '@zznote/retrieval';
+  ZZ_ERROR_CODES,
+  ZzError,
+  plainNoteExcerpt,
+  type AgentAction,
+  type AgentWebSource,
+  type AskScope,
+} from '@zznote/shared';
+import { DOCUMENT_KINDS, VaultIndexer, segmentTerms, type SearchScope } from '@zznote/index';
 
 import { accountService } from './account-state';
-import { aiSettings, generateText, hasAiProvider, systemOneTarget } from './ai-service';
+import { runAssistant } from './agent-service';
+import { aiSettings, generateText, hasAiProvider } from './ai-service';
 import { beginAsk, type AskEmit, type AskTimings, type AskSession } from './ask-session';
-import { createAiJudge } from './retrieval/ai-judge';
-import { SYSTEMONE_THRESHOLD, createSystemOneJudge } from './retrieval/systemone-judge';
+import type { AgentCheckpoint } from './deep-agent-checkpoint';
+import type { AgentDocumentTask } from './conversations/agent-documents';
+import { knowledgeRetriever } from './knowledge-retriever';
 
 /** 一次提问的结果（IPC 契约见 `shared/ipc.ts` 的 `ai.ask`）。 */
 export interface AskOutcome {
-  mode: 'search' | 'answer';
+  mode: 'search' | 'answer' | 'agent';
   answer: string;
   sources: CitationSource[];
+  actions?: AgentAction[];
+  webSources?: AgentWebSource[];
   trace: {
     degraded: boolean;
     hops: { hop: number; terms: string[]; candidates: number; added: number }[];
@@ -97,17 +94,6 @@ export function contractTrace(trace: {
 const SNIPPET_CHARS = 400;
 
 /**
- * 分词器（deep 检索要的 `Segmenter` 契约）。
- *
- * 必须是**与建索引同一个实现**（手册 03 / ADR 0005）：索引里存的是
- * `segmentTerms()` 的输出，检索时用别的分词器切词就对不上。
- */
-const SEGMENTER = {
-  segment: segmentTerms,
-  stopwords: new Set([...ZH_STOPWORDS, ...EN_STOPWORDS]),
-};
-
-/**
  * 只读索引实例（按笔记库根目录缓存）。
  *
  * `open()` 会做「版本/指纹校验」，发现不一致时**可能触发重建**——那会与
@@ -135,7 +121,7 @@ export function closeAskReader(): void {
  * 输入是**索引里存的块正文**，不读磁盘（理由见 `searchOnly`）。
  */
 export function snippetFrom(text: string, terms: readonly string[]): string {
-  const raw = text.trim();
+  const raw = plainNoteExcerpt(text);
   if (raw.length <= SNIPPET_CHARS) return raw;
 
   let at = -1;
@@ -195,13 +181,6 @@ async function searchOnly(
   };
 }
 
-/** 界面传来的范围（`ai.ask` 契约的 `scope`）。 */
-export interface AskScope {
-  file?: string | undefined;
-  folder?: string | undefined;
-  includeCode?: boolean | undefined;
-}
-
 /**
  * 把界面的范围翻译成检索范围。
  *
@@ -214,8 +193,9 @@ export interface AskScope {
  */
 export function toSearchScope(scope: AskScope | undefined): SearchScope {
   const folder = scope?.folder?.replace(/\/+$/, '');
+  const selectedPage = /\.html?$/i.test(scope?.file ?? '');
   return {
-    ...(scope?.includeCode ? {} : { kinds: DOCUMENT_KINDS }),
+    ...(scope?.includeCode || selectedPage ? {} : { kinds: DOCUMENT_KINDS }),
     ...(scope?.file ? { file: scope.file } : {}),
     ...(folder ? { folder } : {}),
   };
@@ -224,6 +204,8 @@ export function toSearchScope(scope: AskScope | undefined): SearchScope {
 /** 问笔记的可选参数。 */
 export interface AskOptions {
   forceSearch?: boolean;
+  agent?: boolean;
+  agentRun?: { binding: string; checkpoint: AgentCheckpoint; documents: AgentDocumentTask };
   /** 本次提问编号：有它才会流式推送并允许取消（AI-11）。 */
   requestId?: string;
   /** 推送进度的函数（生产环境是 `webContents.send`）。 */
@@ -256,6 +238,61 @@ export async function ask(
   const searchScope = toSearchScope(options.scope);
 
   try {
+    if (options.agent && !options.forceSearch && hasAiProvider()) {
+      session.stage('generate');
+      let trace: AskOutcome['trace'] = { degraded: false, hops: [] };
+      let retriever: Awaited<ReturnType<typeof knowledgeRetriever>> | undefined;
+      const result = await runAssistant({
+        root: vaultRoot,
+        question: trimmed,
+        history: options.history ?? [],
+        scope: options.scope,
+        signal: session.signal,
+        binding: options.agentRun?.binding,
+        checkpoint: options.agentRun?.checkpoint,
+        documents: options.agentRun?.documents,
+        onPlan: session.plan,
+        onText: session.text,
+        async searchNotes(query, mode, reserveCall) {
+          session.stage('retrieve');
+          try {
+            let matches;
+            if (mode === 'deep') {
+              retriever ??= await knowledgeRetriever(indexer, searchScope, session, reserveCall);
+              const found = await retriever.retrieve(query);
+              trace = contractTrace(found.trace);
+              matches = found.evidence.slice(0, 5);
+            } else {
+              const hits = await indexer.searchFiles(query, 5, searchScope);
+              matches = hits.map((hit) => ({ ...hit, text: hit.best.text }));
+              const paths = matches.map((match) => match.path);
+              session.retrieval({ phase: 'candidate', hop: 0, paths });
+              session.retrieval({ phase: 'selected', hop: 0, paths });
+            }
+            session.signal.throwIfAborted();
+            const terms = segmentTerms(query).slice(0, 12);
+            return matches.map((match, index) => ({
+              index: index + 1,
+              path: match.path,
+              title: match.title,
+              line: 0,
+              snippet: snippetFrom(match.text, terms),
+            }));
+          } finally {
+            session.stage('generate');
+          }
+        },
+      });
+      session.text(result.answer);
+      return {
+        ...result,
+        mode: 'agent',
+        trace,
+        degraded: trace.degraded,
+        timings: session.finish(),
+        rewritten: null,
+      };
+    }
     session.stage('retrieve');
     if (options.forceSearch || !hasAiProvider()) {
       const result = await searchOnly(
@@ -278,52 +315,11 @@ export async function ask(
     );
     session.signal.throwIfAborted();
 
-    /*
-      判定器**每次提问新建一个**：它内部有熔断状态（服务不可用时后续判定直接失败，
-      不再逐个等超时），挂在实例上才不会把上一次提问的故障带进这一次。
-      判定走 `judge` 用途：`routing.judge` 可以指向便宜模型，这是省钱的关键。
-    */
-    /*
-      判定器按判定服务的**类型**二选一（AI-14）：
-      - `systemone`（JEV）：专用打分接口，只回 0–1 的分数；
-      - 其余：聊天模型按 `judge_evidence` 预设输出 JSON。
-      两者满足同一个 `JudgeFn`，检索层不知道区别。
-    */
-    const jev = await systemOneTarget();
-    const judge = jev
-      ? createSystemOneJudge({
-          target: jev,
-          // 与聊天判定一样计入「判定耗时」、推送「正在判定」阶段，并随取消中断。
-          score: (scoreOptions) =>
-            session.trackJudge(() =>
-              scoreWithSystemOne({ ...scoreOptions, signal: session.signal }),
-            ),
-        })
-      : createAiJudge({
-          generate: (messages, generateOptions) =>
-            session.trackJudge(() =>
-              generateText(messages, 'judge', {
-                ...generateOptions,
-                // 用户取消时判定请求也要停，否则取消后还在后台烧 token。
-                signal: session.signal,
-              }),
-            ),
-        });
-    const retriever = new DeepRetriever(indexer, judge, SEGMENTER);
+    const retriever = await knowledgeRetriever(indexer, searchScope, session);
     const result = await askNotes(trimmed, {
       history: options.history ?? [],
       retrievalQuestion: rewritten ?? trimmed,
-      // `DeepRetriever.retrieve` 多一个 options 参数；`askNotes` 只传问题。
-      retriever: {
-        retrieve: (q) =>
-          retriever.retrieve(q, {
-            signal: session.signal,
-            scope: searchScope,
-            onProgress: (event) => session.retrieval(event),
-            // JEV 的分数与聊天判定的分数不是一个量纲：入选门槛按判定器取（用户定为 0.5）。
-            ...(jev ? { budget: { threshold: SYSTEMONE_THRESHOLD } } : {}),
-          }),
-      },
+      retriever,
       generate: (messages) => {
         session.signal.throwIfAborted();
         // 检索结束、开始生成：界面据此从「正在检索」切到「正在生成」。

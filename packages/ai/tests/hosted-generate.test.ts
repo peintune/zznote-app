@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { generateHosted } from '../src/hosted-generate';
+import { generateHosted, generateHostedAgentTurn } from '../src/hosted-generate';
 import { HOSTED_SERVICE } from '../src/hosted';
 const wallet = { availableMicros: 999, reservedMicros: 0, rechargedMicros: 1000, spentMicros: 1 };
 function setup(body: string) {
@@ -20,6 +20,44 @@ function setup(body: string) {
   };
   return { calls, options };
 }
+
+it('accepts tool-only responses and sends the matching observations over hosted chat', async () => {
+  const tools = ['search_notes', 'list_files'].map((name) => ({
+    type: 'function' as const,
+    function: { name, description: name, parameters: { type: 'object' } },
+  }));
+  const toolCalls = tools.map(({ function: { name } }, index) => ({
+    id: `call_${index}`,
+    type: 'function' as const,
+    function: { name, arguments: '{}' },
+  }));
+  const { calls, options } = setup(
+    JSON.stringify({
+      choices: [
+        {
+          message: { content: null, tool_calls: toolCalls },
+          finish_reason: 'tool_calls',
+        },
+      ],
+    }),
+  );
+  const turn = await generateHostedAgentTurn({ ...options, tools });
+  expect(turn.toolCalls).toEqual(toolCalls);
+  expect(calls[0]?.url).toMatch(/\/ai\/chat\/completions$/);
+  expect(calls[0]?.body).toMatchObject({ stream: false, tools, request_id: expect.any(String) });
+
+  const messages = [
+    ...options.messages,
+    { role: 'assistant' as const, content: '', tool_calls: turn.toolCalls },
+    ...turn.toolCalls.map((call) => ({
+      role: 'tool' as const,
+      content: 'result',
+      tool_call_id: call.id,
+    })),
+  ];
+  await generateHostedAgentTurn({ ...options, messages, tools });
+  expect(calls[1]?.body.messages).toEqual(messages);
+});
 describe('PLT-07 pasteguana hosted protocol', () => {
   it('quotes then streams NDJSON, succeeds only with a settlement receipt', async () => {
     const { calls, options } = setup(

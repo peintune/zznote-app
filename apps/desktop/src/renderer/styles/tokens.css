@@ -52,6 +52,9 @@
   --zz-file-video: #b0355c;
   --zz-file-archive: #8a6a2f;
   --zz-file-plain: #a0a5ad;
+  --zz-file-word: #185abd;
+  --zz-file-excel: #107c41;
+  --zz-file-powerpoint: #b7472a;
 
   /*
     语法高亮（UI-04）。lowlight 输出的是 hljs 的类名，
@@ -148,6 +151,9 @@
   --zz-file-video: #f0789a;
   --zz-file-archive: #cba36a;
   --zz-file-plain: #7c8087;
+  --zz-file-word: #78a9f5;
+  --zz-file-excel: #67c994;
+  --zz-file-powerpoint: #f6a184;
 
   /* 语法高亮（UI-04）：深色下提亮并降低饱和，避免在深底上「发光」 */
   --zz-code-keyword: #c678dd;

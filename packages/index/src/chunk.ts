@@ -1,4 +1,5 @@
 import { parseFrontmatter } from '@zznote/core';
+import { stripNoteBoilerplate } from '@zznote/shared';
 
 /**
  * 建索引用的 Markdown 切块（手册 08「切块」）。
@@ -162,7 +163,7 @@ export function chunkMarkdown(text: string, options: ChunkOptions = {}): NoteChu
   const prefixLength = text.length - frontmatter.body.length;
   // 前缀里有 N 个换行时，body 第一行是原文第 N+1 行。
   const baseLine = prefixLength === 0 ? 1 : text.slice(0, prefixLength).split('\n').length;
-  const lines = frontmatter.body.split('\n');
+  const lines = stripNoteBoilerplate(frontmatter.body).split('\n');
   const units: Unit[] = [];
   const headings: Heading[] = [];
   let fence: string | null = null;

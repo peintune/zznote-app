@@ -14,6 +14,7 @@ defineProps<{
   saving: boolean;
   dirty: boolean;
   error: string | null;
+  alignToPaper: boolean;
 }>();
 
 const emit = defineEmits<{ toggleFind: []; save: [] }>();
@@ -28,7 +29,7 @@ const MODES: { key: EditorMode; label: string; title: string }[] = [
 </script>
 
 <template>
-  <div class="statusbar">
+  <div class="statusbar" :class="{ 'paper-width': alignToPaper }">
     <span class="path" :title="path ?? ''">{{ path }}</span>
 
     <div class="right">
@@ -85,9 +86,14 @@ const MODES: { key: EditorMode; label: string; title: string }[] = [
   gap: var(--zz-space-3);
   min-height: var(--zz-statusbar-height);
   padding: 0 var(--zz-space-4);
-  border-bottom: 1px solid var(--zz-border-subtle);
+  background: var(--zz-bg-surface);
   font-size: var(--zz-font-sm);
   color: var(--zz-text-secondary);
+}
+.statusbar.paper-width {
+  align-self: center;
+  width: min(var(--note-paper-width), calc(100% - 2 * var(--note-paper-gutter)));
+  box-sizing: border-box;
 }
 
 .path {

@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 
 import { ZZ_ERROR_CODES, ZzError } from '@zznote/shared';
 
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 3;
 const DDL = `
   CREATE TABLE conversations (
     id TEXT PRIMARY KEY NOT NULL,
@@ -26,6 +26,35 @@ const DDL = `
     created_at INTEGER NOT NULL
   );
   CREATE INDEX messages_conv ON messages(conversation_id, id);
+`;
+
+const AGENT_TASK_DDL = `
+  CREATE TABLE agent_runs (
+    conversation_id TEXT PRIMARY KEY NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+    id TEXT UNIQUE NOT NULL,
+    question TEXT NOT NULL,
+    scope_json TEXT NOT NULL,
+    binding TEXT NOT NULL,
+    checkpoint BLOB
+  );
+`;
+
+const AGENT_DOCUMENT_DDL = `
+  CREATE TABLE agent_documents (
+    id TEXT PRIMARY KEY NOT NULL,
+    conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+    occurrence TEXT NOT NULL,
+    title TEXT NOT NULL,
+    markdown TEXT NOT NULL,
+    formats TEXT NOT NULL,
+    UNIQUE (conversation_id, occurrence)
+  );
+  CREATE TABLE agent_document_files (
+    document_id TEXT NOT NULL REFERENCES agent_documents(id) ON DELETE CASCADE,
+    format TEXT NOT NULL,
+    data BLOB NOT NULL,
+    PRIMARY KEY (document_id, format)
+  );
 `;
 
 export function transaction<T>(db: DatabaseSync, run: () => T): T {
@@ -60,7 +89,9 @@ function openDatabase(filename: string): DatabaseSync {
   const db = new DatabaseSync(filename, { enableForeignKeyConstraints: true });
   try {
     const version = db.prepare('PRAGMA user_version').get()?.user_version;
-    if (version !== 0 && version !== SCHEMA_VERSION) throw new Error('Unknown schema version');
+    if (typeof version !== 'number' || version < 0 || version > SCHEMA_VERSION) {
+      throw new Error('Unknown schema version');
+    }
     if (db.prepare('PRAGMA quick_check(1)').get()?.quick_check !== 'ok') {
       throw new CorruptConversationDatabase();
     }
@@ -69,8 +100,11 @@ function openDatabase(filename: string): DatabaseSync {
     const journal = db.prepare('PRAGMA journal_mode = DELETE').get()?.journal_mode;
     if (journal !== 'delete' && filename !== ':memory:') throw new Error('Unknown journal mode');
     db.exec('PRAGMA secure_delete = ON');
-    if (version === 0) {
-      transaction(db, () => db.exec(`${DDL} PRAGMA user_version = ${SCHEMA_VERSION}`));
+    if (version !== SCHEMA_VERSION) {
+      transaction(db, () =>
+        db.exec(`${version === 0 ? DDL : ''}${version < 2 ? AGENT_TASK_DDL : ''}${AGENT_DOCUMENT_DDL}
+        PRAGMA user_version = ${SCHEMA_VERSION}`),
+      );
     }
     return db;
   } catch (cause) {

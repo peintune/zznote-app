@@ -76,10 +76,7 @@ onBeforeUnmount(() => {
 <template>
   <section class="wallet" :class="{ compact }" :aria-label="t('creditsTitle')">
     <header v-if="!compact" class="wallet-heading">
-      <div>
-        <p class="wallet-eyebrow">{{ t('walletEyebrow') }}</p>
-        <h3 id="wallet-title">{{ t('creditsTitle') }}</h3>
-      </div>
+      <h3>{{ t('creditsTitle') }}</h3>
       <button class="wallet-quiet" :disabled="refreshing || busy" @click="refreshAll()">
         {{ refreshing ? t('walletRefreshing') : t('walletRefresh') }}
       </button>

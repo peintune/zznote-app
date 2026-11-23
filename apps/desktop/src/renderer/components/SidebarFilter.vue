@@ -9,8 +9,8 @@
 import { computed, onMounted, ref } from 'vue';
 
 import { t } from '../i18n/zh-CN';
-import { fileVisual } from '../lib/file-types';
 import { useTreeStore } from '../stores/tree';
+import FileTypeIcon from './FileTypeIcon.vue';
 import ZzIcon from './ZzIcon.vue';
 
 const props = defineProps<{ keyword: string }>();
@@ -23,9 +23,6 @@ const emit = defineEmits<{
 
 const tree = useTreeStore();
 const input = ref<HTMLInputElement | null>(null);
-const results = computed(() =>
-  tree.filteredFiles.map((entry) => ({ ...entry, visual: fileVisual(entry.name) })),
-);
 
 onMounted(() => input.value?.focus());
 
@@ -52,13 +49,13 @@ const value = computed({
 
   <template v-if="keyword.trim()">
     <button
-      v-for="entry in results"
+      v-for="entry in tree.filteredFiles"
       :key="entry.path"
       class="filter-item"
       :title="entry.path"
       @click="emit('open', entry.path)"
     >
-      <ZzIcon :name="entry.visual.icon" :style="{ color: `var(${entry.visual.colorVar})` }" />
+      <FileTypeIcon :path="entry.name" />
       <span class="filter-text">
         <span class="filter-name">{{ entry.name }}</span>
         <span v-if="entry.path !== entry.name" class="filter-path">{{ entry.path }}</span>

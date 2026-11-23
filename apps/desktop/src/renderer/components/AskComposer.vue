@@ -41,8 +41,8 @@ defineExpose({ focus: () => input.value?.focus() });
         ref="input"
         v-model="question"
         rows="2"
-        :aria-label="configured ? t('askTitle') : t('askTitleSearchOnly')"
-        :placeholder="configured ? t('workspaceComposer') : t('convSearchPlaceholder')"
+        :aria-label="t(configured ? 'askTitle' : 'askTitleSearchOnly')"
+        :placeholder="t(configured ? 'askAgentPlaceholder' : 'convSearchPlaceholder')"
         :disabled="busy || !hasVault"
         class="resize-none"
         maxlength="2000"
@@ -71,8 +71,6 @@ defineExpose({ focus: () => input.value?.focus() });
         </button>
       </div>
     </form>
-
-    <p class="composer-hint">{{ t('workspaceComposerHint') }}</p>
   </footer>
 </template>
 <style scoped>
@@ -146,11 +144,5 @@ textarea:focus-visible {
   height: 7px;
   border-radius: 1px;
   background: currentColor;
-}
-.composer-hint {
-  margin: 3px 0 0;
-  color: var(--zz-text-tertiary);
-  text-align: center;
-  font-size: 10px;
 }
 </style>

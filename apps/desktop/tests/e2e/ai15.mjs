@@ -13,12 +13,11 @@ import { launchApp, seedNote } from './harness.mjs';
 
 const question = '霜见协议的握手超时是多少';
 const followUp = '它超时后会怎样？';
-const rewritten = '霜见协议握手超时后会怎样';
 const secondQuestion = '霜见协议的恢复窗口是多少';
 const renamed = '<b>值班记录</b>';
 const firstAnswer = '握手超时为三十秒。';
 const source = '值班/霜见协议.md';
-const requests = { judge: [], rewrite: [], answer: [] };
+const answers = [];
 let aborted = 0;
 
 function send(response, text) {
@@ -34,30 +33,9 @@ const server = createServer(async (request, response) => {
   let body = '';
   for await (const chunk of request) body += chunk;
   const { messages } = JSON.parse(body);
-  const user = messages.at(-1).content;
+  const user = messages.findLast((message) => message.role === 'user').content;
   response.writeHead(200, { 'Content-Type': 'text/event-stream' });
 
-  if (messages[0].content.includes('证据判定器')) {
-    requests.judge.push(user);
-    const count = (user.slice(user.indexOf('候选段落')).match(/^\[\d+\]/gm) ?? []).length;
-    const items = Array.from({ length: count }, (_, index) => ({
-      id: index + 1,
-      score: 0.95,
-      role: 'answer',
-    }));
-    send(response, JSON.stringify({ items, sufficient: true, missing: '' }));
-    end(response);
-    return;
-  }
-
-  if (messages[0].content.includes('改写成可直接检索的独立问题')) {
-    requests.rewrite.push(messages);
-    send(response, rewritten);
-    end(response);
-    return;
-  }
-
-  requests.answer.push(messages);
   if (user.includes('测试停止')) {
     send(response, '尚未完成的文字 [1]');
     const timer = setTimeout(() => end(response), 8000);
@@ -68,7 +46,21 @@ const server = createServer(async (request, response) => {
     return;
   }
 
-  send(response, user.includes(question) ? firstAnswer : '超时后进入恢复窗口。');
+  if (messages.at(-1).role !== 'tool') {
+    const call = {
+      index: 0,
+      id: 'call_notes',
+      type: 'function',
+      function: { name: 'search_notes', arguments: JSON.stringify({ query: '霜见协议' }) },
+    };
+    response.write(
+      `data: ${JSON.stringify({ choices: [{ delta: { tool_calls: [call] }, finish_reason: 'tool_calls' }] })}\n\n`,
+    );
+    response.end('data: [DONE]\n\n');
+    return;
+  }
+  answers.push(messages);
+  send(response, user === question ? firstAnswer : '超时后进入恢复窗口。');
   send(response, '[1]');
   end(response);
 });
@@ -164,7 +156,6 @@ try {
   await completed.first().locator('.cite').click();
   await page.locator('.tabbar .tab.active', { hasText: '霜见协议' }).waitFor();
   assert.equal(await aside.isVisible(), true);
-  assert.equal(requests.rewrite.length, 0);
   assert.equal((await list()).data.length, 1);
   const first = (await list()).data[0];
 
@@ -173,12 +164,11 @@ try {
   await input.fill(followUp);
   await input.press('Enter');
   await completed.nth(1).locator('.cite').waitFor();
-  assert.equal(requests.rewrite.length, 1);
-  assert.ok(requests.judge.at(-1).includes(rewritten));
-  const secondPrompt = requests.answer.at(-1);
+  const secondPrompt = answers.at(-1);
   assert.equal(secondPrompt[1].content, question);
-  assert.equal(secondPrompt[2].content, firstAnswer);
-  assert.ok(secondPrompt.at(-1).content.includes(followUp));
+  assert.match(secondPrompt[2].content, /握手超时为三十秒/);
+  assert.equal(secondPrompt.findLast((message) => message.role === 'user').content, followUp);
+  assert.match(secondPrompt.at(-1).content, /霜见协议/);
   assert.equal((await list()).data[0].id, first.id);
   assert.equal((await list()).data[0].messageCount, 4);
 
@@ -189,9 +179,10 @@ try {
   await streaming.waitFor();
   assert.equal(await streaming.locator('.cite').count(), 0);
   await aside.getByRole('button', { name: '停止', exact: true }).click();
-  await aside.locator('.reply[data-status="cancelled"]', { hasText: '已停止' }).waitFor();
+  await aside.getByRole('button', { name: '继续任务' }).waitFor();
+  assert.equal(await input.isEnabled(), true);
   assert.equal(aborted, 1);
-  assert.equal((await list()).data[0].messageCount, 6);
+  assert.equal((await list()).data[0].messageCount, 4);
 
   await aside.locator('[title="新建会话"]').click();
   await input.fill(secondQuestion);
@@ -205,7 +196,7 @@ try {
   // 切回旧会话会恢复它自己的范围。重命名文本按原样展示。
   await history.click();
   await aside.locator('.history-title', { hasText: question }).click();
-  await aside.locator('.reply[data-status="cancelled"]').waitFor();
+  await aside.getByRole('button', { name: '继续任务' }).waitFor();
   await aside.locator('.scope-trigger').click();
   assert.equal(await aside.locator('input[name="ask-scope"][value="file"]').isChecked(), true);
   await aside.locator('.scope-trigger').click();

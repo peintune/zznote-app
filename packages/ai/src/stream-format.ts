@@ -33,8 +33,10 @@ export function mergeToolCalls(target: ToolCall[], deltas: RawToolCallDelta[]): 
   }
 }
 
+export const OUTPUT_LIMIT_MESSAGE = '模型达到输出上限，结果尚未完整。';
+
 export function finishMessage(finish: string | null): string {
-  if (finish === 'length') return '模型达到输出上限，结果尚未完整。';
+  if (finish === 'length') return OUTPUT_LIMIT_MESSAGE;
   if (finish === 'content_filter') return '服务过滤了部分内容，结果尚未完整。';
   return '服务未确认正常完成，部分结果已保留。';
 }

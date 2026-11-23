@@ -1,14 +1,8 @@
 /**
  * 文件类型 → 图标 + 颜色（UI-04）。
  *
- * 用户反馈「不同类型的文件需要不同颜色的不同 icon」。之前的树只分
- * 「目录 / 笔记」两种，`a.png`、`a.ts`、`a.pdf` 长得一模一样。
- *
- * 设计约束：
- * - **颜色是辅助，形状才是主信息**——色弱用户看不出色差也要能分辨，
- *   所以每种类型都有独立的图标轮廓，颜色只是加速识别；
- * - 颜色取自 token（`--zz-file-*`），深浅主题各一套，不在组件里写死色值；
- * - 这个文件是纯函数，不 import Vue，可以直接单测（含路径与大小写边界）。
+ * 内容类型提供默认图标。特定软件的格式可按扩展名覆盖图标，保留内容类型。
+ * 颜色使用主题 token，字母或形状也能区分文件。
  */
 
 /** 文件类型的语义分组：决定图标形状 + 颜色。 */
@@ -34,7 +28,7 @@ export interface FileVisual {
   colorVar: string;
 }
 
-const VISUALS: Record<FileKind, FileVisual> = {
+const VISUALS = {
   markdown: { kind: 'markdown', icon: 'note', colorVar: '--zz-file-markdown' },
   text: { kind: 'text', icon: 'outline', colorVar: '--zz-file-text' },
   code: { kind: 'code', icon: 'file-code', colorVar: '--zz-file-code' },
@@ -47,10 +41,16 @@ const VISUALS: Record<FileKind, FileVisual> = {
   video: { kind: 'video', icon: 'file-video', colorVar: '--zz-file-video' },
   archive: { kind: 'archive', icon: 'file-zip', colorVar: '--zz-file-archive' },
   plain: { kind: 'plain', icon: 'file-plain', colorVar: '--zz-file-plain' },
-};
+  word: { kind: 'doc', icon: 'file-word', colorVar: '--zz-file-word' },
+  excel: { kind: 'sheet', icon: 'file-excel', colorVar: '--zz-file-excel' },
+  powerpoint: { kind: 'slide', icon: 'file-powerpoint', colorVar: '--zz-file-powerpoint' },
+  pages: { kind: 'doc', icon: 'file-pages', colorVar: '--zz-file-slide' },
+  numbers: { kind: 'sheet', icon: 'file-numbers', colorVar: '--zz-file-sheet' },
+  keynote: { kind: 'slide', icon: 'file-keynote', colorVar: '--zz-file-doc' },
+} satisfies Record<string, FileVisual>;
 
 /** 扩展名 → 类型。只列常用项，没列到的落到 `plain`。 */
-const EXT_KIND: Record<string, FileKind> = {
+const EXT_VISUAL: Readonly<Record<string, keyof typeof VISUALS>> = {
   // Markdown 家族单独一组：它是这个应用的主角，用品牌色
   '.md': 'markdown',
   '.markdown': 'markdown',
@@ -102,19 +102,38 @@ const EXT_KIND: Record<string, FileKind> = {
   // 表格
   '.csv': 'sheet',
   '.tsv': 'sheet',
-  '.xls': 'sheet',
-  '.xlsx': 'sheet',
-  '.numbers': 'sheet',
+  '.xls': 'excel',
+  '.xlsx': 'excel',
+  '.xlsm': 'excel',
+  '.xlsb': 'excel',
+  '.xlt': 'excel',
+  '.xltx': 'excel',
+  '.xltm': 'excel',
+  '.ods': 'sheet',
+  '.numbers': 'numbers',
 
   '.pdf': 'pdf',
 
-  '.doc': 'doc',
-  '.docx': 'doc',
-  '.pages': 'doc',
+  '.doc': 'word',
+  '.docx': 'word',
+  '.docm': 'word',
+  '.dot': 'word',
+  '.dotx': 'word',
+  '.dotm': 'word',
+  '.odt': 'doc',
+  '.pages': 'pages',
 
-  '.ppt': 'slide',
-  '.pptx': 'slide',
-  '.key': 'slide',
+  '.ppt': 'powerpoint',
+  '.pptx': 'powerpoint',
+  '.pptm': 'powerpoint',
+  '.pps': 'powerpoint',
+  '.ppsx': 'powerpoint',
+  '.ppsm': 'powerpoint',
+  '.pot': 'powerpoint',
+  '.potx': 'powerpoint',
+  '.potm': 'powerpoint',
+  '.odp': 'slide',
+  '.key': 'keynote',
 
   // 图片
   '.png': 'image',
@@ -163,8 +182,5 @@ export function extensionOf(nameOrPath: string): string {
 /** 文件名 → 视觉描述。目录由调用方单独处理（不用这个函数）。 */
 export function fileVisual(nameOrPath: string): FileVisual {
   const ext = extensionOf(nameOrPath);
-  return VISUALS[EXT_KIND[ext] ?? 'plain'] ?? VISUALS.plain;
+  return VISUALS[EXT_VISUAL[ext] ?? 'plain'];
 }
-
-/** 供测试与其他模块读取的映射表（只读）。 */
-export const FILE_KIND_BY_EXT: Readonly<Record<string, FileKind>> = EXT_KIND;

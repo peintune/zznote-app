@@ -27,6 +27,7 @@ import { ZZ_ERROR_CODES, ZzError } from '@zznote/shared';
 import { probeSystemOne } from '@zznote/ai';
 
 import { aiSettings } from './ai-service';
+import { agentWebStatus, saveAgentWebKey } from './agent-web-settings';
 import { handleIpc } from './ipc';
 
 /** 取配置仓库，未初始化则报错。 */
@@ -134,6 +135,10 @@ export async function aiTestProvider(
 }
 
 export const aiConfigHandlers = {
+  'ai.agentWebStatus': (raw: unknown) =>
+    handleIpc('ai.agentWebStatus', raw, (input) => agentWebStatus(input.provider)),
+  'ai.saveAgentWebKey': (raw: unknown) =>
+    handleIpc('ai.saveAgentWebKey', raw, (input) => saveAgentWebKey(input.key, input.provider)),
   'ai.getSettings': (raw: unknown) => handleIpc('ai.getSettings', raw, aiGetSettings),
   'ai.saveProvider': (raw: unknown) => handleIpc('ai.saveProvider', raw, aiSaveProvider),
   'ai.testProvider': (raw: unknown) => handleIpc('ai.testProvider', raw, aiTestProvider),

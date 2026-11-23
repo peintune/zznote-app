@@ -40,6 +40,8 @@ export interface ExportRequest {
   links?: LinkOptions;
   /** 时间戳，用 `Date` 而非 `number` 便于直接给 zip。 */
   now?: Date;
+  /** 收紧模型生成的 HTML，隔离脚本、原始标签和远程资源。 */
+  safeHtml?: boolean;
 }
 
 /** 导出结果。 */

@@ -9,11 +9,14 @@ import { AI_ASK_EVENT_CHANNEL, ZZ_ERROR_CODES, ZzError } from '@zznote/shared';
 import type { AiAskEvent, IpcInput, IpcOutput } from '@zznote/shared';
 import type { IpcMainInvokeEvent } from 'electron';
 
-import { aiSettings, hasAiProvider, isStorageSecure } from './ai-service';
+import { applyAgentAction } from './agent-actions';
+import { applyAgentBatch } from './agent-batch-apply';
+import { manageAgentDocument } from './agent-document-ipc';
+import { agentBinding, aiSettings, hasAiProvider, isStorageSecure } from './ai-service';
 import { ask } from './ask-service';
 import { cancelAsk } from './ask-session';
 import { handleIpc } from './ipc';
-import { activeVaultRoot } from './vault-service';
+import { activeVault, activeVaultRoot } from './vault-service';
 import { conversationVaultId } from './conversation-ipc';
 import {
   conversationAsks,
@@ -47,17 +50,43 @@ export async function aiAsk(
   };
   const options = {
     forceSearch: input.forceSearch ?? false,
+    agent: input.agent ?? false,
     ...(input.requestId ? { requestId: input.requestId } : {}),
     scope,
     emit,
   };
+  if (
+    (input.restartAgent && !input.resumeAgent) ||
+    (input.resumeAgent &&
+      (!input.conversationId || !options.agent || options.forceSearch || !hasAiProvider()))
+  ) {
+    throw new ZzError(ZZ_ERROR_CODES.ZZ_INVALID_INPUT, '请从原会话继续助手任务。');
+  }
   if (input.conversationId) {
+    const vaultId = conversationVaultId();
+    if (options.agent && !options.forceSearch && hasAiProvider()) {
+      const binding = await agentBinding();
+      if (vaultId !== conversationVaultId())
+        throw new ZzError(ZZ_ERROR_CODES.ZZ_VAULT_NOT_FOUND, '当前打开的笔记库已变更。');
+      return conversationAsks().runAgent(
+        vaultId,
+        input.conversationId,
+        {
+          question: input.question.trim(),
+          scope,
+          resume: input.resumeAgent ?? false,
+          restart: input.restartAgent ?? false,
+          binding,
+        },
+        (question, task) => ask(root, question, { ...options, ...task, scope: task.scope ?? {} }),
+      );
+    }
     return conversationAsks().run(
-      conversationVaultId(),
+      vaultId,
       input.conversationId,
       input.question.trim(),
       scope,
-      options.forceSearch || !hasAiProvider() ? 'search' : 'answer',
+      options.forceSearch || !hasAiProvider() ? 'search' : options.agent ? 'agent' : 'answer',
       (history, onText) =>
         ask(root, input.question, {
           ...options,
@@ -71,6 +100,43 @@ export async function aiAsk(
   }
   const result = await ask(root, input.question, options);
   return { ...result, conversationId: null, messageId: null };
+}
+
+let applyingAction = false;
+
+async function aiApplyAgentAction(
+  input: IpcInput<'ai.applyAgentAction'>,
+): Promise<IpcOutput<'ai.applyAgentAction'>> {
+  const vault = activeVault();
+  if (!vault || input.vaultId !== conversationVaultId()) {
+    throw new ZzError(ZZ_ERROR_CODES.ZZ_VAULT_NOT_FOUND, '当前打开的笔记库已变更。');
+  }
+  if (applyingAction)
+    throw new ZzError(ZZ_ERROR_CODES.ZZ_INVALID_INPUT, '请等待当前文件操作完成。');
+  applyingAction = true;
+  try {
+    return await conversationAsks().applyAction(input, (action) => applyAgentAction(vault, action));
+  } finally {
+    applyingAction = false;
+  }
+}
+
+async function aiApplyAgentBatch(
+  input: IpcInput<'ai.applyAgentBatch'>,
+): Promise<IpcOutput<'ai.applyAgentBatch'>> {
+  const vault = activeVault();
+  if (!vault || input.vaultId !== conversationVaultId())
+    throw new ZzError(ZZ_ERROR_CODES.ZZ_VAULT_NOT_FOUND, '当前打开的笔记库已变更。');
+  if (applyingAction)
+    throw new ZzError(ZZ_ERROR_CODES.ZZ_INVALID_INPUT, '请等待当前文件操作完成。');
+  applyingAction = true;
+  try {
+    return await conversationAsks().applyBatch(input, (plan, prior, save) =>
+      applyAgentBatch(vault, plan, prior, input.dirtyPaths, input.retry ?? false, save),
+    );
+  } finally {
+    applyingAction = false;
+  }
 }
 
 export function aiCancelAsk(input: IpcInput<'ai.cancelAsk'>): IpcOutput<'ai.cancelAsk'> {
@@ -91,5 +157,9 @@ export const aiHandlers = {
   'ai.ask': (raw: unknown, event?: IpcMainInvokeEvent) =>
     handleIpc('ai.ask', raw, (input) => aiAsk(input, event?.sender)),
   'ai.cancelAsk': (raw: unknown) => handleIpc('ai.cancelAsk', raw, aiCancelAsk),
+  'ai.applyAgentAction': (raw: unknown) =>
+    handleIpc('ai.applyAgentAction', raw, aiApplyAgentAction),
+  'ai.applyAgentBatch': (raw: unknown) => handleIpc('ai.applyAgentBatch', raw, aiApplyAgentBatch),
+  'ai.agentDocument': (raw: unknown) => handleIpc('ai.agentDocument', raw, manageAgentDocument),
   'ai.status': (raw: unknown) => handleIpc('ai.status', raw, aiStatus),
 };

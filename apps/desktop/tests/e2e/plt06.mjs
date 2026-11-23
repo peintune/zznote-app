@@ -103,6 +103,11 @@ try {
     document.querySelector('.wallet-balance strong')?.textContent?.includes('8.00'),
   );
   assert.match(await page.locator('.wallet').innerText(), /支付测试环境/);
+  assert.doesNotMatch(
+    await page.locator('.settings .account').innerText(),
+    /恢复购买|购买 Pro|免费版|Pro（已激活）/,
+  );
+  assert.equal(await page.locator('.wallet-primary').count(), 1);
   await page.getByRole('button', { name: '充值 ¥10.00', exact: true }).click();
   await page.getByText('等待充值到账', { exact: true }).waitFor();
   assert.deepEqual(await app.evaluate(() => globalThis.__plt06Opened), [

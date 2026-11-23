@@ -1,8 +1,7 @@
 <!--
   内联 SVG 图标（替代旧版的 remixicon，见手册 13 的 C3：不引入 UI 组件库与图标字体）。
 
-  用 path 数据表而不是 100 个组件文件：图标数量在 20 个左右，
-  一个 map 集中维护；新增图标只加一条 path。
+  描边与实心图标使用同一套尺寸和主题颜色。
 -->
 <script setup lang="ts">
 import { computed } from 'vue';
@@ -29,6 +28,8 @@ const PATHS: Record<string, string> = {
   chevron: 'M9 6l6 6-6 6',
   'chevron-down': 'M6 9l6 6 6-6',
   sparkles: 'M10 3l1.8 5.2L17 10l-5.2 1.8L10 17l-1.8-5.2L3 10l5.2-1.8zM19 14v6m-3-3h6',
+  assistant:
+    'M9.5 3.5 11.4 9.1 17 11l-5.6 1.9-1.9 5.6-1.9-5.6L2 11l5.6-1.9zM18.5 12.5l1 3 3 1-3 1-1 3-1-3-3-1 3-1z',
   search: 'M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0zM20 20l-4.8-4.8',
   refresh: 'M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4',
   more: 'M6 12h.01M12 12h.01M18 12h.01',
@@ -55,9 +56,9 @@ const PATHS: Record<string, string> = {
   'file-code': 'M9 8l-4 4 4 4M15 8l4 4-4 4M13 6l-2 12',
   // 表格：格子
   'file-sheet': 'M4 5h16v14H4zM4 10h16M4 14h16M10 5v14M15 5v14',
-  // PDF / 文档：带折角与文字行
-  'file-pdf': 'M6 3h8l4 4v14H6zM14 3v4h4M9 13h6M9 17h4',
-  // Office 文档：带折角与段落
+  'file-pdf':
+    'M6 2.5h8l4 4V21H6zM14 2.5v4h4M8 17c1 1.5 5.6-5 4.7-7.3-.4-1-1.5-.4-1.5.5 0 3 3.2 6.1 4.7 5.2 1.4-1.6-5.6-1.8-7.9 1.6z',
+  // 通用文档：带折角与段落
   'file-doc': 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 15h6M9 18h3',
   // 演示文稿：屏幕 + 底座
   'file-slide': 'M4 4h16v11H4zM12 15v4M9 21h6',
@@ -68,9 +69,36 @@ const PATHS: Record<string, string> = {
   'file-video': 'M3 5h18v14H3zM10 9l5 3-5 3z',
   // 压缩包：拉链
   'file-zip': 'M6 3h12v18H6zM12 3v6M12 11v2M12 15v2',
+  'file-pages': 'M5 3h8l4 4v2M5 3v18h12v-4M9 17l1-3 7.5-7.5 2.5 2.5-7.5 7.5zM16 8l2.5 2.5',
+  'file-numbers': 'M4 4h16v16H4zM8 16v-4m4 4V8m4 8v-6',
+  'file-keynote': 'M4 5h16l-2 10H6zM12 15v5m-4 0h8M8 10h8',
   // 通用文件：空白页折角
   'file-plain': 'M6 3h8l4 4v14H6zM14 3v4h4',
 };
+
+/** 小尺寸 Office 图标以 W、X、P 为主，右侧轮廓呼应文档、表格和演示文稿。 */
+const OFFICE_ICONS: Readonly<Record<string, { backdrop: string; badge: string; letter: string }>> =
+  {
+    'file-word': {
+      backdrop: 'M8 2.5h11a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H8z',
+      badge:
+        'M3 5.5h11a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2zM17.5 7h2v2h-2zM17.5 11h2v2h-2zM17.5 15h2v2h-2z',
+      letter:
+        'M3.5 8.5l1.6 7h1.7l1.7-4.6 1.7 4.6h1.7l1.6-7h-1.8l-1 4.7-1.5-4.7H7.8l-1.6 4.7-1-4.7z',
+    },
+    'file-excel': {
+      backdrop: 'M9 2.5h12a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H9z',
+      badge:
+        'M3 5.5h10a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2zM16 7h2v2h-2zM19.5 7h2v2h-2zM16 11h2v2h-2zM19.5 11h2v2h-2zM16 15h2v2h-2zM19.5 15h2v2h-2z',
+      letter: 'M4 8.5l2.9 3.5L4 15.5h2.2l1.9-2.3 1.9 2.3h2.2L9.3 12l2.9-3.5H10l-1.9 2.3-1.9-2.3z',
+    },
+    'file-powerpoint': {
+      backdrop: 'M23 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0z',
+      badge:
+        'M3 5.5h10a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2zM16.5 4.4a8 8 0 0 1 5 6.8h-5z',
+      letter: 'M5 8.5v7h1.8v-2.3h1.6a2.35 2.35 0 0 0 0-4.7zM6.8 10h1.4a.85.85 0 0 1 0 1.7H6.8z',
+    },
+  };
 
 const props = withDefaults(
   defineProps<{
@@ -82,6 +110,7 @@ const props = withDefaults(
   { size: 16, stroke: 1.6 },
 );
 
+const officeIcon = computed(() => OFFICE_ICONS[props.name]);
 const FALLBACK = PATHS.info as string;
 const d = computed<string>(() => PATHS[props.name] ?? FALLBACK);
 const pathList = computed(() =>
@@ -105,7 +134,19 @@ const pathList = computed(() =>
     aria-hidden="true"
     class="zz-icon"
   >
-    <path v-for="(path, index) in pathList" :key="index" :d="path" />
+    <g v-if="officeIcon" fill="currentColor" stroke="none">
+      <path :d="officeIcon.backdrop" opacity=".4" />
+      <path :d="officeIcon.badge" />
+      <path
+        :d="officeIcon.letter"
+        fill="var(--zz-bg-surface)"
+        fill-rule="evenodd"
+        transform="translate(-1.2 -1.8) scale(1.15)"
+      />
+    </g>
+    <template v-else>
+      <path v-for="(path, index) in pathList" :key="index" :d="path" />
+    </template>
   </svg>
 </template>
 

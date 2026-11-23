@@ -15,6 +15,7 @@
 export { EndpointError, resolveEndpoint, resolveSystemOneEndpoint } from './endpoint';
 export { describeError } from './errors';
 export { IncompleteError, MAX_OUTPUT, MAX_WIRE, generate } from './provider';
+export { OUTPUT_LIMIT_MESSAGE } from './stream-format';
 export type { AiService, GenerateOptions, GenerateResult } from './provider';
 export type { ChatMessage, RawToolCallDelta, ToolCall, ToolDefinition } from './types';
 export { MAX_QUEUED, MAX_RUNNING, AiQueue } from './queue';
@@ -151,4 +152,4 @@ export type {
 /** 包名常量（`tests/workspace.test.ts` 用它验证 workspace 链接）。 */
 export const PACKAGE_NAME = '@zznote/ai' as const;
 
-export { generateHosted } from './hosted-generate';
+export { generateHosted, generateHostedAgentTurn } from './hosted-generate';

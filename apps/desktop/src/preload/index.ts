@@ -50,6 +50,7 @@ const bridge: ZzBridge = {
     mkdir: (input) => invoke('vault.mkdir', input),
     writeBinary: (input) => invoke('vault.writeBinary', input),
     readDoc: (input) => invoke('vault.readDoc', input),
+    readPreview: (input) => invoke('vault.readPreview', input),
     previewRename: (input) => invoke('vault.previewRename', input),
     renameWithRefs: (input) => invoke('vault.renameWithRefs', input),
     revealInFolder: (input) => invoke('vault.revealInFolder', input),
@@ -131,6 +132,9 @@ const bridge: ZzBridge = {
       clear: (input) => invoke('ai.conversation.clear', input),
     },
     ask: (input) => invoke('ai.ask', input),
+    applyAgentAction: (input) => invoke('ai.applyAgentAction', input),
+    applyAgentBatch: (input) => invoke('ai.applyAgentBatch', input),
+    agentDocument: (input) => invoke('ai.agentDocument', input),
     cancelAsk: (input) => invoke('ai.cancelAsk', input),
     onAskProgress: (listener) => {
       const handler = (_event: IpcRendererEvent, raw: unknown): void => {
@@ -144,6 +148,8 @@ const bridge: ZzBridge = {
     status: (input) => invoke('ai.status', input),
     // AI-09：配置。密钥只从 renderer 进、从不返回。
     getSettings: (input) => invoke('ai.getSettings', input),
+    agentWebStatus: (input) => invoke('ai.agentWebStatus', input),
+    saveAgentWebKey: (input) => invoke('ai.saveAgentWebKey', input),
     saveProvider: (input) => invoke('ai.saveProvider', input),
     removeProvider: (input) => invoke('ai.removeProvider', input),
     testProvider: (input) => invoke('ai.testProvider', input),

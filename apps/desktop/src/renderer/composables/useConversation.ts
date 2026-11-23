@@ -26,6 +26,8 @@ export function useConversation({ vaultId, vaultLoading, activePath }: Conversat
   const scopeChoice = ref<ScopeKind>('vault');
   const includeCode = ref(false);
   const pendingQuestion = ref<string | null>(null);
+  const pendingAgent = ref<Conversation['pendingAgent']>(undefined);
+  const pendingAgentModelChanged = ref(false);
   const busy = ref(false);
   const error = ref<string | null>(null);
 
@@ -39,6 +41,8 @@ export function useConversation({ vaultId, vaultLoading, activePath }: Conversat
     scopeChoice.value = 'vault';
     includeCode.value = false;
     pendingQuestion.value = null;
+    pendingAgent.value = undefined;
+    pendingAgentModelChanged.value = false;
     error.value = null;
     ask.reset();
   }
@@ -85,7 +89,11 @@ export function useConversation({ vaultId, vaultLoading, activePath }: Conversat
     activeId.value = details.id;
     title.value = details.title;
     messages.value = details.messages;
-    const scope = details.messages.findLast((message) => message.role === 'user')?.scope;
+    pendingAgent.value = details.pendingAgent;
+    pendingAgentModelChanged.value = details.pendingAgentModelChanged ?? false;
+    const scope =
+      details.pendingAgent?.scope ??
+      details.messages.findLast((message) => message.role === 'user')?.scope;
     scopeChoice.value = scope?.file ? 'file' : scope?.folder ? 'folder' : 'vault';
     includeCode.value = scope?.includeCode ?? false;
   }
@@ -106,12 +114,29 @@ export function useConversation({ vaultId, vaultLoading, activePath }: Conversat
     });
   }
 
+  async function refreshPendingModel(): Promise<void> {
+    const id = activeId.value;
+    const taskId = pendingAgent.value?.id;
+    if (!id || !taskId || busy.value) return;
+    const started = revision;
+    const result = await window.zz.ai.conversation.get({ id }).catch(() => null);
+    if (
+      result?.ok &&
+      revision === started &&
+      activeId.value === id &&
+      pendingAgent.value?.id === taskId
+    ) {
+      pendingAgentModelChanged.value = result.data.pendingAgentModelChanged ?? false;
+    }
+  }
+
   function newConversation(): void {
-    if (busy.value || vaultLoading.value || messages.value.length === 0) return;
+    if (busy.value || vaultLoading.value || (messages.value.length === 0 && !pendingAgent.value))
+      return;
     clearActive();
   }
 
-  function send(question: string): Promise<void> {
+  function send(question: string, continuation?: 'resume' | 'restart'): Promise<void> {
     const text = question.trim();
     if (!text) return Promise.resolve();
 
@@ -120,10 +145,18 @@ export function useConversation({ vaultId, vaultLoading, activePath }: Conversat
       pendingQuestion.value = text;
       ask.reset();
       try {
-        const id = activeId.value ?? (await unwrap(window.zz.ai.conversation.create({}))).id;
+        const newThread = !continuation && Boolean(pendingAgent.value);
+        const id =
+          (!newThread && activeId.value) || (await unwrap(window.zz.ai.conversation.create({}))).id;
         if (!current()) return;
+        if (newThread) {
+          messages.value = [];
+          title.value = '';
+          pendingAgent.value = undefined;
+          pendingAgentModelChanged.value = false;
+        }
         activeId.value = id;
-        await ask.submit(text, id, scope);
+        await ask.submit(text, id, scope, continuation);
         if (!current()) return;
         let details: Conversation;
         try {
@@ -137,6 +170,12 @@ export function useConversation({ vaultId, vaultLoading, activePath }: Conversat
         if (current()) pendingQuestion.value = null;
       }
     });
+  }
+
+  function resumeAgent(): Promise<void> {
+    const task = pendingAgent.value;
+    if (!task || !activeId.value) return Promise.resolve();
+    return send(task.question, pendingAgentModelChanged.value ? 'restart' : 'resume');
   }
 
   function startQuestion(question: string) {
@@ -183,12 +222,16 @@ export function useConversation({ vaultId, vaultLoading, activePath }: Conversat
     scopeChoice,
     includeCode,
     pendingQuestion,
+    pendingAgent,
+    pendingAgentModelChanged,
     busy,
     error,
     refreshHistory,
     select,
+    refreshPendingModel,
     newConversation,
     send,
+    resumeAgent,
     startQuestion,
     rename,
     remove,

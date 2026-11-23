@@ -18,7 +18,7 @@ const emit = defineEmits<{ ask: [] }>();
       aria-controls="assistant-sidebar"
       @click="emit('ask')"
     >
-      <ZzIcon name="sparkles" :size="21" />
+      <ZzIcon name="assistant" />
     </button>
   </header>
 </template>
@@ -72,20 +72,17 @@ const emit = defineEmits<{ ask: [] }>();
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 28px;
+  height: 28px;
   padding: 0;
-  border: 1px solid var(--zz-border-default);
-  border-radius: 50%;
-  background: var(--zz-bg-surface);
+  border-radius: var(--zz-radius-sm);
+  background: transparent;
   color: var(--zz-brand);
-  font-size: var(--zz-font-sm);
-  font-weight: 600;
 }
 .ai-toggle:hover,
 .ai-toggle[aria-expanded='true'] {
-  border-color: var(--zz-brand);
   background: var(--zz-bg-selected);
+  color: var(--zz-brand);
 }
 .ai-toggle:focus-visible {
   outline: 2px solid var(--zz-brand);

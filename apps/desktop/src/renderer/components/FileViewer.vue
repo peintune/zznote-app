@@ -53,10 +53,9 @@ const viewer = computed(() => {
   return path ? resolveViewer(path) : resolveViewer('');
 });
 
-/** 需要主进程解析的 Office 文档。 */
-const isOffice = computed(() =>
-  ['.docx', '.xlsx', '.pptx'].includes(extensionOf(vault.activePath ?? '')),
-);
+const extension = computed(() => extensionOf(vault.activePath ?? ''));
+const isOffice = computed(() => ['.docx', '.xlsx'].includes(extension.value));
+const isPresentation = computed(() => ['.pptx', '.ppt'].includes(extension.value));
 
 /** 需要读文本的查看器。 */
 const needsText = computed(() =>
@@ -67,7 +66,10 @@ const blockedBySize = computed(
   () => needsText.value && exceedsLimit(vault.activePath ?? '', size.value) && !sizeAccepted.value,
 );
 
+let loadRevision = 0;
+
 async function load(): Promise<void> {
+  const revision = ++loadRevision;
   const path = vault.activePath;
   error.value = null;
   text.reset('', null);
@@ -75,29 +77,30 @@ async function load(): Promise<void> {
   size.value = 0;
   mtimeMs.value = 0;
   sizeAccepted.value = false;
+  loading.value = Boolean(path);
   if (!path) return;
-
-  loading.value = true;
   try {
     // 先用 listFiles 拿大小与时间：大文件要先提示再决定是否读内容。
     const parent = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
     const listing = await unwrap(window.zz.vault.listFiles({ relPath: parent || undefined }));
+    if (revision !== loadRevision) return;
     const entry = listing.entries.find((item) => item.path === path);
     size.value = entry?.size ?? 0;
     mtimeMs.value = entry?.mtimeMs ?? 0;
 
     if (needsText.value) {
       const data = await unwrap(window.zz.vault.readFile({ relPath: path }));
+      if (revision !== loadRevision) return;
       // 版本一起存下来，保存时用它做冲突检测（外部改过就提示，不静默覆盖）。
       text.reset(data.content, data.version);
     } else if (isOffice.value) {
-      // docx/xlsx/pptx 是二进制 zip，交给主进程解压 + 解析。
-      doc.value = await unwrap(window.zz.vault.readDoc({ relPath: path }));
+      const result = await unwrap(window.zz.vault.readDoc({ relPath: path }));
+      if (revision === loadRevision) doc.value = result;
     }
   } catch (caught) {
-    error.value = errorText(caught);
+    if (revision === loadRevision) error.value = errorText(caught);
   } finally {
-    loading.value = false;
+    if (revision === loadRevision) loading.value = false;
   }
 }
 
@@ -176,7 +179,6 @@ function acceptSize(): void {
         :kind="viewer.kind"
       />
 
-      <!-- PDF 走 Chromium 内置查看器（PV-03） -->
       <PdfViewer v-else-if="viewer.kind === 'pdf'" :rel-path="vault.activePath" />
 
       <!-- Office：主进程解析后按类型渲染 -->
@@ -188,10 +190,7 @@ function acceptSize(): void {
         v-else-if="viewer.kind === 'office' && doc?.kind === 'xlsx' && doc.sheets"
         :sheets="doc.sheets"
       />
-      <PptxViewer
-        v-else-if="viewer.kind === 'office' && doc?.kind === 'pptx' && doc.slides"
-        :slides="doc.slides"
-      />
+      <PptxViewer v-else-if="isPresentation" :key="vault.activePath" :rel-path="vault.activePath" />
 
       <!-- 其余（含解析失败的 Office）走兜底信息卡 -->
       <FallbackViewer v-else :rel-path="vault.activePath" :size="size" :mtime-ms="mtimeMs" />

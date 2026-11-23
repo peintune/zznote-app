@@ -1,5 +1,6 @@
 // 提问的请求编号、流式事件和取消（AI-11）。
 import { onScopeDispose, ref } from 'vue';
+import type { AgentPlan } from '@zznote/shared';
 
 import {
   applyAskEvent,
@@ -19,11 +20,16 @@ export function useAsk() {
   const streamed = ref('');
   const stage = ref<AskStage | null>(null);
   const retrieval = ref(emptyRetrieval());
+  const plan = ref<AgentPlan>([]);
 
   let current: string | null = null;
 
   const unsubscribe = window.zz.ai.onAskProgress((event) => {
     if (cancelling.value) return;
+    if (event.type === 'plan') {
+      if (event.requestId === current) plan.value = event.plan;
+      return;
+    }
     const before: AskProgress = {
       current,
       streamed: streamed.value,
@@ -55,6 +61,7 @@ export function useAsk() {
     streamed.value = '';
     stage.value = null;
     retrieval.value = emptyRetrieval();
+    plan.value = [];
   }
 
   onScopeDispose(() => {
@@ -62,12 +69,17 @@ export function useAsk() {
     reset();
   });
 
-  async function submit(question: string, conversationId: string, scope?: AskScopeInput) {
+  async function submit(
+    question: string,
+    conversationId: string,
+    scope?: AskScopeInput,
+    continuation?: 'resume' | 'restart',
+  ) {
     reset();
     const requestId = `ask-${Date.now().toString(36)}-${++counter}`;
     current = requestId;
     asking.value = true;
-    stage.value = 'retrieve';
+    stage.value = 'generate';
 
     try {
       await unwrap(
@@ -76,6 +88,9 @@ export function useAsk() {
           requestId,
           conversationId,
           ...(scope ? { scope } : {}),
+          agent: true,
+          ...(continuation ? { resumeAgent: true } : {}),
+          ...(continuation === 'restart' ? { restartAgent: true } : {}),
         }),
       );
     } catch (caught) {
@@ -99,5 +114,5 @@ export function useAsk() {
     requestCancel(current);
   }
 
-  return { asking, cancelling, error, streamed, stage, retrieval, submit, cancel, reset };
+  return { asking, cancelling, error, streamed, stage, retrieval, plan, submit, cancel, reset };
 }

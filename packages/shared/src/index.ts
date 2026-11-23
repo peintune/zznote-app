@@ -5,6 +5,9 @@
 export const PACKAGE_NAME = '@zznote/shared' as const;
 
 export * from './ai-contracts';
+export * from './agent-contracts';
+export * from './note-excerpt';
+export * from './model-tool-markup';
 export * from './billing-contracts';
 export * from './conversation-contracts';
 export * from './errors';

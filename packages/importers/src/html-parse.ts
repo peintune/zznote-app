@@ -46,7 +46,7 @@ const DROP_TAGS = new Set(['script', 'style', 'noscript', 'iframe', 'object', 'e
  * 手写 tokenizer 而不是 `DOMParser`：`importers` 要能在 Node 侧跑（导入在 worker 里做），
  * 而 DOMParser 只在浏览器有。
  */
-export function parseHtml(html: string): HtmlNode {
+export function parseHtml(html: string, limits?: { depth: number; tagLength: number }): HtmlNode {
   const root: HtmlNode = { tag: '#root', attrs: {}, children: [] };
   const stack: HtmlNode[] = [root];
 
@@ -79,8 +79,9 @@ export function parseHtml(html: string): HtmlNode {
       continue;
     }
 
-    const close = findTagEnd(html, nextTag);
+    const close = findTagEnd(html, nextTag, limits?.tagLength);
     if (close < 0) {
+      if (limits) throw new Error('网页标签过长或不完整。');
       // 没闭合的 `<`：当文本处理，避免死循环。
       appendText(stack[stack.length - 1]!, '<');
       cursor = nextTag + 1;
@@ -117,6 +118,7 @@ export function parseHtml(html: string): HtmlNode {
     stack[stack.length - 1]!.children.push(node);
 
     if (!selfClosing && !VOID_TAGS.has(name)) {
+      if (limits && stack.length >= limits.depth) throw new Error('网页标签嵌套过深。');
       stack.push(node);
     }
   }
@@ -125,9 +127,10 @@ export function parseHtml(html: string): HtmlNode {
 }
 
 /** 找到 `>`，跳过属性值里的引号包裹。 */
-function findTagEnd(html: string, start: number): number {
+function findTagEnd(html: string, start: number, maxLength = Infinity): number {
   let quote: string | null = null;
-  for (let index = start + 1; index < html.length; index += 1) {
+  const end = Math.min(html.length, start + maxLength);
+  for (let index = start + 1; index < end; index += 1) {
     const char = html[index]!;
     if (quote) {
       if (char === quote) quote = null;

@@ -33,7 +33,7 @@ try {
   const ai = page.getByRole('button', { name: 'AI 助手', exact: true });
   assert.equal((await ai.innerText()).trim(), '', 'AI 入口只有图标，保留无障碍名称');
   const iconBox = await ai.boundingBox();
-  assert.ok(iconBox.width <= 40 && iconBox.height >= 34);
+  assert.ok(iconBox.width === 28 && iconBox.height === 28);
   const dimensions = await page.evaluate(() => {
     const main = document
       .querySelector('.main:not([style*="display: none"])')
@@ -49,6 +49,7 @@ try {
       footer: footer.height,
       status: status.height,
       paper: paper.width,
+      toolbarOffset: Math.abs(status.left - paper.left) + Math.abs(status.right - paper.right),
       gutter: paper.x - host.x,
       footerButtons: [...document.querySelectorAll('.sidebar footer button')].map(
         (el) => el.getBoundingClientRect().height,
@@ -59,6 +60,7 @@ try {
   assert.ok(dimensions.footer >= 48 && dimensions.status >= 48);
   assert.ok(dimensions.footerButtons.every((h) => h >= 32));
   assert.ok(dimensions.paper <= 762 && dimensions.gutter >= 12);
+  assert.ok(dimensions.toolbarOffset < 1, JSON.stringify(dimensions));
   await page.screenshot({ path: '../../docs/design/evidence/UI-09-workspace.png' });
   const prepared = await page.evaluate(async () => {
     let current = await window.zz.vault.readFile({ relPath: '阅读笔记.md' });

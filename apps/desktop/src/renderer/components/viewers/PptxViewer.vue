@@ -1,48 +1,76 @@
-<!--
-  PPT（pptx）查看器（PV-03）。
-
-  手册 05 说「@vue-office/pptx；效果不好时提示用系统应用打开」。
-  本卡选择**第二种**：按幻灯片列出文本。
-
-  理由：pptx 的视觉全靠形状、主题、动画，抽出来重绘必然「像但不是」，
-  反而比「清楚地列出每页有什么文字」更糟。看版式请用系统应用打开（兜底卡有入口）。
-  这对「翻一下这份 deck 讲了什么」够用。
--->
 <script setup lang="ts">
-import { computed } from 'vue';
+import { ref } from 'vue';
+import type { IpcOutput } from '@zznote/shared';
 
 import { t } from '../../i18n/zh-CN';
+import { errorText, unwrap } from '../../lib/ipc';
+import PresentationPages from './PresentationPages.vue';
 
-const props = defineProps<{ slides: string[][] }>();
+const props = defineProps<{ relPath: string }>();
+const openError = ref('');
+const useFallback = ref(false);
+const fallback = ref<IpcOutput<'vault.readDoc'>>();
 
-const count = computed(() => props.slides.length);
+async function showFallback() {
+  useFallback.value = true;
+  const result = await window.zz.vault.readDoc({ relPath: props.relPath });
+  if (result.ok) fallback.value = result.data;
+}
+
+async function openPresentation() {
+  openError.value = '';
+  try {
+    const result = await unwrap(window.zz.vault.openExternalFile({ relPath: props.relPath }));
+    if (!result.opened) openError.value = t('pptxOpenError');
+  } catch (cause) {
+    openError.value = errorText(cause);
+  }
+}
 </script>
 
 <template>
   <div class="pptx-viewer">
-    <p class="hint">
-      {{ t('pptxHint', { count }) }}
-    </p>
-
-    <div class="slides">
-      <section v-for="(parts, index) in slides" :key="index" class="slide">
-        <p class="slide-no">
-          {{ index + 1 }}
-        </p>
-        <div class="slide-body">
-          <p v-if="parts.length === 0" class="empty">
-            {{ t('pptxSlideEmpty') }}
+    <p v-if="openError" role="alert">{{ openError }}</p>
+    <PresentationPages v-if="!useFallback" :rel-path="relPath" @failed="showFallback">
+      <template #actions>
+        <button type="button" class="open-presentation" @click="openPresentation">
+          {{ t('pptxOpenExternal') }}
+        </button>
+      </template>
+    </PresentationPages>
+    <template v-else>
+      <div class="preview-heading">
+        <span>{{ t('previewSlideFallback') }}</span>
+        <button type="button" class="open-presentation" @click="openPresentation">
+          {{ t('pptxOpenExternal') }}
+        </button>
+      </div>
+      <div class="slides">
+        <img
+          v-if="fallback?.thumbnail"
+          class="thumbnail"
+          :alt="t('pptxFirstSlide')"
+          :src="`data:image/png;base64,${fallback.thumbnail}`"
+        />
+        <section v-for="(parts, index) in fallback?.slides" :key="index" class="slide">
+          <p class="slide-no">
+            {{ index + 1 }}
           </p>
-          <p
-            v-for="(line, lineIndex) in parts"
-            :key="lineIndex"
-            :class="lineIndex === 0 ? 'title' : 'text'"
-          >
-            {{ line }}
-          </p>
-        </div>
-      </section>
-    </div>
+          <div class="slide-body">
+            <p v-if="parts.length === 0" class="empty">
+              {{ t('pptxSlideEmpty') }}
+            </p>
+            <p
+              v-for="(line, lineIndex) in parts"
+              :key="lineIndex"
+              :class="lineIndex === 0 ? 'title' : 'text'"
+            >
+              {{ line }}
+            </p>
+          </div>
+        </section>
+      </div>
+    </template>
   </div>
 </template>
 
@@ -55,14 +83,28 @@ const count = computed(() => props.slides.length);
   background: var(--zz-bg-canvas);
 }
 
-.hint {
-  flex: 0 0 auto;
-  margin: 0;
-  padding: 6px var(--zz-space-4);
+.preview-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  justify-content: space-between;
+  padding: 6px 16px;
   font-size: var(--zz-font-xs);
-  color: var(--zz-text-tertiary);
-  border-bottom: 1px solid var(--zz-border-subtle);
-  background: var(--zz-bg-surface);
+  color: var(--zz-text-secondary);
+}
+.open-presentation {
+  color: var(--zz-brand);
+  font-size: var(--zz-font-xs);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.thumbnail {
+  display: block;
+  width: min(840px, 100%);
+  height: auto;
+  align-self: center;
 }
 
 .slides {
@@ -82,7 +124,6 @@ const count = computed(() => props.slides.length);
   /* 16:9 的观感，但高度自适应内容 */
   border-radius: var(--zz-radius-md);
   background: var(--zz-bg-surface);
-  border: 1px solid var(--zz-border-subtle);
 }
 
 .slide-no {

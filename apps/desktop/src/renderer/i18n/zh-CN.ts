@@ -6,17 +6,20 @@
 import { creditsMessages } from './zh-CN-credits';
 import { walletMessages } from './zh-CN-wallet';
 import { aiJudgeMessages } from './zh-CN-ai';
-import { askProgressMessages } from './zh-CN-ask';
+import { agentMessages, askProgressMessages } from './zh-CN-ask';
 import { conversationMessages } from './zh-CN-conv';
 import { workspaceMessages } from './zh-CN-workspace';
 import { editorElementMessages } from './zh-CN-editor';
+import { previewMessages } from './zh-CN-preview';
 
 export const zhCN = {
   ...walletMessages,
   ...creditsMessages,
   ...workspaceMessages,
   ...editorElementMessages,
+  ...previewMessages,
   ...askProgressMessages,
+  ...agentMessages,
   ...conversationMessages,
   ...aiJudgeMessages,
   appName: '知周AI笔记',
@@ -90,7 +93,7 @@ export const zhCN = {
   aiPurpose_organize: '整理',
 
   // 问笔记（AI-08）
-  askTitle: '问笔记',
+  askTitle: 'AI 助手',
   askTitleSearchOnly: '在笔记里查找',
   askClose: '关闭',
   askPlaceholder: '问点什么，比如「上次那个方案是怎么定的」',
@@ -102,7 +105,7 @@ export const zhCN = {
     '邮箱登录后可使用内置 AI 获得带出处的回答，也可配置自己的大模型。当前可以先检索笔记。',
   askSearchOnlyHint: '找到 {count} 段相关内容。这不是 AI 回答，是原文片段。',
   askNoEvidence: '笔记里没有找到相关内容。换个说法试试，或者先写下相关笔记。',
-  askDegraded: '本次为快速检索（判定模型不可用），结果可能不完整。',
+  askDegraded: '本次未完成证据判定，已保留可用的检索结果。',
   askTrace: '检索过程',
   askTraceHop: '第 {hop} 跳：{terms}',
   askTraceCount: '候选 {candidates} · 新增 {added}',
@@ -207,13 +210,7 @@ export const zhCN = {
   accountCodeSent: '验证码已发送，请查收邮箱',
   accountLogin: '登录',
   accountLogout: '退出登录',
-  accountRestore: '恢复购买',
-  accountRestoreHint: '换机或重装后用它找回 Pro。需要联网。',
-  accountPro: 'Pro（已激活）',
-  accountFree: '免费版',
-  accountBuy: '购买 Pro ¥59',
   accountBalance: 'AI 余额',
-  accountUnavailable: '无法读取本机设备标识，暂不能购买或恢复 Pro。免费功能仍可使用。',
   feedbackTitle: '反馈',
   feedbackBug: '问题',
   feedbackFeature: '建议',
@@ -364,8 +361,12 @@ export const zhCN = {
   pdfHint: '由 Chromium 内置查看器渲染 · 支持搜索与文字选择',
   xlsxEmpty: '这个工作表没有内容',
   xlsxTruncated: '仅显示前 {limit} 行',
-  pptxHint: '共 {count} 页 · 只展示文字，版式请用系统应用打开',
+  pptxHint: '共 {count} 页 · 幻灯片文字',
   pptxSlideEmpty: '（这页没有文字）',
+  pptxFirstSlide: '演示文稿首页预览',
+  pptxPreviewUnavailable: '系统暂未提供此演示文稿的预览',
+  pptxOpenExternal: '用系统应用打开',
+  pptxOpenError: '系统未能打开此文件，请检查是否安装了演示文稿应用。',
   docParseFailed: '无法解析这个文档：{reason}',
 
   // 通用

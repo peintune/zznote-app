@@ -1,5 +1,8 @@
+import { app } from 'electron';
 import { ZZ_ERROR_CODES, ZzError } from '@zznote/shared';
 
+import { removeConversationWorkspace } from './agent-workspace';
+import { agentBinding } from './ai-service';
 import { conversationAsks, conversationStore } from './conversation-service';
 import { handleIpc } from './ipc';
 import { activeVaultId } from './vault-service';
@@ -14,9 +17,20 @@ export const conversationHandlers = {
   'ai.conversation.list': (raw: unknown) =>
     handleIpc('ai.conversation.list', raw, () => conversationStore().list(conversationVaultId())),
   'ai.conversation.get': (raw: unknown) =>
-    handleIpc('ai.conversation.get', raw, ({ id }) =>
-      conversationStore().get(conversationVaultId(), id),
-    ),
+    handleIpc('ai.conversation.get', raw, async ({ id }) => {
+      const vaultId = conversationVaultId();
+      const store = conversationStore();
+      const detail = store.get(vaultId, id);
+      if (!detail.pendingAgent) return detail;
+      const task = store.getAgentRun(vaultId, id);
+      const binding = await agentBinding().catch(() => undefined);
+      if (vaultId !== conversationVaultId())
+        throw new ZzError(ZZ_ERROR_CODES.ZZ_VAULT_NOT_FOUND, '当前打开的笔记库已变更。');
+      return {
+        ...detail,
+        pendingAgentModelChanged: Boolean(binding && task && binding !== task.binding),
+      };
+    }),
   'ai.conversation.create': (raw: unknown) =>
     handleIpc('ai.conversation.create', raw, () => ({
       id: conversationStore().create(conversationVaultId()),
@@ -27,12 +41,18 @@ export const conversationHandlers = {
       return {};
     }),
   'ai.conversation.delete': (raw: unknown) =>
-    handleIpc('ai.conversation.delete', raw, ({ id }) => {
+    handleIpc('ai.conversation.delete', raw, async ({ id }) => {
       conversationAsks().delete(conversationVaultId(), id);
+      await removeConversationWorkspace(app.getPath('userData'), id);
       return {};
     }),
   'ai.conversation.clear': (raw: unknown) =>
-    handleIpc('ai.conversation.clear', raw, () => ({
-      removed: conversationAsks().clear(conversationVaultId()),
-    })),
+    handleIpc('ai.conversation.clear', raw, async () => {
+      const vaultId = conversationVaultId();
+      const conversations = conversationStore().list(vaultId);
+      const removed = conversationAsks().clear(vaultId);
+      for (const { id } of conversations)
+        await removeConversationWorkspace(app.getPath('userData'), id);
+      return { removed };
+    }),
 };

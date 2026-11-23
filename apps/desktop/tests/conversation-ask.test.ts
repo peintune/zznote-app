@@ -56,6 +56,73 @@ it('成功记录成对消息，下一次只从存储取历史', async () => {
   });
 });
 
+it('only resumes the original Agent scope and model binding', async () => {
+  const { asks, store, id } = fixture();
+  const scope = { folder: '原范围' };
+  const input = { question: '原问题', scope, resume: false, binding: 'first-config' };
+  await expect(
+    asks.runAgent('vault-a', id, input, async () => {
+      throw new Error('paused');
+    }),
+  ).rejects.toThrow('paused');
+  await expect(
+    asks.runAgent('vault-a', id, { ...input, resume: true, binding: 'other-config' }, async () => {
+      throw new Error('callback should stay idle');
+    }),
+  ).rejects.toThrow('用当前模型重新运行');
+  await asks.runAgent(
+    'vault-a',
+    id,
+    { ...input, question: '替换', scope: {}, resume: true },
+    async (question, options) => {
+      expect(question).toBe('原问题');
+      expect(options.scope).toEqual(scope);
+      return { ...outcome(), mode: 'agent' };
+    },
+  );
+  expect(store.get('vault-a', id).messages).toHaveLength(2);
+  expect(store.getAgentRun('vault-a', id)).toBeNull();
+});
+
+it('explicitly restarts a pending task with the selected model and a clean checkpoint', async () => {
+  const { asks, store, id } = fixture();
+  const original = {
+    question: '原始问题',
+    scope: { file: '原笔记.md' },
+    resume: false,
+    binding: 'old-model',
+  };
+  await expect(
+    asks.runAgent('vault-a', id, original, async (_question, options) => {
+      options.agentRun!.checkpoint.save(new Uint8Array([42]));
+      throw new Error('paused');
+    }),
+  ).rejects.toThrow('paused');
+  const paused = store.getAgentRun('vault-a', id);
+  expect(paused?.checkpoint).toEqual(new Uint8Array([42]));
+  await asks.runAgent(
+    'vault-a',
+    id,
+    {
+      question: '界面传入的替换值',
+      scope: {},
+      resume: true,
+      restart: true,
+      binding: 'new-model',
+    },
+    async (question, options) => {
+      expect(question).toBe(original.question);
+      expect(options.scope).toEqual(original.scope);
+      expect(options.agentRun?.binding).toBe('new-model');
+      expect(options.agentRun?.checkpoint.id).not.toBe(paused?.task.id);
+      expect(options.agentRun?.checkpoint.data).toBeNull();
+      return { ...outcome(), mode: 'agent' };
+    },
+  );
+  expect(store.get('vault-a', id).messages).toHaveLength(2);
+  expect(store.getAgentRun('vault-a', id)).toBeNull();
+});
+
 it('取消保存已流出的部分，失败保存空回答，两者都不进入下一轮历史', async () => {
   const { asks, store, id } = fixture();
   await expect(

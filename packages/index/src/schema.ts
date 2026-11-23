@@ -7,6 +7,7 @@ import { SEGMENT_VERSION } from './segment';
 /** 手册 03：schema 版本存在 PRAGMA user_version，不一致直接删库重建。 */
 export const SCHEMA_VERSION = 1;
 export const INDEX_DB_NAME = 'index.sqlite';
+const CHUNK_VERSION = 2;
 
 export type RebuildReason = 'fresh' | 'version' | 'fingerprint' | 'corrupt';
 
@@ -34,6 +35,7 @@ export function runtimeFingerprint(db: DatabaseSync): string {
   return [
     `schema:${SCHEMA_VERSION}`,
     `segment:${SEGMENT_VERSION}`,
+    `chunk:${CHUNK_VERSION}`,
     `icu:${versions.icu ?? 'unknown'}`,
     `unicode:${versions.unicode ?? 'unknown'}`,
     `sqlite:${sqlite}`,

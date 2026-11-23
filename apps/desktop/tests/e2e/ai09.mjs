@@ -125,7 +125,7 @@ check('显示「密钥已保存」而不是密钥本身', keyState.includes('已
 const pageText = await page.locator('.ai-settings').innerText();
 check('整个设置区块不含密钥明文', !pageText.includes('sk-test'));
 
-// ---- 6. 问笔记的标题应变成「问笔记」（配了 AI）----
+// ---- 6. 面板显示统一的「AI 助手」标题 ----
 await page.locator('.back').click();
 await page.waitForTimeout(600);
 await page.keyboard.press('Meta+j');
@@ -135,7 +135,7 @@ const askTitle = await page
   .innerText()
   .catch(() => '');
 console.log(`   问笔记标题: ${JSON.stringify(askTitle)}`);
-check('配了 AI 后标题变成「问笔记」', askTitle === '问笔记', askTitle);
+check('配了 AI 后显示「AI 助手」', askTitle === 'AI 助手', askTitle);
 await page.keyboard.press('Escape');
 await page.waitForTimeout(400);
 

@@ -1,11 +1,13 @@
 import { randomBytes } from 'node:crypto';
-import { open, readdir, rename, rm } from 'node:fs/promises';
+import { link, open, readdir, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
 
 /** 临时文件后缀。手册 03 的 `<文件名>.zznote-tmp`，加随机段避免并发写互相踩踏。 */
 const TMP_PATTERN = /\.zznote-tmp-[0-9a-f]{12}$/;
 
 export interface AtomicWriteOptions {
+  /** 仅新建。link 以原子方式提交，目标并发出现时会返回 EEXIST。 */
+  exclusive?: boolean;
   /** 仅用于测试：rename 之前插入钩子，可在此模拟进程被 kill。 */
   onBeforeRename?: () => void | Promise<void>;
 }
@@ -46,7 +48,12 @@ export async function writeFileAtomic(
     if (options.onBeforeRename) await options.onBeforeRename();
     await handle.close();
     handle = undefined;
-    await rename(temporary, absolute);
+    if (options.exclusive) {
+      await link(temporary, absolute);
+      await rm(temporary, { force: true }).catch(() => undefined);
+    } else {
+      await rename(temporary, absolute);
+    }
     await syncDirectory(path.dirname(absolute));
   } catch (error) {
     await handle?.close().catch(() => undefined);

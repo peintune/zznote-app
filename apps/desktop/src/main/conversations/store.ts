@@ -7,14 +7,18 @@ import {
   ConversationMessageSchema,
   ConversationSummarySchema,
   ConversationTitleSchema,
+  PendingAgentRunSchema,
   ZZ_ERROR_CODES,
   ZzError,
   type ConversationDetail,
   type ConversationMessage,
+  type ConversationMeta,
   type ConversationSummary,
+  type PendingAgentRun,
 } from '@zznote/shared';
 
 import { openConversationDatabase, transaction } from './database';
+import { AgentDocuments } from './agent-documents';
 
 export interface ConversationTurn extends Pick<
   ConversationMessage,
@@ -24,8 +28,15 @@ export interface ConversationTurn extends Pick<
   answer: string;
 }
 
+export interface StoredAgentRun {
+  task: PendingAgentRun;
+  binding: string;
+  checkpoint: Uint8Array | null;
+}
+
 export interface ConversationStore {
   readonly recovered: boolean;
+  readonly documents: AgentDocuments;
   close(): void;
   create(vaultId: string): string;
   list(vaultId: string): ConversationSummary[];
@@ -35,7 +46,18 @@ export interface ConversationStore {
   delete(vaultId: string, id: string): void;
   clear(vaultId: string): number;
   history(vaultId: string, id: string): { question: string; answer: string }[];
-  appendTurn(vaultId: string, id: string, turn: ConversationTurn): number;
+  appendTurn(vaultId: string, id: string, turn: ConversationTurn, agentId?: string): number;
+  saveAssistantMeta(vaultId: string, id: string, messageId: number, meta: ConversationMeta): void;
+  getAgentRun(vaultId: string, id: string): StoredAgentRun | null;
+  startAgentRun(
+    vaultId: string,
+    id: string,
+    question: string,
+    scope: PendingAgentRun['scope'],
+    binding: string,
+    replace?: string,
+  ): StoredAgentRun;
+  saveAgentCheckpoint(agentId: string, data: Uint8Array): void;
 }
 
 function missingConversation(): ZzError {
@@ -70,10 +92,13 @@ const turnDetailsSchema = ConversationMessageSchema.pick({
 });
 
 class SqliteConversationStore implements ConversationStore {
+  readonly documents: AgentDocuments;
   constructor(
     private readonly db: DatabaseSync,
     readonly recovered: boolean,
-  ) {}
+  ) {
+    this.documents = new AgentDocuments(db);
+  }
 
   close(): void {
     this.db.close();
@@ -124,7 +149,12 @@ class SqliteConversationStore implements ConversationStore {
       )
       .all(id);
     try {
-      return ConversationDetailSchema.parse({ ...conversation, messages: rows.map(decodeMessage) });
+      const pendingAgent = this.getAgentRun(vaultId, id)?.task;
+      return ConversationDetailSchema.parse({
+        ...conversation,
+        messages: rows.map(decodeMessage),
+        ...(pendingAgent ? { pendingAgent } : {}),
+      });
     } catch {
       throw new ZzError(ZZ_ERROR_CODES.ZZ_INTERNAL_ERROR, '无法读取问答会话消息');
     }
@@ -132,6 +162,66 @@ class SqliteConversationStore implements ConversationStore {
 
   assertExists(vaultId: string, id: string): void {
     this.find(vaultId, id);
+  }
+
+  getAgentRun(vaultId: string, id: string): StoredAgentRun | null {
+    this.find(vaultId, id);
+    const row = this.db
+      .prepare(
+        'SELECT id, question, scope_json, binding, checkpoint FROM agent_runs WHERE conversation_id = ?',
+      )
+      .get(id);
+    if (!row) return null;
+    return {
+      task: PendingAgentRunSchema.parse({
+        id: row.id,
+        question: row.question,
+        scope: parseJson(row.scope_json),
+      }),
+      binding: String(row.binding),
+      checkpoint: row.checkpoint instanceof Uint8Array ? row.checkpoint : null,
+    };
+  }
+
+  startAgentRun(
+    vaultId: string,
+    id: string,
+    question: string,
+    scope: PendingAgentRun['scope'],
+    binding: string,
+    replace?: string,
+  ): StoredAgentRun {
+    const task = PendingAgentRunSchema.parse({ id: randomUUID(), question, scope });
+    transaction(this.db, () => {
+      this.find(vaultId, id);
+      if (replace) {
+        requireChange(
+          this.db
+            .prepare(
+              'UPDATE agent_runs SET id = ?, binding = ?, checkpoint = NULL WHERE conversation_id = ? AND id = ?',
+            )
+            .run(task.id, binding, id, replace),
+        );
+        return;
+      }
+      this.db
+        .prepare(
+          'INSERT INTO agent_runs (conversation_id, id, question, scope_json, binding) VALUES (?, ?, ?, ?, ?)',
+        )
+        .run(id, task.id, task.question, JSON.stringify(task.scope), binding);
+      this.db
+        .prepare(
+          "UPDATE conversations SET title = COALESCE(NULLIF(title, ''), ?), updated_at = ? WHERE id = ?",
+        )
+        .run(Array.from(question).slice(0, 30).join(''), Date.now(), id);
+    });
+    return { task, binding, checkpoint: null };
+  }
+
+  saveAgentCheckpoint(agentId: string, data: Uint8Array): void {
+    requireChange(
+      this.db.prepare('UPDATE agent_runs SET checkpoint = ? WHERE id = ?').run(data, agentId),
+    );
   }
 
   rename(vaultId: string, id: string, title: string): void {
@@ -177,7 +267,21 @@ class SqliteConversationStore implements ConversationStore {
       .map((row) => ({ question: String(row.question), answer: String(row.answer) }));
   }
 
-  appendTurn(vaultId: string, id: string, turn: ConversationTurn): number {
+  saveAssistantMeta(vaultId: string, id: string, messageId: number, meta: ConversationMeta): void {
+    this.find(vaultId, id);
+    requireChange(
+      this.db
+        .prepare(
+          `
+      UPDATE messages SET meta_json = ?
+      WHERE conversation_id = ? AND id = ? AND role = 'assistant'
+    `,
+        )
+        .run(JSON.stringify(meta), id, messageId),
+    );
+  }
+
+  appendTurn(vaultId: string, id: string, turn: ConversationTurn, agentId?: string): number {
     const { question, answer, status } = turn;
     const details = turnDetailsSchema.safeParse({
       scope: turn.scope,
@@ -229,6 +333,12 @@ class SqliteConversationStore implements ConversationStore {
         meta === null ? null : JSON.stringify(meta),
         now,
       );
+      if (agentId)
+        requireChange(
+          this.db
+            .prepare('DELETE FROM agent_runs WHERE conversation_id = ? AND id = ?')
+            .run(id, agentId),
+        );
       return Number(assistant.lastInsertRowid);
     });
   }
