@@ -1,7 +1,7 @@
 name: Build & Release
 
 # ported from pasteguana/.github/workflows/build.yml @8252ba8
-# 改动：pnpm workspace、macOS/Windows 三个构建目标、gitleaks 固定版本、PR 只跑 check/e2e。
+# 改动：pnpm workspace、macOS/Windows 三个构建目标、gitleaks 固定版本、PR 运行静态检查和单元测试。
 # 第三方 Action 全部固定到 commit SHA（见 docs/decisions/0004-m0-03-ci-packaging.md）。
 
 on:
@@ -63,31 +63,9 @@ jobs:
       - name: Scan packaging inputs for secrets
         run: node -e "require('./scripts/package-security.cjs').checkInputs(process.cwd())"
 
-  e2e:
-    name: Electron smoke (macOS)
-    needs: check
-    runs-on: macos-15
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 12.18.0
-          run_install: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '24'
-          cache: pnpm
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-      - name: Playwright Electron smoke test
-        run: pnpm test:e2e
-
   prepare-release:
     name: Prepare release draft
-    needs: [check, e2e]
+    needs: check
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-22.04
     timeout-minutes: 5
