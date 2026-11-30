@@ -167,7 +167,12 @@ jobs:
       # dist:<platform> 先跑 pnpm build，再由 beforePack/afterPack 做打包安全扫描。
       - name: Build installer (macOS)
         if: matrix.platform == 'mac'
-        run: pnpm dist:mac -- --${{ matrix.arch }} --publish never
+        run: |
+          # Unset an empty link so electron-builder does not import the project directory as a certificate.
+          if [ -z "$CSC_LINK" ]; then
+            unset CSC_LINK CSC_KEY_PASSWORD
+          fi
+          pnpm dist:mac -- --${{ matrix.arch }} --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: ${{ env.CSC_IDENTITY_AUTO_DISCOVERY }}
           CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
