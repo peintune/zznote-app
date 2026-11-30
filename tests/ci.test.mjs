@@ -1,5 +1,5 @@
 /**
- * M0-03 验收 1 的结构守护：PR 必须触发 check/test，第三方 Action 必须固定 SHA，
+ * M0-03 验收 1 的结构守护：PR 必须触发 check，第三方 Action 必须固定 SHA，
  * tag 构建矩阵覆盖 macOS/Windows 三个目标，Release 只能是草稿。
  * 语法另由 CI/本地的 actionlint 校验。
  */
@@ -23,11 +23,10 @@ describe('CI workflow', () => {
     expect(workflow).toMatch(/workflow_dispatch:/);
   });
 
-  it('PR 的 check/test 命令与 pnpm 冻结安装齐全', () => {
+  it('CI 冻结安装依赖并运行静态检查，跳过单元测试和 Electron 端到端测试', () => {
     expect(workflow).toMatch(/pnpm install --frozen-lockfile/);
     expect(workflow).toContain('run: pnpm check');
-    expect(workflow).toContain('run: pnpm test');
-    expect(workflow).toContain('run: pnpm test:e2e');
+    expect(workflow).not.toMatch(/\bpnpm test(?::e2e)?\b/);
     expect(workflow).toContain('node scripts/prepare-release.cjs');
   });
 

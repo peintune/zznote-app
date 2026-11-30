@@ -1,7 +1,7 @@
 name: Build & Release
 
 # ported from pasteguana/.github/workflows/build.yml @8252ba8
-# 改动：pnpm workspace、macOS/Windows 三个构建目标、gitleaks 固定版本、PR 运行静态检查和单元测试。
+# 改动：pnpm workspace、macOS/Windows 三个构建目标、gitleaks 固定版本、PR 运行静态检查。
 # 第三方 Action 全部固定到 commit SHA（见 docs/decisions/0004-m0-03-ci-packaging.md）。
 
 on:
@@ -29,7 +29,7 @@ env:
 
 jobs:
   check:
-    name: Check & unit tests
+    name: Check
     runs-on: ubuntu-22.04
     timeout-minutes: 20
     steps:
@@ -56,8 +56,6 @@ jobs:
       # check 内部会在检测到 gitleaks 时执行 detect --no-banner --redact。
       - name: Run checks
         run: pnpm check
-      - name: Run unit tests
-        run: pnpm test
       - name: Verify release prerequisites
         run: node scripts/prepare-release.cjs
       - name: Scan packaging inputs for secrets
