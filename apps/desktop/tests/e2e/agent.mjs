@@ -122,7 +122,7 @@ const server = createServer(async (request, response) => {
             id: `budget_${observations.length}`,
           };
         } else {
-          assert.equal(observations.length, 11);
+          assert.equal(observations.length, 19);
           assert.match(observations[0].content, /完成三项检查/);
           assert.match(messages[0].content, /预算即将用完/);
           text = '根据已有证据，星桥计划已完成三项检查 [1]。';

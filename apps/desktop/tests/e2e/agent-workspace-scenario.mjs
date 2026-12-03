@@ -5,7 +5,7 @@ import path from 'node:path';
 export const workspaceQuestion = '星桥计划总结成html';
 
 export function assertBudgetToolInventory(requests) {
-  assert.equal(requests.length, 12);
+  assert.equal(requests.length, 20);
   for (const request of requests) assert.deepEqual(request.names, requests[0].names);
 }
 

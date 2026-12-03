@@ -121,6 +121,7 @@
 | 0103 | [编辑器纸面宽度与助手快捷键](0103-editor-width-and-assistant-shortcut.md) | 已接受 |
 | 0104 | [助手长任务预算与恢复提示](0104-agent-run-budgets-and-resume-reason.md) | 已接受 |
 | 0105 | [内置 AI 未扣费中断的重试与恢复提示](0105-hosted-agent-interruption-recovery.md) | 已接受 |
+| 0106 | [长任务的助手额度、上下文和重试](0106-agent-long-run-context-and-retries.md) | 已接受 |
 | 0081 | [内置 AI 按 2 万 token 消耗 100 积分计费](0081-hosted-ai-token-rate.md) | 已接受 |
 | 0082 | [桌面通用助手的工具循环](0082-desktop-agent-loop.md) | 已接受 |
 | 0083 | [启用 Deep Agents 与本地任务恢复](0083-deep-agents-runtime-and-checkpoints.md) | 已接受 |

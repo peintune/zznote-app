@@ -18,20 +18,25 @@ import { invokeDeepAgent } from '../src/main/deep-agent-runtime';
 
 it('preserves all agent turns after exhausting the independent retrieval judge budget', () => {
   const controller = new AbortController();
-  const { reserveCall, reserveJudgeCall, shouldFinalize } = createAgentBudget(controller.signal);
+  const { reserveCall, reserveHostedRetry, reserveJudgeCall, shouldFinalize } = createAgentBudget(
+    controller.signal,
+  );
   for (let call = 0; call < 4; call++) reserveJudgeCall();
   expect(reserveJudgeCall).toThrow('证据判定额度已用完');
   expect(shouldFinalize()).toBe(false);
-  for (let call = 0; call < 11; call++) {
+  for (let call = 0; call < 19; call++) {
     expect(shouldFinalize()).toBe(false);
     reserveCall();
   }
   expect(shouldFinalize()).toBe(true);
   reserveCall();
   expect(reserveCall).toThrow(AGENT_CALL_LIMIT_MESSAGE);
+  for (let retry = 0; retry < 3; retry++) expect(reserveHostedRetry()).toBe(true);
+  expect(reserveHostedRetry()).toBe(false);
   controller.abort();
   expect(reserveCall).toThrow(controller.signal.reason);
   expect(reserveJudgeCall).toThrow(controller.signal.reason);
+  expect(reserveHostedRetry).toThrow(controller.signal.reason);
 });
 
 it('persists successful tools and resumes the same task without repeating them', async () => {
@@ -285,36 +290,38 @@ it('completes the turn when the hosted service recovers on the retry', async () 
     tools: [],
     signal: new AbortController().signal,
     reserveCall: vi.fn(),
+    reserveHostedRetry: () => true,
+    shouldFinalize: () => true,
     dispatch,
   });
   expect(result.answer).toBe('测试答复');
   expect(dispatch).toHaveBeenCalledTimes(2);
   expect(dispatch.mock.calls[1]?.[0].at(-1)?.content).toBe('总结测试笔记');
+  expect(dispatch.mock.calls[1]?.[2]).toBe(1);
 });
 
-it.each([false, true])(
-  'keeps hosted interruption retries bounded (final call: %s)',
-  async (finalizing) => {
-    const error = new ZzError('ZZ_AI_HOSTED_INTERRUPTED', HOSTED_INTERRUPTED_MESSAGE);
-    const dispatch = vi
-      .fn<Parameters<typeof invokeDeepAgent>[0]['dispatch']>()
-      .mockRejectedValue(error);
-    const reserveCall = vi.fn();
-    await expect(
-      invokeDeepAgent({
-        system: '检索助手',
-        messages: [{ role: 'user', content: '总结测试笔记' }],
-        tools: [],
-        signal: new AbortController().signal,
-        reserveCall,
-        shouldFinalize: () => finalizing,
-        dispatch,
-      }),
-    ).rejects.toThrow(HOSTED_INTERRUPTED_MESSAGE);
-    expect(dispatch).toHaveBeenCalledTimes(finalizing ? 1 : 2);
-    expect(reserveCall).toHaveBeenCalledTimes(finalizing ? 1 : 2);
-  },
-);
+it('keeps hosted interruption retries bounded after the final planned call', async () => {
+  const error = new ZzError('ZZ_AI_HOSTED_INTERRUPTED', HOSTED_INTERRUPTED_MESSAGE);
+  const dispatch = vi
+    .fn<Parameters<typeof invokeDeepAgent>[0]['dispatch']>()
+    .mockRejectedValue(error);
+  const budget = createAgentBudget(new AbortController().signal);
+  for (let call = 0; call < 19; call++) budget.reserveCall();
+  await expect(
+    invokeDeepAgent({
+      system: '检索助手',
+      messages: [{ role: 'user', content: '总结测试笔记' }],
+      tools: [],
+      signal: new AbortController().signal,
+      reserveCall: budget.reserveCall,
+      reserveHostedRetry: budget.reserveHostedRetry,
+      shouldFinalize: budget.shouldFinalize,
+      dispatch,
+    }),
+  ).rejects.toThrow(HOSTED_INTERRUPTED_MESSAGE);
+  expect(dispatch.mock.calls.map((call) => call[2])).toEqual([undefined, 1, 2, 3]);
+  expect(budget.reserveCall).toThrow(AGENT_CALL_LIMIT_MESSAGE);
+});
 
 it('delivers an already-saved artifact when continuing a task paused at the call limit', async () => {
   const id = randomUUID();

@@ -83,7 +83,8 @@ export async function runAssistant(options: {
   const vault = new Vault(options.root);
   const generate = await createAgentGenerator(signal, options.binding, options.onText);
   let evidence = evidenceFrom([]);
-  const { reserveCall, reserveJudgeCall, shouldFinalize } = createAgentBudget(signal);
+  const { reserveCall, reserveHostedRetry, reserveJudgeCall, shouldFinalize } =
+    createAgentBudget(signal);
   const task = options.documents;
   const workspace =
     task && new AgentWorkspace(app.getPath('userData'), task.conversationId, task.taskId);
@@ -272,6 +273,7 @@ export async function runAssistant(options: {
     dispatch: generate,
     signal,
     reserveCall,
+    reserveHostedRetry,
     shouldFinalize,
     closingDocument,
     onCallLimit: () => (task ? recoverDocumentDelivery(task, evidence) : undefined),

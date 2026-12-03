@@ -12,6 +12,7 @@ const questions = {
   research: '结合笔记深入研究并总结星桥计划',
 };
 const calls = new Map();
+const assistantCallLimit = 20;
 let judgeCalls = 0;
 const server = createServer(async (request, response) => {
   let body = '';
@@ -47,7 +48,7 @@ const server = createServer(async (request, response) => {
     });
   }
   if (question === questions.research) {
-    if (count === 12) {
+    if (count === assistantCallLimit) {
       const observations = messages.filter((message) => message.role === 'tool');
       assert.match(observations[4].content, /星桥-312/);
       return send({
@@ -72,7 +73,7 @@ const server = createServer(async (request, response) => {
     });
   }
   const choice =
-    count === 11
+    count === assistantCallLimit - 1
       ? { message: { content: '材料已查齐，现在整理并导出。' }, finish_reason: 'stop' }
       : {
           message: {
@@ -88,7 +89,7 @@ const server = createServer(async (request, response) => {
                           formats: [question === questions.complete ? 'html' : 'pdf'],
                         }),
                       }
-                    : question === questions.complete && count === 12
+                    : question === questions.complete && count === assistantCallLimit
                       ? {
                           name: 'render_document',
                           arguments: JSON.stringify({
@@ -151,14 +152,14 @@ try {
   await reply.getByRole('button', { name: '保存 HTML', exact: true }).click({ timeout: 12_000 });
   await reply.getByRole('status').filter({ hasText: '成品已保存' }).waitFor();
   assert.equal(await panel.getByRole('button', { name: '继续任务', exact: true }).count(), 0);
-  assert.equal(calls.get(questions.complete), 12);
+  assert.equal(calls.get(questions.complete), assistantCallLimit);
   assert.match(readFileSync(output, 'utf8'), /星桥-312/);
 
   await input.fill(questions.incomplete);
   await input.press('Enter');
   await panel.getByRole('button', { name: '继续任务', exact: true }).waitFor();
   await panel.locator('.agent-resume-reason', { hasText: '本轮调用次数已用完' }).waitFor();
-  assert.equal(calls.get(questions.incomplete), 12);
+  assert.equal(calls.get(questions.incomplete), assistantCallLimit);
   assert.equal(await panel.getByRole('button', { name: '保存 PDF', exact: true }).count(), 0);
   await panel.getByRole('button', { name: '新建会话' }).click();
   await panel.getByRole('button', { name: '问答历史', exact: true }).click();
@@ -172,7 +173,7 @@ try {
     .getByText('综合五次查询，星桥计划已完成内部验收', { exact: false })
     .waitFor();
   assert.equal(judgeCalls, 4);
-  assert.equal(calls.get(questions.research), 12);
+  assert.equal(calls.get(questions.research), assistantCallLimit);
   assert.equal(await panel.getByRole('button', { name: '继续任务', exact: true }).count(), 0);
   console.log(
     '[agent-delivery-limit] independent judge budget, final-call delivery and restored pause reason passed',

@@ -18,6 +18,7 @@ import { createHash } from 'node:crypto';
 import { visibleModelText, ZzError } from '@zznote/shared';
 import { accountService } from './account-state';
 import { initAgentWebSettings } from './agent-web-settings';
+import { fitHostedAgentContext, HOSTED_AGENT_OUTPUT_TOKENS } from './hosted-agent-context';
 
 import {
   AiQueue,
@@ -167,23 +168,25 @@ export async function createAgentGenerator(
   const deepseekThinking = /^(?:deepseek-flash|deepseek-v4(?:\.1)?-(?:flash|pro))$/i.test(
     credentials.service.model,
   );
-  return (messages: ChatMessage[], tools: ToolDefinition[]) => {
+  const hosted = credentials.service.id === 'hosted';
+  return (messages: ChatMessage[], tools: ToolDefinition[], hostedRetry = 0) => {
     onText?.('');
+    const wire = hosted ? fitHostedAgentContext(messages, tools, hostedRetry) : messages;
     return submitResult({
       ...credentials,
       messages: deepseekThinking
-        ? messages.map((message) =>
+        ? wire.map((message) =>
             message.role === 'assistant'
               ? { ...message, reasoning_content: message.reasoning_content ?? '' }
               : message,
           )
-        : messages,
+        : wire,
       tools,
       carryReasoning: deepseekThinking,
       signal,
       ...(onText ? { onText: (text: string) => onText(visibleModelText(text, true)) } : {}),
       requestOptions: {
-        max_tokens: credentials.service.id === 'hosted' ? 2048 : deepseekThinking ? 6144 : 4096,
+        max_tokens: hosted ? HOSTED_AGENT_OUTPUT_TOKENS : deepseekThinking ? 6144 : 4096,
         ...(deepseekThinking
           ? { thinking: { type: 'enabled' }, reasoning_effort: 'low' }
           : tools.length

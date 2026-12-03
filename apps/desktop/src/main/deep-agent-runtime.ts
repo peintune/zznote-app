@@ -7,7 +7,7 @@ import { AgentPlanSchema, type AgentPlan } from '@zznote/shared';
 import { createDeepAgent, registerHarnessProfile, StateBackend } from 'deepagents';
 import { createMiddleware, todoListMiddleware } from 'langchain';
 
-import { AGENT_CALL_LIMIT_MESSAGE } from './agent-budget';
+import { AGENT_CALL_LIMIT_MESSAGE, MAX_AGENT_CALLS } from './agent-budget';
 import { AgentCheckpointSaver, type AgentCheckpoint } from './deep-agent-checkpoint';
 import {
   DesktopAgentModel,
@@ -26,6 +26,7 @@ export async function invokeDeepAgent(input: {
   tools: StructuredToolInterface[];
   dispatch: AgentGenerate;
   reserveCall: () => void;
+  reserveHostedRetry?: () => boolean;
   shouldFinalize?: () => boolean;
   closingDocument?: () => ClosingDocument | undefined;
   onCallLimit?: () => string | undefined;
@@ -97,6 +98,7 @@ export async function invokeDeepAgent(input: {
       }
     },
     () => input.shouldFinalize?.() === true,
+    input.reserveHostedRetry,
     input.closingDocument,
   );
   const agent = createDeepAgent({
@@ -133,7 +135,7 @@ export async function invokeDeepAgent(input: {
   const config = {
     configurable: { thread_id: input.checkpoint?.id ?? randomUUID() },
     signal: input.signal,
-    recursionLimit: 45,
+    recursionLimit: MAX_AGENT_CALLS * 3 + 12,
   };
   const previous = input.checkpoint?.data
     ? ((await agent.getState(config)) as StateSnapshot)
