@@ -9,6 +9,13 @@ import type { IpcInput, IpcOutput, IpcResult } from './ipc';
 export interface ZzBridge {
   assistant: {
     window(input: IpcInput<'assistant.window'>): Promise<IpcResult<IpcOutput<'assistant.window'>>>;
+    getShortcut(
+      input: IpcInput<'assistant.getShortcut'>,
+    ): Promise<IpcResult<IpcOutput<'assistant.getShortcut'>>>;
+    setShortcut(
+      input: IpcInput<'assistant.setShortcut'>,
+    ): Promise<IpcResult<IpcOutput<'assistant.setShortcut'>>>;
+    onShortcutChanged(listener: (prefs: IpcOutput<'assistant.getShortcut'>) => void): () => void;
     onNavigate(listener: (event: AssistantNavigation) => void): () => void;
   };
   app: {

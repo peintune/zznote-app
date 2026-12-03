@@ -53,15 +53,16 @@ defineExpose({ reveal, offsetOfLine });
 </template>
 
 <style scoped>
-/* 源码模式独占：铺满整个编辑区 */
 .source {
-  flex: 1;
+  flex: 0 0 auto;
+  width: var(--note-paper-inline-size);
   min-width: 0;
-  padding: var(--zz-space-6) var(--zz-space-5);
+  margin-inline: auto;
+  padding: clamp(24px, 5cqw, 44px) clamp(20px, 5cqw, 56px);
   border: none;
   outline: none;
   resize: none;
-  background: transparent;
+  background: var(--zz-bg-surface);
   color: var(--zz-text-primary);
   font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
   font-size: var(--zz-font-md);
@@ -69,23 +70,16 @@ defineExpose({ reveal, offsetOfLine });
   tab-size: 2;
 }
 
-.source:only-child {
-  max-width: 832px;
-  margin-inline: auto;
-  padding: 32px clamp(20px, 5cqw, 48px);
-  border-inline: 1px solid var(--zz-border-subtle);
-  background: var(--zz-bg-surface);
-}
-
 /*
   分栏模式：源码固定在左半（UI-04）。
   用 min-width: 0 而不是 flex-basis 百分比：编辑器内容很宽时 flex 会按
   内容撑开，右侧预览被挤到看不见——这是「分栏后右边什么都没有」的常见原因。
 */
-.source:not(:only-child) {
+.surface.split .source {
   flex: 0 0 50%;
   width: 50%;
-  min-width: 0;
+  margin-inline: 0;
+  padding: var(--zz-space-6) var(--zz-space-5);
   border-right: 1px solid var(--zz-border-subtle);
   background: var(--zz-bg-canvas);
 }

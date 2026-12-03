@@ -1,15 +1,15 @@
 import path from 'node:path';
 
-import { BrowserWindow, globalShortcut, screen } from 'electron';
+import { app, BrowserWindow, globalShortcut, screen } from 'electron';
 import {
-  ASSISTANT_ACCELERATOR,
   ASSISTANT_NAVIGATION_CHANNEL,
+  ASSISTANT_SHORTCUT_CHANGED_CHANNEL,
   ZZ_ERROR_CODES,
   ZzError,
   type AssistantNavigation,
 } from '@zznote/shared';
 
-import { createCaptureShortcut } from './capture-shortcut';
+import { createAssistantShortcut } from './assistant-shortcut';
 import { handleIpc } from './ipc';
 import { logger } from './logger';
 import { isE2E } from './paths';
@@ -127,13 +127,26 @@ export function createAssistantWindow(
     hide();
   }
 
-  const shortcut = createCaptureShortcut(globalShortcut, show, ASSISTANT_ACCELERATOR);
-  if (!isE2E() && !shortcut.enable()) {
+  const shortcut = createAssistantShortcut(
+    path.join(app.getPath('userData'), 'assistant-shortcut.json'),
+    globalShortcut,
+    show,
+    !isE2E(),
+  );
+  if (!isE2E() && shortcut.get().globalShortcut && !shortcut.get().registered) {
     logger.warn('[assistant] 全局快捷键注册失败');
   }
 
   return {
     handlers: {
+      'assistant.getShortcut': (raw: unknown) =>
+        handleIpc('assistant.getShortcut', raw, shortcut.get),
+      'assistant.setShortcut': (raw: unknown) =>
+        handleIpc('assistant.setShortcut', raw, (input) => {
+          const prefs = shortcut.update(input);
+          win?.webContents.send(ASSISTANT_SHORTCUT_CHANGED_CHANNEL, prefs);
+          return prefs;
+        }),
       'assistant.window': (raw: unknown) =>
         handleIpc('assistant.window', raw, async (input) => {
           if (input.action === 'show') show();
@@ -144,7 +157,7 @@ export function createAssistantWindow(
     },
     isVisible: () => Boolean(win?.isVisible()),
     stop() {
-      shortcut.disable();
+      shortcut.stop();
       win?.destroy();
     },
   };

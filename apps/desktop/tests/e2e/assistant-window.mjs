@@ -126,7 +126,51 @@ try {
   await page.locator(`.tab.active .activate[title="${note}"]`).waitFor();
   await page.keyboard.press(`${appModifier}+j`);
   await page.locator('.ask-sidebar').waitFor({ state: 'visible' });
-  console.log('[e2e] ✅ 右上角快速记录、已改键提示、独立 AI 问答、隐藏恢复及引用回主窗口');
+
+  const hint = page.locator('.ask-shortcut');
+  assert.match(await hint.innerText(), /(?:⌘⇧J|Ctrl\+Shift\+J)/);
+  await hint.click();
+  const settings = page.locator('[data-shortcut="assistant"]');
+  await settings.getByRole('heading', { name: 'AI 助手全局快捷键' }).waitFor();
+  await settings.getByRole('button', { name: '修改', exact: true }).click();
+  await page.keyboard.press('Alt+Shift+k');
+  await page.waitForFunction(async () => {
+    const result = await window.zz.assistant.getShortcut({});
+    return result.ok && result.data.accelerator === 'Alt+Shift+K';
+  });
+  await page.getByRole('button', { name: '返回', exact: true }).click();
+  assert.match(await hint.innerText(), /(?:⌥⇧K|Alt\+Shift\+K)/);
+
+  const shown = app.evaluate(({ BrowserWindow }) => {
+    const win = BrowserWindow.getAllWindows().find((item) =>
+      item.webContents.getURL().includes('view=assistant'),
+    );
+    if (win?.isVisible()) return;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('独立 AI 助手没有打开')), 5000);
+      win.once('show', () => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
+  });
+  await page.keyboard.press('Alt+Shift+k');
+  await shown;
+  await assistant
+    .locator('.window-shortcut')
+    .filter({ hasText: /(?:⌥⇧K|Alt\+Shift\+K)/ })
+    .waitFor();
+  await input.press('Escape');
+  await waitForHidden('assistant');
+  await hint.click();
+  await settings.getByRole('checkbox', { name: '启用全局快捷键' }).uncheck();
+  await page.waitForFunction(async () => {
+    const result = await window.zz.assistant.getShortcut({});
+    return result.ok && !result.data.globalShortcut;
+  });
+  await page.getByRole('button', { name: '返回', exact: true }).click();
+  assert.equal(await hint.innerText(), '全局快捷键已关闭');
+  console.log('[e2e] ✅ 快速记录、独立 AI 问答、全局快捷键提示、改键及关闭');
 } finally {
   await close();
   if (server.listening) {

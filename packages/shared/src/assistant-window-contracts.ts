@@ -1,9 +1,11 @@
 import { z } from 'zod';
 
+import { isValidAccelerator } from './accelerator';
 import { RelPath } from './vault-contracts';
 
 export const ASSISTANT_ACCELERATOR = 'CommandOrControl+Shift+J';
 export const ASSISTANT_NAVIGATION_CHANNEL = 'assistant.navigate';
+export const ASSISTANT_SHORTCUT_CHANGED_CHANNEL = 'assistant.shortcutChanged';
 
 export const AssistantNavigationSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('settings') }).strict(),
@@ -20,6 +22,10 @@ export const AssistantNavigationSchema = z.discriminatedUnion('action', [
 
 export type AssistantNavigation = z.infer<typeof AssistantNavigationSchema>;
 
+export const AssistantShortcutSchema = z
+  .object({ globalShortcut: z.boolean(), accelerator: z.string(), registered: z.boolean() })
+  .strict();
+
 export const ASSISTANT_WINDOW_CONTRACTS = {
   'assistant.window': {
     channel: 'assistant.window',
@@ -29,5 +35,21 @@ export const ASSISTANT_WINDOW_CONTRACTS = {
       AssistantNavigationSchema,
     ]),
     output: z.object({ done: z.literal(true) }).strict(),
+  },
+  'assistant.getShortcut': {
+    channel: 'assistant.getShortcut',
+    input: z.object({}).strict(),
+    output: AssistantShortcutSchema,
+  },
+  'assistant.setShortcut': {
+    channel: 'assistant.setShortcut',
+    input: z
+      .object({
+        globalShortcut: z.boolean().optional(),
+        accelerator: z.string().max(64).refine(isValidAccelerator).optional(),
+      })
+      .strict()
+      .refine((value) => value.globalShortcut !== undefined || value.accelerator !== undefined),
+    output: AssistantShortcutSchema,
   },
 } as const;

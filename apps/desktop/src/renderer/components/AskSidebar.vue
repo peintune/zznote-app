@@ -6,6 +6,7 @@ import { useConversation } from '../composables/useConversation';
 import { useSidebarResize } from '../composables/useSidebarResize';
 import { t } from '../i18n/zh-CN';
 import { unwrap } from '../lib/ipc';
+import { useAssistantShortcutStore } from '../stores/assistant-shortcut';
 import { DEFAULT_ASK_WIDTH, useUiStore } from '../stores/ui';
 import { useVaultStore } from '../stores/vault';
 import AskAccountBar from './AskAccountBar.vue';
@@ -22,8 +23,8 @@ const props = defineProps<{
   syncing?: boolean;
 }>();
 const emit = defineEmits<{ close: []; open: [relPath: string, line?: number]; settings: [] }>();
-
 const ui = useUiStore();
+const assistantShortcut = useAssistantShortcutStore();
 const vault = useVaultStore();
 const { currentId, loading: vaultLoading } = storeToRefs(vault);
 const activePath = computed(() =>
@@ -173,6 +174,15 @@ defineExpose({
           <h2 :title="heading">
             {{ heading }}
           </h2>
+          <button
+            v-if="!standalone && assistantShortcut.caption"
+            type="button"
+            class="ask-shortcut"
+            :title="t('assistantShortcutSettings')"
+            @click="emit('settings')"
+          >
+            {{ assistantShortcut.caption }}
+          </button>
         </div>
         <button
           type="button"

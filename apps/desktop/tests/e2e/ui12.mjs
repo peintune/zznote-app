@@ -37,6 +37,20 @@ async function expectTabs(names) {
   assert.deepEqual(visible, names);
 }
 
+async function bounds(locator) {
+  const box = await locator.boundingBox();
+  assert.ok(box);
+  return { x: box.x, width: box.width };
+}
+
+async function assertAligned(locator, expected) {
+  const actual = await bounds(locator);
+  assert.ok(
+    Math.abs(actual.x - expected.x) < 0.1 && Math.abs(actual.width - expected.width) < 0.1,
+    JSON.stringify({ actual, expected }),
+  );
+}
+
 try {
   await row('a.md').waitFor();
   assert.deepEqual(
@@ -78,7 +92,15 @@ try {
   await page.keyboard.press('Escape');
   await page.getByRole('menu').waitFor({ state: 'hidden' });
 
+  const paper = await bounds(editor);
+  const status = await bounds(page.locator('.statusbar'));
   await page.getByRole('button', { name: '源码', exact: true }).click();
+  await assertAligned(page.locator('.statusbar'), status);
+  await assertAligned(source, paper);
+  await page.locator('.statusbar').getByTitle('查找', { exact: true }).click();
+  await page.locator('.find').waitFor();
+  await assertAligned(source, paper);
+  await page.locator('.find').press('Escape');
   await source.fill('# 未保存的改动\n');
   await page.locator('.tab.active .dirty').waitFor();
   await page.getByRole('button', { name: '新建笔记', exact: true }).click();

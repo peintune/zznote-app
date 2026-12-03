@@ -1,15 +1,10 @@
 <script setup lang="ts">
-import { ASSISTANT_ACCELERATOR } from '@zznote/shared';
-
 import { t } from '../i18n/zh-CN';
-import { formatAccelerator } from '../lib/accelerator-capture';
+import { useAssistantShortcutStore } from '../stores/assistant-shortcut';
 import ZzIcon from './ZzIcon.vue';
 defineProps<{ askOpen: boolean }>();
 const emit = defineEmits<{ ask: []; capture: [] }>();
-const shortcut = formatAccelerator(
-  ASSISTANT_ACCELERATOR,
-  navigator.userAgent.includes('Macintosh'),
-);
+const assistantShortcut = useAssistantShortcutStore();
 </script>
 <template>
   <header class="titlebar zz-drag">
@@ -30,7 +25,7 @@ const shortcut = formatAccelerator(
         class="ai-toggle zz-no-drag"
         type="button"
         :aria-label="t('workspaceAssistant')"
-        :title="t('workspaceAssistantGlobalHint', { key: shortcut })"
+        :title="assistantShortcut.caption || t('workspaceAssistant')"
         :aria-expanded="askOpen"
         aria-controls="assistant-sidebar"
         @click="emit('ask')"

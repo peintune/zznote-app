@@ -1,20 +1,22 @@
-<!--
-  快速记录的设置（ED-08）：全局快捷键开关。
-
-  默认开启（手册 04）。因为它是**占用整台电脑**的快捷键，所以：
-  - 必须能关；
-  - 被别的软件占用时要明说，而不是显示「已开启」让用户按了没反应还找不到原因。
--->
 <script setup lang="ts">
+import { ASSISTANT_ACCELERATOR, DEFAULT_ACCELERATOR } from '@zznote/shared';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
 import { t } from '../i18n/zh-CN';
 import { acceleratorFromKeyboard, formatAccelerator } from '../lib/accelerator-capture';
+import { useAssistantShortcutStore } from '../stores/assistant-shortcut';
 
+const props = defineProps<{ kind: 'assistant' | 'capture' }>();
+const isAssistant = props.kind === 'assistant';
+const assistant = useAssistantShortcutStore();
+const api = isAssistant
+  ? { getPrefs: assistant.refresh, setPrefs: assistant.update }
+  : window.zz.capture;
 const enabled = ref(true);
-const accelerator = ref('CommandOrControl+Shift+Space');
+const accelerator = ref(isAssistant ? ASSISTANT_ACCELERATOR : DEFAULT_ACCELERATOR);
 const registered = ref(false);
 const saving = ref(false);
+const loaded = ref(false);
 /** 正在录入：下一次按下的组合键会成为新的快捷键。 */
 const recording = ref(false);
 /** 录入时按住的修饰键（只按修饰键时给用户看「正在录入…」的进度）。 */
@@ -24,11 +26,12 @@ const mac = navigator.userAgent.includes('Macintosh');
 const shown = computed(() => formatAccelerator(accelerator.value, mac));
 
 async function load(): Promise<void> {
-  const result = await window.zz.capture.getPrefs({}).catch(() => null);
+  const result = await api.getPrefs({}).catch(() => null);
   if (result?.ok) {
     enabled.value = result.data.globalShortcut;
     accelerator.value = result.data.accelerator;
     registered.value = result.data.registered;
+    loaded.value = true;
   }
 }
 
@@ -36,13 +39,13 @@ async function save(input: { globalShortcut?: boolean; accelerator?: string }): 
   saving.value = true;
   error.value = '';
   try {
-    const result = await window.zz.capture.setPrefs(input);
-    if (result.ok) {
+    const result = await api.setPrefs(input).catch(() => null);
+    if (result?.ok) {
       enabled.value = result.data.globalShortcut;
       accelerator.value = result.data.accelerator;
       registered.value = result.data.registered;
     } else {
-      error.value = t('captureSettingSaveFailed');
+      error.value = isAssistant && result ? result.error.message : t('captureSettingSaveFailed');
       await load();
     }
   } finally {
@@ -86,11 +89,11 @@ onBeforeUnmount(stopRecording);
 </script>
 
 <template>
-  <section class="capture-setting">
-    <h2>{{ t('captureSettingTitle') }}</h2>
+  <section class="shortcut-setting" :data-shortcut="kind">
+    <h2>{{ t(isAssistant ? 'assistantShortcutTitle' : 'captureSettingTitle') }}</h2>
     <label class="toggle">
-      <input v-model="enabled" type="checkbox" :disabled="saving" @change="toggle" />
-      <span>{{ t('captureSettingShortcut') }}</span>
+      <input v-model="enabled" type="checkbox" :disabled="!loaded || saving" @change="toggle" />
+      <span>{{ t(isAssistant ? 'assistantShortcutEnabled' : 'captureSettingShortcut') }}</span>
     </label>
 
     <div class="shortcut-row">
@@ -101,25 +104,27 @@ onBeforeUnmount(stopRecording);
       <button
         type="button"
         class="change"
-        :disabled="saving || !enabled"
+        :disabled="!loaded || saving || (!isAssistant && !enabled)"
         @click="recording ? stopRecording() : startRecording()"
       >
         {{ recording ? t('captureSettingCancel') : t('captureSettingChange') }}
       </button>
     </div>
 
-    <p class="hint">{{ t('captureSettingHint') }}</p>
-    <p v-if="enabled && !registered" class="warn" role="alert">{{ t('captureSettingTaken') }}</p>
+    <p class="hint">{{ t(isAssistant ? 'assistantShortcutHint' : 'captureSettingHint') }}</p>
+    <p v-if="loaded && enabled && !registered && !error" class="warn" role="alert">
+      {{ t(isAssistant ? 'assistantShortcutTaken' : 'captureSettingTaken') }}
+    </p>
     <p v-if="error" class="warn" role="alert">{{ error }}</p>
   </section>
 </template>
 
 <style scoped>
-.capture-setting {
+.shortcut-setting {
   margin-top: 24px;
 }
 
-.capture-setting h2 {
+.shortcut-setting h2 {
   margin: 0 0 12px;
   font-size: var(--zz-font-lg);
   font-weight: 600;

@@ -6,6 +6,7 @@ import { t } from '../i18n/zh-CN';
 import { useTreeStore } from '../stores/tree';
 import { useUiStore } from '../stores/ui';
 import { useFilesStore } from '../stores/files';
+import { useAssistantShortcutStore } from '../stores/assistant-shortcut';
 import { useNotes } from '../composables/useNotes';
 import { useRefreshOnFocus } from '../composables/useRefreshOnFocus';
 import { useNoteOpen } from '../composables/useNoteOpen';
@@ -34,6 +35,7 @@ const ui = useUiStore();
 const vault = useVaultStore();
 const tree = useTreeStore();
 const files = useFilesStore();
+const assistantShortcut = useAssistantShortcutStore();
 
 const showSettings = ref(false);
 const settingsInitial = ref<'ai' | 'appearance'>('appearance');
@@ -63,6 +65,7 @@ const isMarkdown = computed(() => {
 
 let stopAssistantNavigation: (() => void) | undefined;
 onMounted(async () => {
+  void assistantShortcut.refresh().catch(() => null);
   await vault.refresh();
   const restored = await vault.restoreSession();
   if (restored > 0 && vault.activePath) await tree.reveal(vault.activePath);
@@ -84,6 +87,7 @@ const onGlobalKeydown = createShortcutHandler({
   openFullSearch: () => (searchMode.value = 'full'),
   toggleAsk,
   openAssistantWindow: () => void window.zz.assistant.window({ action: 'show' }).catch(() => null),
+  isAssistantShortcut: assistantShortcut.matches,
   openSettings: () => (showSettings.value = true),
   openImport: () => (showImport.value = true),
   openHistory: () => {
@@ -113,7 +117,6 @@ function revealActiveFile(): void {
   void sidebarRef.value?.revealFile(vault.activePath);
 }
 
-/** 侧栏输入框回车：带着问题打开面板（AI-10）。 */
 function toggleAsk(): void {
   if (showSettings.value) {
     showSettings.value = false;

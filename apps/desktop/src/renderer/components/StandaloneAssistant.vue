@@ -1,24 +1,21 @@
 <script setup lang="ts">
-import { ASSISTANT_ACCELERATOR, type IpcInput } from '@zznote/shared';
+import type { IpcInput } from '@zznote/shared';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 
 import { t } from '../i18n/zh-CN';
-import { formatAccelerator } from '../lib/accelerator-capture';
 import { applySavedAppearance } from '../lib/color-themes';
 import { errorText, unwrap } from '../lib/ipc';
 import { loadSession } from '../lib/session';
+import { useAssistantShortcutStore } from '../stores/assistant-shortcut';
 import { useVaultStore } from '../stores/vault';
 import AskSidebar from './AskSidebar.vue';
 
 const vault = useVaultStore();
+const assistantShortcut = useAssistantShortcutStore();
 const activeFile = ref<string | null>(null);
 const visible = ref(!document.hidden);
 const syncing = ref(true);
 const error = ref('');
-const shortcut = formatAccelerator(
-  ASSISTANT_ACCELERATOR,
-  navigator.userAgent.includes('Macintosh'),
-);
 let refreshId = 0;
 
 async function syncVault(): Promise<void> {
@@ -43,6 +40,7 @@ async function syncVault(): Promise<void> {
 
 function onFocus(): void {
   applySavedAppearance();
+  void assistantShortcut.refresh().catch(() => null);
   void syncVault();
 }
 
@@ -88,7 +86,9 @@ onBeforeUnmount(() => {
   <main class="assistant-window">
     <header class="window-bar zz-drag">
       <span>{{ t('workspaceAssistant') }}</span>
-      <kbd>{{ shortcut }}</kbd>
+      <span v-if="assistantShortcut.caption" class="window-shortcut">{{
+        assistantShortcut.caption
+      }}</span>
       <button
         v-if="!syncing && !vault.hasVault"
         type="button"
@@ -131,7 +131,7 @@ onBeforeUnmount(() => {
   font-size: var(--zz-font-sm);
 }
 
-.window-bar kbd {
+.window-shortcut {
   margin-inline-start: auto;
   color: var(--zz-text-tertiary);
 }

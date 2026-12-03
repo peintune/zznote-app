@@ -33,6 +33,7 @@ import ZzIcon from './ZzIcon.vue';
 import SettingsAiSource from './SettingsAiSource.vue';
 import SettingsAiForm, { type ProviderDraft } from './SettingsAiForm.vue';
 import SettingsAgentSearch from './SettingsAgentSearch.vue';
+import SettingsShortcut from './SettingsShortcut.vue';
 
 interface ProviderView extends ProviderDraft {
   hasKey: boolean;
@@ -168,6 +169,7 @@ onMounted(refresh);
 
 <template>
   <div class="ai-settings">
+    <SettingsShortcut kind="assistant" />
     <SettingsAiSource
       :providers="providers"
       :selected="routing.chat"

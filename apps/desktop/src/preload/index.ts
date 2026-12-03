@@ -1,7 +1,9 @@
 import {
   AI_ASK_EVENT_CHANNEL,
   ASSISTANT_NAVIGATION_CHANNEL,
+  ASSISTANT_SHORTCUT_CHANGED_CHANNEL,
   AssistantNavigationSchema,
+  AssistantShortcutSchema,
   CAPTURE_SHOWN_CHANNEL,
   AiAskEventSchema,
   IPC_CHANNELS,
@@ -45,6 +47,16 @@ ipcRenderer.on(ASSISTANT_NAVIGATION_CHANNEL, (_event, raw: unknown) => {
 const bridge: ZzBridge = {
   assistant: {
     window: (input) => invoke('assistant.window', input),
+    getShortcut: (input) => invoke('assistant.getShortcut', input),
+    setShortcut: (input) => invoke('assistant.setShortcut', input),
+    onShortcutChanged(listener) {
+      const handler = (_event: IpcRendererEvent, raw: unknown) => {
+        const result = AssistantShortcutSchema.safeParse(raw);
+        if (result.success) listener(result.data);
+      };
+      ipcRenderer.on(ASSISTANT_SHORTCUT_CHANGED_CHANNEL, handler);
+      return () => ipcRenderer.removeListener(ASSISTANT_SHORTCUT_CHANGED_CHANNEL, handler);
+    },
     onNavigate(listener) {
       navigate = listener;
       if (pendingNavigation) {

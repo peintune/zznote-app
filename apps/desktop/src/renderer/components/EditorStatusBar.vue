@@ -88,7 +88,7 @@ const MODES: { key: EditorMode; label: string; title: string }[] = [
 }
 .statusbar.paper-width {
   align-self: center;
-  width: min(var(--note-paper-width), calc(100% - 2 * var(--note-paper-gutter)));
+  width: var(--note-paper-inline-size);
   box-sizing: border-box;
 }
 

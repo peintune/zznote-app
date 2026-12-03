@@ -26,24 +26,22 @@ export const DEFAULT_CAPTURE_PREFS: CapturePrefs = {
   accelerator: DEFAULT_ACCELERATOR,
 };
 
-export function readCapturePrefs(file: string): CapturePrefs {
+export function readCapturePrefs(file: string, defaults = DEFAULT_CAPTURE_PREFS): CapturePrefs {
   try {
     const raw = JSON.parse(readFileSync(file, 'utf8')) as {
       globalShortcut?: unknown;
       accelerator?: unknown;
     };
     const globalShortcut =
-      typeof raw.globalShortcut === 'boolean'
-        ? raw.globalShortcut
-        : DEFAULT_CAPTURE_PREFS.globalShortcut;
+      typeof raw.globalShortcut === 'boolean' ? raw.globalShortcut : defaults.globalShortcut;
     // 旧版文件没有 accelerator 字段，或者字段不合法：都回到默认值，而不是把坏值交给 Electron。
     const accelerator =
       typeof raw.accelerator === 'string' && isValidAccelerator(raw.accelerator)
         ? raw.accelerator
-        : DEFAULT_ACCELERATOR;
+        : defaults.accelerator;
     return { globalShortcut, accelerator };
   } catch {
-    return { ...DEFAULT_CAPTURE_PREFS };
+    return { ...defaults };
   }
 }
 

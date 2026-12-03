@@ -16,7 +16,9 @@ export { CAPTURE_SHOWN_CHANNEL } from './notes-contracts';
 export {
   ASSISTANT_ACCELERATOR,
   ASSISTANT_NAVIGATION_CHANNEL,
+  ASSISTANT_SHORTCUT_CHANGED_CHANNEL,
   AssistantNavigationSchema,
+  AssistantShortcutSchema,
   type AssistantNavigation,
 } from './assistant-window-contracts';
 export * from './mcp-contracts';

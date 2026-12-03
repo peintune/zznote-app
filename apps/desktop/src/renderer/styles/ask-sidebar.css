@@ -47,6 +47,23 @@
   white-space: nowrap;
 }
 
+.ask-shortcut {
+  display: block;
+  max-width: 100%;
+  margin-top: 1px;
+  padding: 0;
+  overflow: hidden;
+  color: var(--zz-text-secondary);
+  font-size: var(--zz-font-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ask-shortcut:hover {
+  color: var(--zz-brand);
+  text-decoration: underline;
+}
+
 .agent-resume {
   margin: 0 12px 8px;
   padding: 8px;

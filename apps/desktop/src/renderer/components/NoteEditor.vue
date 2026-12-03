@@ -249,7 +249,7 @@ defineExpose({ gotoLine, gotoOffset, reload, save });
 
     <template v-else>
       <EditorStatusBar
-        :align-to-paper="mode === 'wysiwyg'"
+        :align-to-paper="mode !== 'split'"
         :saving="saving"
         :dirty="dirty"
         :error="error"

@@ -92,6 +92,7 @@ apps/desktop 可以依赖所有包；renderer 只能依赖 shared/editor/preview
 - 主进程注册处理器时统一做三件事：按 schema 校验入参，路径参数通过 `core.resolveInVault()` 校验，错误统一转成 `{ code, message }`。
 - 按领域划分：`vault.*`（文件操作）、`index.*`（搜索）、`ai.*`、`import.*`、`export.*`、`platform.*`、`settings.*`、`app.*`。
 - `assistant.window` 打开或收起独立 AI 助手，或请求主窗口打开引用、笔记库和 AI 设置。`assistant.navigate` 由主进程发往主窗口，preload 校验并暂存导航事件，待工作台恢复后处理。`capture.state` 提供快速记录快捷键、开关和注册状态。
+- `assistant.getShortcut` 和 `assistant.setShortcut` 读写全局快捷键。主进程在 `userData/assistant-shortcut.json` 保存组合及开关，改键后通过 `assistant.shortcutChanged` 同步独立窗口中的提示和注册状态。
 
 ## 安全基线（不满足就不能合并）
 

@@ -20,6 +20,7 @@ export interface ShortcutActions {
   /** Cmd+J：问笔记（AI-08）。 */
   toggleAsk: () => void;
   openAssistantWindow: () => void;
+  isAssistantShortcut: (event: KeyboardEvent) => boolean;
   /** Cmd+,：设置。 */
   openSettings: () => void;
   /** Cmd+Shift+I：导入。 */
@@ -36,6 +37,11 @@ export interface ShortcutActions {
 
 export function createShortcutHandler(actions: ShortcutActions): (event: KeyboardEvent) => void {
   return (event: KeyboardEvent): void => {
+    if (actions.isAssistantShortcut(event)) {
+      event.preventDefault();
+      if (!event.repeat) actions.openAssistantWindow();
+      return;
+    }
     // 只处理带修饰键的组合：无修饰的按键属于编辑器/输入框。
     if (!(event.metaKey || event.ctrlKey)) return;
     const key = event.key.toLowerCase();
@@ -50,12 +56,9 @@ export function createShortcutHandler(actions: ShortcutActions): (event: Keyboar
       actions.openFullSearch();
       return;
     }
-    if (key === 'j' && !event.altKey && !event.isComposing) {
+    if (key === 'j' && !event.altKey && !event.shiftKey && !event.isComposing) {
       event.preventDefault();
-      if (!event.repeat) {
-        if (event.shiftKey) actions.openAssistantWindow();
-        else actions.toggleAsk();
-      }
+      if (!event.repeat) actions.toggleAsk();
       return;
     }
     if (key === ',') {
