@@ -1,3 +1,20 @@
+:global(.assistant-window) {
+  --zz-ask-width: 100%;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+:global(.assistant-window-error) {
+  margin: 8px 14px 0;
+  color: var(--zz-danger);
+}
+
+:global(.assistant-open-vault) {
+  flex-shrink: 0;
+  color: var(--zz-brand);
+}
+
 .ask-sidebar {
   position: relative;
   display: flex;
@@ -8,6 +25,11 @@
   min-height: 0;
   padding: 8px 10px 10px 8px;
   background: var(--zz-bg-canvas);
+}
+
+.ask-sidebar--standalone {
+  flex: 1 1 0;
+  padding: 8px;
 }
 
 .ask-sheet {
@@ -24,6 +46,7 @@
 
 .ask-header {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: var(--zz-space-1);
   min-height: 52px;
@@ -33,7 +56,10 @@
 }
 
 .ask-heading {
+  display: flex;
   flex: 1;
+  align-items: baseline;
+  gap: 8px;
   min-width: 0;
 }
 .ask-header h2 {
@@ -49,14 +75,19 @@
 
 .ask-shortcut {
   display: block;
-  max-width: 100%;
-  margin-top: 1px;
+  flex: 0 0 auto;
+  max-width: 70%;
   padding: 0;
   overflow: hidden;
   color: var(--zz-text-secondary);
   font-size: var(--zz-font-xs);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.ask-sheet > :deep(.ask-composer) {
+  flex-shrink: 0;
+  margin-top: auto;
 }
 
 .ask-shortcut:hover {

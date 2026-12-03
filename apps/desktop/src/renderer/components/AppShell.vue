@@ -36,7 +36,6 @@ const vault = useVaultStore();
 const tree = useTreeStore();
 const files = useFilesStore();
 const assistantShortcut = useAssistantShortcutStore();
-
 const showSettings = ref(false);
 const settingsInitial = ref<'ai' | 'appearance'>('appearance');
 const askOpen = computed(() => ui.askVisible && !showSettings.value);
@@ -86,7 +85,8 @@ const onGlobalKeydown = createShortcutHandler({
   openQuickSearch: () => (searchMode.value = 'files'),
   openFullSearch: () => (searchMode.value = 'full'),
   toggleAsk,
-  openAssistantWindow: () => void window.zz.assistant.window({ action: 'show' }).catch(() => null),
+  toggleAssistantWindow: () =>
+    void window.zz.assistant.window({ action: 'toggle' }).catch(() => null),
   isAssistantShortcut: assistantShortcut.matches,
   openSettings: () => (showSettings.value = true),
   openImport: () => (showImport.value = true),

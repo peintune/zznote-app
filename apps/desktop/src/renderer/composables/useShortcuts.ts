@@ -19,7 +19,7 @@ export interface ShortcutActions {
   openFullSearch: () => void;
   /** Cmd+J：问笔记（AI-08）。 */
   toggleAsk: () => void;
-  openAssistantWindow: () => void;
+  toggleAssistantWindow: () => void;
   isAssistantShortcut: (event: KeyboardEvent) => boolean;
   /** Cmd+,：设置。 */
   openSettings: () => void;
@@ -39,7 +39,7 @@ export function createShortcutHandler(actions: ShortcutActions): (event: Keyboar
   return (event: KeyboardEvent): void => {
     if (actions.isAssistantShortcut(event)) {
       event.preventDefault();
-      if (!event.repeat) actions.openAssistantWindow();
+      if (!event.repeat) actions.toggleAssistantWindow();
       return;
     }
     // 只处理带修饰键的组合：无修饰的按键属于编辑器/输入框。

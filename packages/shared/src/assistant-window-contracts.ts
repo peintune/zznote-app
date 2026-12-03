@@ -32,6 +32,7 @@ export const ASSISTANT_WINDOW_CONTRACTS = {
     input: z.union([
       z.object({ action: z.literal('show') }).strict(),
       z.object({ action: z.literal('hide') }).strict(),
+      z.object({ action: z.literal('toggle') }).strict(),
       AssistantNavigationSchema,
     ]),
     output: z.object({ done: z.literal(true) }).strict(),

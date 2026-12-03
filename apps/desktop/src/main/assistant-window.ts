@@ -38,6 +38,11 @@ export function createAssistantWindow(
     if (ready) focus(target);
   }
 
+  function toggle(): void {
+    if (wanted) hide();
+    else show();
+  }
+
   function focus(target: BrowserWindow): void {
     if (!target.isVisible()) {
       const { workArea } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
@@ -130,7 +135,7 @@ export function createAssistantWindow(
   const shortcut = createAssistantShortcut(
     path.join(app.getPath('userData'), 'assistant-shortcut.json'),
     globalShortcut,
-    show,
+    toggle,
     !isE2E(),
   );
   if (!isE2E() && shortcut.get().globalShortcut && !shortcut.get().registered) {
@@ -151,6 +156,7 @@ export function createAssistantWindow(
         handleIpc('assistant.window', raw, async (input) => {
           if (input.action === 'show') show();
           else if (input.action === 'hide') hide();
+          else if (input.action === 'toggle') toggle();
           else await navigate(input);
           return { done: true as const };
         }),

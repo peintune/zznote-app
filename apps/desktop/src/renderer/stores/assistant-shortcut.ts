@@ -43,6 +43,7 @@ export const useAssistantShortcutStore = defineStore('assistant-shortcut', () =>
     return Boolean(
       !event.isComposing &&
       prefs.value?.globalShortcut &&
+        !prefs.value.registered &&
       acceleratorFromKeyboard(event) === prefs.value.accelerator,
     );
   }

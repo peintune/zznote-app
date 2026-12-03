@@ -54,6 +54,13 @@ function onStorage(event: StorageEvent): void {
   if (event.key === 'zznote.session') void syncVault();
 }
 
+function onKeydown(event: KeyboardEvent): void {
+  if (!assistantShortcut.matches(event)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  if (!event.repeat) void command({ action: 'toggle' });
+}
+
 async function command(input: IpcInput<'assistant.window'>): Promise<void> {
   try {
     await unwrap(window.zz.assistant.window(input));
@@ -70,6 +77,7 @@ function openFile(relPath: string, line?: number): void {
 
 onMounted(() => {
   window.addEventListener('focus', onFocus);
+  window.addEventListener('keydown', onKeydown, true);
   window.addEventListener('storage', onStorage);
   document.addEventListener('visibilitychange', onVisibilityChange);
   onFocus();
@@ -77,6 +85,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   refreshId += 1;
   window.removeEventListener('focus', onFocus);
+  window.removeEventListener('keydown', onKeydown, true);
   window.removeEventListener('storage', onStorage);
   document.removeEventListener('visibilitychange', onVisibilityChange);
 });
@@ -84,21 +93,7 @@ onBeforeUnmount(() => {
 
 <template>
   <main class="assistant-window">
-    <header class="window-bar zz-drag">
-      <span>{{ t('workspaceAssistant') }}</span>
-      <span v-if="assistantShortcut.caption" class="window-shortcut">{{
-        assistantShortcut.caption
-      }}</span>
-      <button
-        v-if="!syncing && !vault.hasVault"
-        type="button"
-        class="zz-no-drag"
-        @click="command({ action: 'open-vault' })"
-      >
-        {{ t('vaultOpen') }}
-      </button>
-    </header>
-    <p v-if="error" class="window-error" role="alert">{{ error }}</p>
+    <p v-if="error" class="assistant-window-error" role="alert">{{ error }}</p>
     <AskSidebar
       :visible="visible"
       :width="560"
@@ -108,45 +103,12 @@ onBeforeUnmount(() => {
       @close="command({ action: 'hide' })"
       @settings="command({ action: 'settings' })"
       @open="openFile"
-    />
+    >
+      <template v-if="!syncing && !vault.hasVault" #header-actions>
+        <button type="button" class="assistant-open-vault" @click="command({ action: 'open-vault' })">
+          {{ t('vaultOpen') }}
+        </button>
+      </template>
+    </AskSidebar>
   </main>
 </template>
-
-<style scoped>
-.assistant-window {
-  --zz-ask-width: 100%;
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  border: 1px solid var(--zz-border-default);
-}
-
-.window-bar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 34px;
-  padding: 0 14px;
-  color: var(--zz-text-secondary);
-  font-size: var(--zz-font-sm);
-}
-
-.window-shortcut {
-  margin-inline-start: auto;
-  color: var(--zz-text-tertiary);
-}
-
-.window-bar button {
-  color: var(--zz-brand);
-}
-
-.window-error {
-  margin: 0 14px 4px;
-  color: var(--zz-danger);
-}
-
-.assistant-window :deep(.ask-sidebar) {
-  flex: 1 1 auto;
-  padding: 0 8px 8px;
-}
-</style>

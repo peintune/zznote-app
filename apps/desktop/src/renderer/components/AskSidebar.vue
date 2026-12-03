@@ -147,6 +147,7 @@ defineExpose({
   <aside
     id="assistant-sidebar"
     class="ask-sidebar"
+    :class="{ 'ask-sidebar--standalone': standalone }"
     :aria-label="t(configured ? 'askTitle' : 'askTitleSearchOnly')"
     @keydown.esc.stop="emit('close')"
   >
@@ -170,20 +171,20 @@ defineExpose({
 
     <div class="ask-sheet">
       <header class="ask-header">
-        <div class="ask-heading">
-          <h2 :title="heading">
-            {{ heading }}
-          </h2>
+        <div class="ask-heading" :class="{ 'zz-drag': standalone }">
+          <h2 :title="heading">{{ heading }}</h2>
           <button
-            v-if="!standalone && assistantShortcut.caption"
+            v-if="assistantShortcut.caption"
             type="button"
-            class="ask-shortcut"
+            class="ask-shortcut zz-no-drag"
+            :class="{ 'window-shortcut': standalone }"
             :title="t('assistantShortcutSettings')"
             @click="emit('settings')"
           >
             {{ assistantShortcut.caption }}
           </button>
         </div>
+        <slot name="header-actions" />
         <button
           type="button"
           class="icon-button"
@@ -194,7 +195,6 @@ defineExpose({
         >
           <ZzIcon name="plus" :size="15" />
         </button>
-
         <AskHistoryMenu
           v-if="visible && !vaultLoading"
           :key="currentId ?? ''"
