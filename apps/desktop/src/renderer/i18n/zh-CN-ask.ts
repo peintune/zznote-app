@@ -24,6 +24,8 @@ export const askProgressMessages = {
 export const agentMessages = {
   agentResume: '继续任务',
   agentResumeCallLimit: '上次达到了模型调用上限，已保存进度。',
+  agentHostedInterrupted: '内置 AI 生成中断，本次模型调用未扣费。',
+  agentHostedUnavailable: '内置 AI 暂时无法完成请求，请稍后重试。',
   agentResumeSaved: '任务已保存，可以从上一次进度继续。',
   agentRestartWithModel: '用当前模型重新运行',
   agentBatch: '文件变更清单',

@@ -26,6 +26,8 @@ import {
   generateHosted,
   generateHostedAgentTurn,
   HOSTED_ENDPOINT,
+  HOSTED_INTERRUPTED_MESSAGE,
+  HOSTED_UNAVAILABLE_MESSAGE,
   OUTPUT_LIMIT_MESSAGE,
   type ChatMessage,
   type GenerateOptions,
@@ -214,6 +216,10 @@ async function submitResult(
       throw new ZzError('ZZ_AI_CREDITS_REQUIRED', 'AI 积分不足，请签到或充值。');
     if (service.id === 'hosted' && /登录/.test(result.error))
       throw new ZzError('ZZ_AI_SIGNIN_REQUIRED', '请先邮箱登录或注册。');
+    if (service.id === 'hosted' && result.error === HOSTED_INTERRUPTED_MESSAGE)
+      throw new ZzError('ZZ_AI_HOSTED_INTERRUPTED', HOSTED_INTERRUPTED_MESSAGE);
+    if (service.id === 'hosted' && result.error === HOSTED_UNAVAILABLE_MESSAGE)
+      throw new ZzError('ZZ_AI_HOSTED_UNAVAILABLE', HOSTED_UNAVAILABLE_MESSAGE);
     if (result.error === OUTPUT_LIMIT_MESSAGE)
       throw new ZzError('ZZ_AI_OUTPUT_LIMIT', OUTPUT_LIMIT_MESSAGE);
     throw new ZzError('ZZ_AI_SERVICE_FAILED', result.error);

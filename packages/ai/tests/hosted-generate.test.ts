@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { generateHosted, generateHostedAgentTurn } from '../src/hosted-generate';
+import {
+  generateHosted,
+  generateHostedAgentTurn,
+  HOSTED_INTERRUPTED_MESSAGE,
+  HOSTED_UNAVAILABLE_MESSAGE,
+} from '../src/hosted-generate';
 import { HOSTED_SERVICE } from '../src/hosted';
 const wallet = { availableMicros: 999, reservedMicros: 0, rechargedMicros: 1000, spentMicros: 1 };
 function setup(body: string) {
@@ -57,6 +62,26 @@ it('accepts tool-only responses and sends the matching observations over hosted 
   ];
   await generateHostedAgentTurn({ ...options, messages, tools });
   expect(calls[1]?.body.messages).toEqual(messages);
+});
+
+it.each([
+  [400, '内置 AI 生成失败，本次未扣费。', HOSTED_INTERRUPTED_MESSAGE],
+  [400, '模型响应未完成，本次未扣费。', HOSTED_INTERRUPTED_MESSAGE],
+  [400, '模型诊断 private-session 本次未扣费。', HOSTED_UNAVAILABLE_MESSAGE],
+  [503, '内置 AI 生成失败，本次未扣费。', HOSTED_UNAVAILABLE_MESSAGE],
+])('recognizes only known non-billed responses (HTTP %s)', async (status, error, expected) => {
+  const { options } = setup('');
+  const encoded = new TextEncoder().encode(JSON.stringify({ error }));
+  const body = new ReadableStream({
+    start(controller) {
+      controller.enqueue(encoded.slice(0, 12));
+      controller.enqueue(encoded.slice(12));
+      controller.close();
+    },
+  });
+  options.fetchImpl.mockResolvedValue(new Response(body, { status }));
+  await expect(generateHostedAgentTurn(options)).rejects.toThrow(expected);
+  expect(options.fetchImpl).toHaveBeenCalledTimes(1);
 });
 describe('PLT-07 pasteguana hosted protocol', () => {
   it('quotes then streams NDJSON, succeeds only with a settlement receipt', async () => {

@@ -1,5 +1,7 @@
 import { serialize, deserialize } from 'node:v8';
 import { ERROR, MemorySaver } from '@langchain/langgraph-checkpoint';
+import { HOSTED_INTERRUPTED_MESSAGE, HOSTED_UNAVAILABLE_MESSAGE } from '@zznote/ai';
+import type { PendingAgentRun } from '@zznote/shared';
 import { AGENT_CALL_LIMIT_MESSAGE } from './agent-budget';
 
 export interface AgentCheckpoint {
@@ -46,21 +48,21 @@ export class AgentCheckpointSaver extends MemorySaver {
   }
 }
 
-export async function checkpointReachedCallLimit(id: string, data: Uint8Array): Promise<boolean> {
+export async function checkpointPauseReason(
+  id: string,
+  data: Uint8Array,
+): Promise<PendingAgentRun['pauseReason']> {
   try {
     const saver = new AgentCheckpointSaver({ id, data, save: () => undefined });
     const checkpoint = await saver.getTuple({ configurable: { thread_id: id } });
-    return (
-      checkpoint?.pendingWrites?.some(
-        ([, channel, error]: [string, string, unknown]) =>
-          channel === ERROR &&
-          typeof error === 'object' &&
-          error !== null &&
-          'message' in error &&
-          error.message === AGENT_CALL_LIMIT_MESSAGE,
-      ) ?? false
-    );
+    for (const [, channel, error] of checkpoint?.pendingWrites ?? []) {
+      if (channel !== ERROR || typeof error !== 'object' || !error || !('message' in error))
+        continue;
+      if (error.message === AGENT_CALL_LIMIT_MESSAGE) return 'callLimit';
+      if (error.message === HOSTED_INTERRUPTED_MESSAGE) return 'hostedInterrupted';
+      if (error.message === HOSTED_UNAVAILABLE_MESSAGE) return 'hostedUnavailable';
+    }
   } catch {
-    return false;
+    return undefined;
   }
 }

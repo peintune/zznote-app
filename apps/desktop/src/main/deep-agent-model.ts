@@ -106,6 +106,7 @@ function asWireMessage(message: BaseMessage): ChatMessage {
 export class DesktopAgentModel extends BaseChatModel<CallOptions> {
   readonly modelName = 'zznote:agent';
   private correction = '';
+  private retriedHostedTurn = false;
 
   constructor(
     private readonly dispatch: AgentGenerate,
@@ -158,6 +159,7 @@ export class DesktopAgentModel extends BaseChatModel<CallOptions> {
     messages: BaseMessage[],
     options: CallOptions,
     correction = '',
+    retryingHostedTurn = false,
   ): Promise<ChatResult> {
     options.signal?.throwIfAborted();
     const finalizing = this.shouldFinalize();
@@ -173,6 +175,8 @@ export class DesktopAgentModel extends BaseChatModel<CallOptions> {
       );
     if (finalizing)
       instructions.push('本轮模型调用预算即将用完。请结合剩余工作，自行决定本次响应。');
+    if (retryingHostedTurn)
+      instructions.push('上一轮服务中断。已有足够证据时，请直接给出简洁答复或完成所需成品。');
     if (correction) {
       instructions.push(
         `上一条工具请求无法执行。请根据当前任务重新回答。${correction} 如果用户要求文件，先完成所需成品。如果资料不足，说明缺少的资料。`,
@@ -183,7 +187,22 @@ export class DesktopAgentModel extends BaseChatModel<CallOptions> {
       if (first?.role === 'system') first.content += `\n${instructions.join('\n')}`;
       else wire.unshift({ role: 'system', content: instructions.join('\n') });
     }
-    const result = await this.dispatch(wire, tools);
+    let result: GenerateResult;
+    try {
+      result = await this.dispatch(wire, tools);
+    } catch (error) {
+      options.signal?.throwIfAborted();
+      if (
+        finalizing ||
+        this.retriedHostedTurn ||
+        !(error instanceof ZzError) ||
+        error.code !== 'ZZ_AI_HOSTED_INTERRUPTED'
+      ) {
+        throw error;
+      }
+      this.retriedHostedTurn = true;
+      return this.generateTurn(messages, options, correction, true);
+    }
     options.signal?.throwIfAborted();
     const text = visibleModelText(result.text);
     const calls = result.toolCalls.filter(Boolean);

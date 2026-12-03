@@ -9,6 +9,11 @@ import { errorText, unwrap } from '../lib/ipc';
 import { useAsk } from './useAsk';
 
 type Conversation = IpcOutput<'ai.conversation.get'>;
+const pauseMessages = {
+  callLimit: 'agentResumeCallLimit',
+  hostedInterrupted: 'agentHostedInterrupted',
+  hostedUnavailable: 'agentHostedUnavailable',
+} as const;
 export type ConversationMessage = Conversation['messages'][number];
 export type ConversationSummary = IpcOutput<'ai.conversation.list'>[number];
 
@@ -31,16 +36,10 @@ export function useConversation({ vaultId, vaultLoading, activePath }: Conversat
   const pendingAgentModelChanged = ref(false);
   const busy = ref(false);
   const error = ref<string | null>(null);
-  const pauseNotice = computed(
-    () =>
-      error.value ??
-      ask.error.value ??
-      t(
-        pendingAgent.value?.pauseReason === 'callLimit'
-          ? 'agentResumeCallLimit'
-          : 'agentResumeSaved',
-      ),
-  );
+  const pauseNotice = computed(() => {
+    const reason = pendingAgent.value?.pauseReason;
+    return error.value ?? ask.error.value ?? t(reason ? pauseMessages[reason] : 'agentResumeSaved');
+  });
 
   // 旧库的 IPC 可能比切库晚返回，即使后来又切回同一个库也不能应用旧结果。
   let revision = 0;

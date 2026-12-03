@@ -1,12 +1,19 @@
 import { randomUUID } from 'node:crypto';
 import { isToolMessage } from '@langchain/core/messages';
 import { tool } from '@langchain/core/tools';
-import { OUTPUT_LIMIT_MESSAGE, type ChatMessage, type GenerateResult } from '@zznote/ai';
+import {
+  HOSTED_INTERRUPTED_MESSAGE,
+  HOSTED_UNAVAILABLE_MESSAGE,
+  OUTPUT_LIMIT_MESSAGE,
+  type ChatMessage,
+  type GenerateResult,
+} from '@zznote/ai';
+import { ZzError } from '@zznote/shared';
 import { expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import { AGENT_CALL_LIMIT_MESSAGE, createAgentBudget } from '../src/main/agent-budget';
-import { checkpointReachedCallLimit } from '../src/main/deep-agent-checkpoint';
+import { checkpointPauseReason } from '../src/main/deep-agent-checkpoint';
 import { invokeDeepAgent } from '../src/main/deep-agent-runtime';
 
 it('preserves all agent turns after exhausting the independent retrieval judge budget', () => {
@@ -202,9 +209,16 @@ it('counts escaped parameters by their decoded document content at the tool boun
   expect(render.mock.calls[0]?.[0].markdown.length).toBe(markdown.length);
 });
 
-it.each([AGENT_CALL_LIMIT_MESSAGE, OUTPUT_LIMIT_MESSAGE])(
-  'summarizes saved findings when resuming from a model limit',
-  async (failure) => {
+const resumeFailures = [
+  [AGENT_CALL_LIMIT_MESSAGE, 'callLimit'],
+  [HOSTED_INTERRUPTED_MESSAGE, 'hostedInterrupted'],
+  [HOSTED_UNAVAILABLE_MESSAGE, 'hostedUnavailable'],
+  [OUTPUT_LIMIT_MESSAGE, undefined],
+] as const;
+
+it.each(resumeFailures)(
+  'summarizes saved findings and restores the pause reason for %s',
+  async (failure, reason) => {
     let saved: Uint8Array | null = null;
     let interrupted = true;
     const id = randomUUID();
@@ -252,11 +266,53 @@ it.each([AGENT_CALL_LIMIT_MESSAGE, OUTPUT_LIMIT_MESSAGE])(
       });
     await expect(run()).rejects.toThrow(failure);
     expect(saved).not.toBeNull();
-    expect(await checkpointReachedCallLimit(id, saved!)).toBe(failure === AGENT_CALL_LIMIT_MESSAGE);
+    expect(await checkpointPauseReason(id, saved!)).toBe(reason);
     interrupted = false;
     expect((await run()).answer).toContain('总结 [1]');
-    expect(await checkpointReachedCallLimit(id, saved!)).toBe(false);
+    expect(await checkpointPauseReason(id, saved!)).toBeUndefined();
     expect(search).toHaveBeenCalledOnce();
+  },
+);
+
+it('completes the turn when the hosted service recovers on the retry', async () => {
+  const dispatch = vi
+    .fn<Parameters<typeof invokeDeepAgent>[0]['dispatch']>()
+    .mockRejectedValueOnce(new ZzError('ZZ_AI_HOSTED_INTERRUPTED', HOSTED_INTERRUPTED_MESSAGE))
+    .mockResolvedValueOnce({ text: '测试答复', incomplete: false, usage: null, toolCalls: [] });
+  const result = await invokeDeepAgent({
+    system: '检索助手',
+    messages: [{ role: 'user', content: '总结测试笔记' }],
+    tools: [],
+    signal: new AbortController().signal,
+    reserveCall: vi.fn(),
+    dispatch,
+  });
+  expect(result.answer).toBe('测试答复');
+  expect(dispatch).toHaveBeenCalledTimes(2);
+  expect(dispatch.mock.calls[1]?.[0].at(-1)?.content).toBe('总结测试笔记');
+});
+
+it.each([false, true])(
+  'keeps hosted interruption retries bounded (final call: %s)',
+  async (finalizing) => {
+    const error = new ZzError('ZZ_AI_HOSTED_INTERRUPTED', HOSTED_INTERRUPTED_MESSAGE);
+    const dispatch = vi
+      .fn<Parameters<typeof invokeDeepAgent>[0]['dispatch']>()
+      .mockRejectedValue(error);
+    const reserveCall = vi.fn();
+    await expect(
+      invokeDeepAgent({
+        system: '检索助手',
+        messages: [{ role: 'user', content: '总结测试笔记' }],
+        tools: [],
+        signal: new AbortController().signal,
+        reserveCall,
+        shouldFinalize: () => finalizing,
+        dispatch,
+      }),
+    ).rejects.toThrow(HOSTED_INTERRUPTED_MESSAGE);
+    expect(dispatch).toHaveBeenCalledTimes(finalizing ? 1 : 2);
+    expect(reserveCall).toHaveBeenCalledTimes(finalizing ? 1 : 2);
   },
 );
 

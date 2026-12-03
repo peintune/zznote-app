@@ -11,6 +11,7 @@ const question = '先深度检索星桥计划，再联网查上海天气，然�
 const calls = [];
 const problems = [];
 let rejectFinal = true;
+const failedFinalRequests = [];
 let judges = 0;
 let webRequests = 0;
 const wallet = { availableMicros: 9999, reservedMicros: 0, rechargedMicros: 10000, spentMicros: 1 };
@@ -104,6 +105,12 @@ const server = createServer(async (request, response) => {
         assert.equal(observations[2].tool_call_id, 'call_web');
         assert.match(observations[2].content, /上海气象台/);
         if (rejectFinal) {
+          failedFinalRequests.push(body.request_id);
+          if (failedFinalRequests.length === 1) {
+            response.statusCode = 400;
+            return send({ error: '内置 AI 生成失败，本次未扣费。' });
+          }
+          assert.match(body.messages[0].content, /上一轮服务中断/);
           response.statusCode = 503;
           return send({ error: '临时不可用' });
         }
@@ -195,6 +202,7 @@ try {
     }
   }, question);
   assert.equal(result.reply.ok, false, JSON.stringify(result.reply));
+  assert.equal(result.reply.error.code, 'ZZ_AI_HOSTED_UNAVAILABLE');
   assert.ok(
     result.plans.some((plan) =>
       plan.some((step) => step.content === '查笔记' && step.status === 'in_progress'),
@@ -205,7 +213,9 @@ try {
     ['call_plan'],
     ['call_plan', 'call_notes'],
     ['call_plan', 'call_notes', 'call_web'],
+    ['call_plan', 'call_notes', 'call_web'],
   ]);
+  assert.equal(new Set(failedFinalRequests).size, 2);
   assert.ok(judges >= 1);
   assert.equal(webRequests, 1);
   const judgeBefore = judges;
@@ -233,16 +243,17 @@ try {
   await next.getByRole('button', { name: 'AI 助手', exact: true }).click();
   await next.getByRole('button', { name: '问答历史', exact: true }).click();
   await next.locator('.history-title').filter({ hasText: '先深度检索星桥计划' }).click();
+  await next.locator('.agent-resume-reason', { hasText: '内置 AI 暂时无法完成请求' }).waitFor();
   await next.getByRole('button', { name: '继续任务', exact: true }).click();
   const reply = next.locator('.reply[data-status="done"]');
   await reply.getByText('综合结论，计划已完成三项检查', { exact: false }).waitFor();
   await reply.getByRole('button', { name: '网页 1 · 上海气象台' }).waitFor();
   assert.deepEqual(calls.at(-1), ['call_plan', 'call_notes', 'call_web']);
-  assert.equal(calls.length, 5);
+  assert.equal(calls.length, 6);
   assert.equal(judges, judgeBefore);
   assert.equal(webRequests, 1);
   assert.equal(await next.getByRole('button', { name: '继续任务', exact: true }).count(), 0);
-  console.log('[deep-agent] 内置托管协议、SAG2 判定、联网和重启恢复通过，已完成的工具无重复调用');
+  console.log('[deep-agent] 内置 AI 未扣费中断仅重试一次，重启可继续且不重复执行已完成工具');
 } catch (error) {
   if (problems.length)
     throw new AggregateError(problems, 'Hosted fixture failed', { cause: error });

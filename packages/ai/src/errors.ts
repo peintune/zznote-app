@@ -66,12 +66,8 @@ interface ErrorPayload {
   message?: unknown;
 }
 
-/**
- * 把失败的响应转成一句可展示的话。
- *
- * 入参是 `Response`：由调用方在 `!response.ok` 时调用。
- */
-export async function describeError(response: Response, signal?: AbortSignal): Promise<string> {
+/** 最多读取失败响应的前 16 KB，供分类使用。 */
+export async function readErrorBody(response: Response, signal?: AbortSignal): Promise<string> {
   let buffer = '';
   let bytes = 0;
 
@@ -83,9 +79,11 @@ export async function describeError(response: Response, signal?: AbortSignal): P
         if (signal?.aborted) break;
         const chunk = await reader.read();
         if (chunk.done) break;
+        buffer += decoder.decode(chunk.value.subarray(0, MAX_ERROR_BODY - bytes), {
+          stream: true,
+        });
         bytes += chunk.value.byteLength;
-        if (bytes > MAX_ERROR_BODY) break;
-        buffer += decoder.decode(chunk.value, { stream: true });
+        if (bytes >= MAX_ERROR_BODY) break;
       }
       buffer += decoder.decode();
     } finally {
@@ -93,7 +91,12 @@ export async function describeError(response: Response, signal?: AbortSignal): P
       reader.releaseLock();
     }
   }
+  return buffer;
+}
 
+/** 把失败的响应转成一句可展示的话。 */
+export async function describeError(response: Response, signal?: AbortSignal): Promise<string> {
+  const buffer = await readErrorBody(response, signal);
   let value: ErrorPayload = {};
   try {
     value = JSON.parse(buffer) as ErrorPayload;

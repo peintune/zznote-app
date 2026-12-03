@@ -12,6 +12,7 @@
  *   否则出问题时报不出线索。
  */
 
+import { agentMessages } from '../i18n/zh-CN-ask';
 import { creditsMessages } from '../i18n/zh-CN-credits';
 import { conversationMessages } from '../i18n/zh-CN-conv';
 
@@ -40,6 +41,8 @@ const MESSAGES: Record<string, string> = {
   ZZ_AI_TASK_LIMIT: '本轮调用次数已用完，可以继续任务。',
   ZZ_AI_TOOL_RESPONSE_INVALID: '模型返回的工具调用无法执行。可以继续任务。',
   ZZ_AI_SERVICE_FAILED: 'AI 服务未完成请求，可以重试或检查模型配置。',
+  ZZ_AI_HOSTED_INTERRUPTED: agentMessages.agentHostedInterrupted,
+  ZZ_AI_HOSTED_UNAVAILABLE: agentMessages.agentHostedUnavailable,
   ZZ_ACCOUNT_SIGNIN_REQUIRED: creditsMessages.historySignInHint,
 
   // 通用
