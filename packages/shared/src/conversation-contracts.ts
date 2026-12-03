@@ -51,6 +51,7 @@ export const PendingAgentRunSchema = z
     id: z.uuid(),
     question: z.string().min(1).max(2000),
     scope: AskScopeSchema.nullable(),
+    pauseReason: z.literal('callLimit').optional(),
   })
   .strict();
 

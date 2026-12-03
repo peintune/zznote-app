@@ -1,8 +1,9 @@
 // 主进程持有历史。界面只维护当前线程、草稿范围和正在流式显示的一轮。
-import { onScopeDispose, ref, watch, type Ref } from 'vue';
+import { computed, onScopeDispose, ref, watch, type Ref } from 'vue';
 
 import type { IpcOutput } from '@zznote/shared';
 
+import { t } from '../i18n/zh-CN';
 import { toAskScope, type ScopeKind } from '../lib/ask-scope';
 import { errorText, unwrap } from '../lib/ipc';
 import { useAsk } from './useAsk';
@@ -30,6 +31,16 @@ export function useConversation({ vaultId, vaultLoading, activePath }: Conversat
   const pendingAgentModelChanged = ref(false);
   const busy = ref(false);
   const error = ref<string | null>(null);
+  const pauseNotice = computed(
+    () =>
+      error.value ??
+      ask.error.value ??
+      t(
+        pendingAgent.value?.pauseReason === 'callLimit'
+          ? 'agentResumeCallLimit'
+          : 'agentResumeSaved',
+      ),
+  );
 
   // 旧库的 IPC 可能比切库晚返回，即使后来又切回同一个库也不能应用旧结果。
   let revision = 0;
@@ -224,6 +235,7 @@ export function useConversation({ vaultId, vaultLoading, activePath }: Conversat
     pendingQuestion,
     pendingAgent,
     pendingAgentModelChanged,
+    pauseNotice,
     busy,
     error,
     refreshHistory,

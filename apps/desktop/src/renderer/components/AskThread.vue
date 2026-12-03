@@ -17,6 +17,7 @@ const props = defineProps<{
   configured: boolean;
   hasVault: boolean;
   error: string | null;
+  paused: boolean;
   retrieval: RetrievalProgress;
   plan: AgentPlan;
   conversationId: string | null;
@@ -63,7 +64,7 @@ function stageHint(): string {
 
 <template>
   <div ref="thread" class="ask-thread" @scroll.passive="onScroll">
-    <p v-if="error" class="error" role="alert">
+    <p v-if="error && !paused" class="error" role="alert">
       {{ error }}
     </p>
     <template v-for="(message, index) in messages" :key="message.id">
@@ -115,7 +116,7 @@ function stageHint(): string {
         {{ streamed }}
       </p>
     </template>
-    <p v-else-if="!error && messages.length === 0" class="empty">
+    <p v-else-if="!paused && !error && messages.length === 0" class="empty">
       {{ !hasVault ? t('convNoVault') : configured ? t('askAgentIdle') : t('askIdleSearchOnly') }}
     </p>
   </div>

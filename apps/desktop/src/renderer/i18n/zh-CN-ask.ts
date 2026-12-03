@@ -23,6 +23,8 @@ export const askProgressMessages = {
 } as const;
 export const agentMessages = {
   agentResume: '继续任务',
+  agentResumeCallLimit: '上次达到了模型调用上限，已保存进度。',
+  agentResumeSaved: '任务已保存，可以从上一次进度继续。',
   agentRestartWithModel: '用当前模型重新运行',
   agentBatch: '文件变更清单',
   agentMkdir: '新建文件夹',

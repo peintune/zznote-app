@@ -5,7 +5,27 @@ import { OUTPUT_LIMIT_MESSAGE, type ChatMessage, type GenerateResult } from '@zz
 import { expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
-import { AGENT_CALL_LIMIT_MESSAGE, invokeDeepAgent } from '../src/main/deep-agent-runtime';
+import { AGENT_CALL_LIMIT_MESSAGE, createAgentBudget } from '../src/main/agent-budget';
+import { checkpointReachedCallLimit } from '../src/main/deep-agent-checkpoint';
+import { invokeDeepAgent } from '../src/main/deep-agent-runtime';
+
+it('preserves all agent turns after exhausting the independent retrieval judge budget', () => {
+  const controller = new AbortController();
+  const { reserveCall, reserveJudgeCall, shouldFinalize } = createAgentBudget(controller.signal);
+  for (let call = 0; call < 4; call++) reserveJudgeCall();
+  expect(reserveJudgeCall).toThrow('证据判定额度已用完');
+  expect(shouldFinalize()).toBe(false);
+  for (let call = 0; call < 11; call++) {
+    expect(shouldFinalize()).toBe(false);
+    reserveCall();
+  }
+  expect(shouldFinalize()).toBe(true);
+  reserveCall();
+  expect(reserveCall).toThrow(AGENT_CALL_LIMIT_MESSAGE);
+  controller.abort();
+  expect(reserveCall).toThrow(controller.signal.reason);
+  expect(reserveJudgeCall).toThrow(controller.signal.reason);
+});
 
 it('persists successful tools and resumes the same task without repeating them', async () => {
   const id = randomUUID();
@@ -231,8 +251,11 @@ it.each([AGENT_CALL_LIMIT_MESSAGE, OUTPUT_LIMIT_MESSAGE])(
         },
       });
     await expect(run()).rejects.toThrow(failure);
+    expect(saved).not.toBeNull();
+    expect(await checkpointReachedCallLimit(id, saved!)).toBe(failure === AGENT_CALL_LIMIT_MESSAGE);
     interrupted = false;
     expect((await run()).answer).toContain('总结 [1]');
+    expect(await checkpointReachedCallLimit(id, saved!)).toBe(false);
     expect(search).toHaveBeenCalledOnce();
   },
 );

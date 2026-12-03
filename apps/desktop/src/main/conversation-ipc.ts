@@ -4,6 +4,7 @@ import { ZZ_ERROR_CODES, ZzError } from '@zznote/shared';
 import { removeConversationWorkspace } from './agent-workspace';
 import { agentBinding } from './ai-service';
 import { conversationAsks, conversationStore } from './conversation-service';
+import { checkpointReachedCallLimit } from './deep-agent-checkpoint';
 import { handleIpc } from './ipc';
 import { activeVaultId } from './vault-service';
 
@@ -23,11 +24,18 @@ export const conversationHandlers = {
       const detail = store.get(vaultId, id);
       if (!detail.pendingAgent) return detail;
       const task = store.getAgentRun(vaultId, id);
-      const binding = await agentBinding().catch(() => undefined);
+      const [binding, pausedAtCallLimit] = await Promise.all([
+        agentBinding().catch(() => undefined),
+        task?.checkpoint ? checkpointReachedCallLimit(task.task.id, task.checkpoint) : false,
+      ]);
       if (vaultId !== conversationVaultId())
         throw new ZzError(ZZ_ERROR_CODES.ZZ_VAULT_NOT_FOUND, '当前打开的笔记库已变更。');
       return {
         ...detail,
+        pendingAgent: {
+          ...detail.pendingAgent,
+          ...(pausedAtCallLimit ? { pauseReason: 'callLimit' as const } : {}),
+        },
         pendingAgentModelChanged: Boolean(binding && task && binding !== task.binding),
       };
     }),

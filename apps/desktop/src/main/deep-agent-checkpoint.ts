@@ -1,5 +1,6 @@
 import { serialize, deserialize } from 'node:v8';
-import { MemorySaver } from '@langchain/langgraph-checkpoint';
+import { ERROR, MemorySaver } from '@langchain/langgraph-checkpoint';
+import { AGENT_CALL_LIMIT_MESSAGE } from './agent-budget';
 
 export interface AgentCheckpoint {
   id: string;
@@ -42,5 +43,24 @@ export class AgentCheckpointSaver extends MemorySaver {
   override async putWrites(...args: Parameters<MemorySaver['putWrites']>): Promise<void> {
     await super.putWrites(...args);
     this.persist();
+  }
+}
+
+export async function checkpointReachedCallLimit(id: string, data: Uint8Array): Promise<boolean> {
+  try {
+    const saver = new AgentCheckpointSaver({ id, data, save: () => undefined });
+    const checkpoint = await saver.getTuple({ configurable: { thread_id: id } });
+    return (
+      checkpoint?.pendingWrites?.some(
+        ([, channel, error]: [string, string, unknown]) =>
+          channel === ERROR &&
+          typeof error === 'object' &&
+          error !== null &&
+          'message' in error &&
+          error.message === AGENT_CALL_LIMIT_MESSAGE,
+      ) ?? false
+    );
+  } catch {
+    return false;
   }
 }

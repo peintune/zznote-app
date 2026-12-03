@@ -7,6 +7,7 @@ import { AgentPlanSchema, type AgentPlan } from '@zznote/shared';
 import { createDeepAgent, registerHarnessProfile, StateBackend } from 'deepagents';
 import { createMiddleware, todoListMiddleware } from 'langchain';
 
+import { AGENT_CALL_LIMIT_MESSAGE } from './agent-budget';
 import { AgentCheckpointSaver, type AgentCheckpoint } from './deep-agent-checkpoint';
 import {
   DesktopAgentModel,
@@ -14,8 +15,6 @@ import {
   type AgentGenerate,
   type ClosingDocument,
 } from './deep-agent-model';
-
-export const AGENT_CALL_LIMIT_MESSAGE = '本次运行已达到模型调用上限，可以继续任务。';
 
 function errorMessage(error: unknown): unknown {
   return typeof error === 'object' && error !== null && 'message' in error ? error.message : error;

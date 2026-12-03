@@ -25,18 +25,20 @@ export async function knowledgeRetriever(
   const judge = jev
     ? createSystemOneJudge({
         target: jev,
-        score: (options) =>
-          session.trackJudge(() => {
-            reserveCall();
-            return scoreWithSystemOne({ ...options, signal: session.signal });
-          }),
+        score: async (options) => {
+          reserveCall();
+          return session.trackJudge(() =>
+            scoreWithSystemOne({ ...options, signal: session.signal }),
+          );
+        },
       })
     : createAiJudge({
-        generate: (messages, options) =>
-          session.trackJudge(() => {
-            reserveCall();
-            return generateText(messages, 'judge', { ...options, signal: session.signal });
-          }),
+        generate: async (messages, options) => {
+          reserveCall();
+          return session.trackJudge(() =>
+            generateText(messages, 'judge', { ...options, signal: session.signal }),
+          );
+        },
       });
   const retriever = new DeepRetriever(indexer, judge, segmenter);
   return {

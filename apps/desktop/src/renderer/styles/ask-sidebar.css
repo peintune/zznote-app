@@ -107,6 +107,9 @@
 .agent-resume p {
   margin: 0 0 6px;
 }
+.agent-resume-reason {
+  color: var(--zz-text-secondary);
+}
 .agent-resume button {
   padding: 4px 8px;
   border-radius: var(--zz-radius-sm);

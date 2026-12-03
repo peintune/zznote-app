@@ -14,7 +14,6 @@ import AskComposer from './AskComposer.vue';
 import AskHistoryMenu from './AskHistoryMenu.vue';
 import AskThread from './AskThread.vue';
 import ZzIcon from './ZzIcon.vue';
-
 const props = defineProps<{
   visible: boolean;
   width: number;
@@ -41,6 +40,7 @@ const {
   pendingQuestion,
   pendingAgent,
   pendingAgentModelChanged,
+  pauseNotice,
   busy,
   error,
   refreshHistory,
@@ -61,7 +61,6 @@ const resize = useSidebarResize({
   defaultWidth: DEFAULT_ASK_WIDTH,
   direction: -1,
 });
-
 const accountBar = ref<InstanceType<typeof AskAccountBar> | null>(null);
 watch(askError, (value) => {
   if (value && /积分不足|余额不足|登录已过期|登录后使用内置/.test(value)) accountBar.value?.open();
@@ -250,7 +249,6 @@ defineExpose({
       <p v-if="!configured && vault.hasVault && messages.length === 0" class="notice">
         {{ t('askNoAiHint') }}
       </p>
-
       <AskThread
         id="ask-sidebar-thread"
         :key="activeId ?? ''"
@@ -262,6 +260,7 @@ defineExpose({
         :configured="configured"
         :has-vault="vault.hasVault"
         :error="error ?? askError"
+        :paused="Boolean(pendingAgent && !pendingQuestion)"
         :retrieval="retrieval"
         :plan="plan"
         :conversation-id="activeId"
@@ -270,14 +269,15 @@ defineExpose({
         :allow-vault-changes="!standalone"
         @open="onOpen"
       />
-
       <div v-if="pendingAgent && !pendingQuestion" class="agent-resume">
         <p>{{ pendingAgent.question }}</p>
+        <p class="agent-resume-reason" :role="error || askError ? 'alert' : 'status'">
+          {{ pauseNotice }}
+        </p>
         <button type="button" :disabled="busy || !vaultReady" @click="resumeAgent">
           {{ t(pendingAgentModelChanged ? 'agentRestartWithModel' : 'agentResume') }}
         </button>
       </div>
-
       <AskComposer
         ref="composer"
         v-model:question="question"

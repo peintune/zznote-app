@@ -36,7 +36,8 @@ import { researchTools, type SearchNotes } from './agent-research';
 import { appendReportSources } from './agent-report-sources';
 import { createAgentGenerator } from './ai-service';
 import type { AgentCheckpoint } from './deep-agent-checkpoint';
-import { AGENT_CALL_LIMIT_MESSAGE, invokeDeepAgent } from './deep-agent-runtime';
+import { createAgentBudget } from './agent-budget';
+import { invokeDeepAgent } from './deep-agent-runtime';
 import type { AgentDocumentTask } from './conversations/agent-documents';
 
 async function listFiles(
@@ -82,8 +83,7 @@ export async function runAssistant(options: {
   const vault = new Vault(options.root);
   const generate = await createAgentGenerator(signal, options.binding, options.onText);
   let evidence = evidenceFrom([]);
-  const maxCalls = 12;
-  let calls = 0;
+  const { reserveCall, reserveJudgeCall, shouldFinalize } = createAgentBudget(signal);
   const task = options.documents;
   const workspace =
     task && new AgentWorkspace(app.getPath('userData'), task.conversationId, task.taskId);
@@ -93,17 +93,6 @@ export async function runAssistant(options: {
       ? { title: question.replace(/\s+/g, ' ').slice(0, 100), formats: missing }
       : undefined;
   };
-  const shouldFinalize = () => calls >= maxCalls - 1;
-  function reserveCall(): void {
-    signal.throwIfAborted();
-    if (calls >= maxCalls) throw new ZzError('ZZ_AI_TASK_LIMIT', AGENT_CALL_LIMIT_MESSAGE);
-    calls += 1;
-  }
-  function reserveJudgeCall(): void {
-    if (shouldFinalize()) throw new ZzError('ZZ_AI_TASK_LIMIT', AGENT_CALL_LIMIT_MESSAGE);
-    reserveCall();
-  }
-
   async function propose(candidate: unknown): Promise<ToolObservation> {
     const action = LegacyAgentActionSchema.safeParse(candidate);
     if (!action.success) return observe({ error: '操作路径或报告正文无效。' });
