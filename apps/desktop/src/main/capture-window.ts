@@ -79,6 +79,7 @@ export function createCaptureWindow(distDir: string): CaptureWindow {
       alwaysOnTop: true,
       transparent: false,
       backgroundColor: '#ffffff',
+      icon: path.join(distDir, 'icon.png'),
       title: '快速记录',
       ...(process.platform === 'darwin' ? { type: 'panel' as const } : {}),
       webPreferences: {

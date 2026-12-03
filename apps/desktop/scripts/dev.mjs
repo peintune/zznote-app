@@ -54,7 +54,9 @@ if (elapsed < 5000) {
       '  · 屏幕上的「知周AI笔记」窗口如果是**旧版本**（v2.6.0），请先关掉它。',
       '    开发版的窗口标题带「（开发版）」后缀，认这个后缀。',
       '  · 或者用隔离的数据目录（不会与已安装版抢锁）：',
-      '      ZZNOTE_USER_DATA=/tmp/zznote-dev pnpm dev',
+      ...(process.platform === 'win32'
+        ? ["      $env:ZZNOTE_USER_DATA = Join-Path $env:TEMP 'zznote-dev'", '      pnpm dev']
+        : ['      ZZNOTE_USER_DATA=/tmp/zznote-dev pnpm dev']),
       '',
     ].join('\n'),
   );

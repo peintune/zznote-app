@@ -3,6 +3,7 @@ import path from 'node:path';
 
 import { app, type BrowserWindow, type Tray } from 'electron';
 
+import { appId } from '../../electron-builder.json';
 import { startIndexService, stopIndexService } from './index-service';
 import { createAssistantWindow } from './assistant-window';
 import { exportHandlers } from './export-ipc';
@@ -41,6 +42,7 @@ import { createMainWindow } from './window';
 // 自定义协议注册与 userData 覆盖必须在 app ready 之前完成。
 registerSchemes();
 configurePaths();
+if (process.platform === 'win32') app.setAppUserModelId(appId);
 
 let mainWindow: BrowserWindow | null = null;
 let assistantWindow: ReturnType<typeof createAssistantWindow> | null = null;
