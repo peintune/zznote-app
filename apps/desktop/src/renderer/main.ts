@@ -30,11 +30,16 @@ applySavedAppearance();
   主窗口的根组件用动态 import 加载，小窗因此不会为了一个输入框把整个外壳
   （文件树、编辑器、各 store）都初始化一遍：小窗要在按下快捷键后立刻能打字。
 */
-if (new URLSearchParams(location.search).get('view') === 'capture') {
+const view = new URLSearchParams(location.search).get('view');
+if (view === 'capture') {
   createApp(QuickCaptureWindow).mount('#app');
 } else {
-  void import('./components/AppShell.vue').then(({ default: AppShell }) => {
-    const app = createApp(AppShell);
+  const component =
+    view === 'assistant'
+      ? import('./components/StandaloneAssistant.vue')
+      : import('./components/AppShell.vue');
+  void component.then(({ default: root }) => {
+    const app = createApp(root);
     app.use(createPinia());
     app.mount('#app');
   });

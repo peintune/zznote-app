@@ -20,6 +20,7 @@ rmSync(dist, { recursive: true, force: true });
 mkdirSync(path.join(dist, 'renderer'), { recursive: true });
 mkdirSync(path.join(dist, 'workers'), { recursive: true });
 mkdirSync(path.join(dist, 'mcp'), { recursive: true });
+cpSync(path.join(root, 'resources/icon.png'), path.join(dist, 'icon.png'));
 
 const nodeTarget = {
   bundle: true,

@@ -7,6 +7,7 @@ import { MCP_CONTRACTS } from './mcp-contracts';
 import { NOTES_CONTRACTS } from './notes-contracts';
 import { ACCOUNT_CONTRACTS } from './account-contracts';
 import { AI_CONTRACTS } from './ai-contracts';
+import { ASSISTANT_WINDOW_CONTRACTS } from './assistant-window-contracts';
 import { CONVERSATION_CONTRACTS } from './conversation-contracts';
 import { FEEDBACK_CONTRACTS } from './feedback-contracts';
 import { LEGAL_CONTRACTS } from './legal-contracts';
@@ -68,6 +69,7 @@ export const IpcContracts = {
   ...LEGAL_CONTRACTS,
   ...FEEDBACK_CONTRACTS,
   ...AI_CONTRACTS,
+  ...ASSISTANT_WINDOW_CONTRACTS,
   ...CONVERSATION_CONTRACTS,
   ...VAULT_CONTRACTS,
 

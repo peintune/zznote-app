@@ -109,12 +109,19 @@ watch(() => vault.activePath, load, { immediate: true });
 /** Cmd/Ctrl+S 保存文本类文件（UI-04）。 */
 async function onKeydown(event: KeyboardEvent): Promise<void> {
   if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 's') return;
+  if (!text.dirty.value) return;
+  event.preventDefault();
+  await save();
+}
+
+async function save(): Promise<void> {
   const path = vault.activePath;
   if (!path || !text.dirty.value) return;
-  event.preventDefault();
   const ok = await text.save(path);
   if (ok) vault.setDirty(path, false);
 }
+
+defineExpose({ save });
 
 // 编辑后立刻反映到标签的「未保存」圆点。
 watch(

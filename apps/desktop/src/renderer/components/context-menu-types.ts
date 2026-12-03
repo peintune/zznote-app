@@ -9,6 +9,7 @@ export interface MenuItem {
   key: string;
   label: string;
   icon?: string;
+  disabled?: boolean;
   danger?: boolean;
   /** 该项只用于断行，渲染成 hr 而不是按钮。 */
   divider?: boolean;

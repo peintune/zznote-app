@@ -21,11 +21,20 @@ import { useVaultStore } from '../stores/vault';
 
 /** 用户想做的动作，等确认后执行。 */
 export type PendingAction =
-  { kind: 'close-tab'; relPath: string } | { kind: 'switch-note'; relPath: string };
+  | { kind: 'close-tabs'; relPaths: string[]; preferred?: string }
+  | { kind: 'switch-note'; relPath: string }
+  | { kind: 'create-note'; dir: string };
+
+interface PendingConfirmation {
+  action: PendingAction;
+  dirtyPath: string;
+  fileName: string;
+  title: string;
+}
 
 export interface UnsavedGuardOptions {
   /** 执行暂存动作（真正的关闭/切换）。 */
-  perform: (action: PendingAction) => void | Promise<void>;
+  perform: (action: PendingAction, discardedPath?: string) => void | Promise<void>;
   /**
    * 保存当前笔记。
    *
@@ -38,7 +47,8 @@ export interface UnsavedGuardOptions {
 
 export interface UnsavedGuardApi {
   /** 待确认的动作；`null` 表示没有弹框。 */
-  pending: Ref<{ action: PendingAction; fileName: string; title: string } | null>;
+  pending: Ref<PendingConfirmation | null>;
+  working: Ref<boolean>;
   /**
    * 检查并可能拦截。
    *
@@ -57,70 +67,57 @@ export interface UnsavedGuardApi {
 export function useUnsavedGuard(options: UnsavedGuardOptions): UnsavedGuardApi {
   const { perform, saveActive } = options;
   const vault = useVaultStore();
-  const pending = ref<{ action: PendingAction; fileName: string; title: string } | null>(null);
-
-  /**
-   * 要检查「是否未保存」的那个路径。
-   *
-   * 这里有个容易搞错的地方：两种动作检查的**不是同一个路径**。
-   * - `close-tab`：检查要关掉的那个标签（`action.relPath`）；
-   * - `switch-note`：检查**当前正在编辑**的那篇（`vault.activePath`），
-   *   `action.relPath` 是**目标**笔记——它当然没有未保存改动，
-   *   用它去查会永远返回「干净」，拦截形同虚设。
-   */
-  function dirtyTarget(action: PendingAction): string | null {
-    return action.kind === 'close-tab' ? action.relPath : vault.activePath;
-  }
+  const pending = ref<PendingConfirmation | null>(null);
+  const working = ref(false);
 
   /** 该路径是否真的还有未保存内容。 */
-  function isDirty(relPath: string | null): boolean {
-    if (!relPath) return false;
+  function isDirty(relPath: string): boolean {
     return vault.tabs.find((tab) => tab.relPath === relPath)?.dirty ?? false;
   }
 
   function guard(action: PendingAction): boolean {
-    const target = dirtyTarget(action);
-    if (!isDirty(target)) return true;
+    if (pending.value) return false;
+    const target = vault.activePath;
+    if (!target || !isDirty(target)) return true;
+    if (action.kind === 'close-tabs' && !action.relPaths.includes(target)) return true;
 
-    // 文件名取自「有改动的那个」，不是目标笔记——用户要确认的是「我在改的
-    // 这篇还有内容没保存」。
-    const name = (target ?? '').split('/').pop() ?? target ?? '';
     pending.value = {
       action,
-      fileName: name,
-      title: action.kind === 'close-tab' ? t('unsavedCloseTitle') : t('unsavedSwitchTitle'),
+      dirtyPath: target,
+      fileName: target.split('/').pop() ?? target,
+      title: action.kind === 'close-tabs' ? t('unsavedCloseTitle') : t('unsavedSwitchTitle'),
     };
     return false;
   }
 
   function cancel(): void {
-    pending.value = null;
+    if (!working.value) pending.value = null;
   }
 
-  /** 执行暂存动作并关框。 */
-  async function proceed(): Promise<void> {
+  async function confirm(saveChanges: boolean): Promise<void> {
     const entry = pending.value;
-    pending.value = null;
-    if (entry) await perform(entry.action);
-  }
-
-  async function save(): Promise<void> {
-    const entry = pending.value;
-    if (!entry) return;
-    // 保存失败时**不继续**：宁可停在原处让用户看到错误，也不能在保存失败的
-    // 情况下关掉标签——那等于无声丢内容。
+    if (!entry || working.value) return;
+    working.value = true;
     try {
-      await saveActive();
-      await proceed();
+      if (saveChanges) {
+        await saveActive();
+        if (isDirty(entry.dirtyPath)) throw new Error(t('workspaceSaveBeforeClosingFailed'));
+      }
+      await perform(entry.action, saveChanges ? undefined : entry.dirtyPath);
+      pending.value = null;
     } catch (caught) {
-      // 保留弹框，把错误显示在标题上，用户可再试或改为「不保存」。
-      if (pending.value) pending.value.title = errorText(caught);
+      entry.title = errorText(caught);
+    } finally {
+      working.value = false;
     }
   }
 
-  function discard(): void {
-    void proceed();
-  }
-
-  return { pending, guard, save, discard, cancel };
+  return {
+    pending,
+    working,
+    guard,
+    save: () => confirm(true),
+    discard: () => void confirm(false),
+    cancel,
+  };
 }

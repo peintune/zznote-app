@@ -1,11 +1,52 @@
 <script setup lang="ts">
+import { computed, ref } from 'vue';
+
 import { t } from '../i18n/zh-CN';
 import { useVaultStore } from '../stores/vault';
+import ContextMenu from './ContextMenu.vue';
 import FileTypeIcon from './FileTypeIcon.vue';
 import ZzIcon from './ZzIcon.vue';
 
 const vault = useVaultStore();
-const emit = defineEmits<{ open: [relPath: string]; close: [relPath: string] }>();
+const emit = defineEmits<{
+  open: [relPath: string];
+  close: [relPath: string];
+  closeTabs: [relPaths: string[], preferred: string];
+  reveal: [];
+}>();
+
+const menu = ref<{ relPath: string; x: number; y: number } | null>(null);
+const menuActions = computed(() => {
+  const paths = vault.tabs.map((tab) => tab.relPath);
+  const index = paths.findIndex((path) => path === menu.value?.relPath);
+  if (index < 0) return [];
+  return [
+    { key: 'left', label: t('workspaceCloseTabsLeft'), paths: paths.slice(0, index) },
+    { key: 'right', label: t('workspaceCloseTabsRight'), paths: paths.slice(index + 1) },
+    {
+      key: 'others',
+      label: t('workspaceCloseTabsOthers'),
+      paths: paths.filter((_, i) => i !== index),
+    },
+  ].map((item) => ({ ...item, disabled: item.paths.length === 0 }));
+});
+
+function openMenu(event: MouseEvent, relPath: string): void {
+  // 键盘打开上下文菜单时，以标签的位置为锚点。
+  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+  menu.value = {
+    relPath,
+    x: event.clientX || rect.left,
+    y: event.clientY || rect.bottom,
+  };
+}
+
+function selectAction(key: string): void {
+  const target = menu.value?.relPath;
+  const action = menuActions.value.find((item) => item.key === key);
+  menu.value = null;
+  if (target && action && !action.disabled) emit('closeTabs', action.paths, target);
+}
 
 function onAuxClick(event: MouseEvent, relPath: string): void {
   if (event.button === 1) emit('close', relPath);
@@ -21,6 +62,7 @@ function onAuxClick(event: MouseEvent, relPath: string): void {
         class="tab"
         :class="{ active: tab.relPath === vault.activePath }"
         @auxclick="onAuxClick($event, tab.relPath)"
+        @contextmenu.prevent="openMenu($event, tab.relPath)"
       >
         <button
           class="activate"
@@ -41,6 +83,26 @@ function onAuxClick(event: MouseEvent, relPath: string): void {
         </button>
       </div>
     </div>
+    <button
+      v-if="vault.activePath"
+      class="reveal"
+      :title="t('workspaceRevealActiveFile')"
+      :aria-label="t('workspaceRevealActiveFile')"
+      @click="emit('reveal')"
+    >
+      <ZzIcon name="locate" :size="17" />
+    </button>
+    <Teleport to="body">
+      <ContextMenu
+        v-if="menu && menuActions.length"
+        :key="menu.relPath"
+        :x="menu.x"
+        :y="menu.y"
+        :items="menuActions"
+        @select="selectAction"
+        @close="menu = null"
+      />
+    </Teleport>
   </div>
 </template>
 
@@ -55,6 +117,8 @@ function onAuxClick(event: MouseEvent, relPath: string): void {
 }
 
 .tabs {
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: var(--zz-space-1);
@@ -132,8 +196,20 @@ function onAuxClick(event: MouseEvent, relPath: string): void {
   pointer-events: auto;
 }
 
-.close:hover {
+.close:hover,
+.reveal:hover {
   background: var(--zz-bg-active);
   color: var(--zz-text-primary);
+}
+
+.reveal {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  margin-left: var(--zz-space-2);
+  display: grid;
+  place-items: center;
+  border-radius: var(--zz-radius-md);
+  color: var(--zz-text-secondary);
 }
 </style>

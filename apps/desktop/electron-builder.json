@@ -1,6 +1,7 @@
 {
   "appId": "com.taigoodai.znote",
   "productName": "知周AI笔记",
+  "icon": "resources/icon.png",
   "artifactName": "zznote-${version}-${os}-${arch}.${ext}",
   "beforePack": "../../scripts/before-pack.cjs",
   "afterPack": "../../scripts/after-pack.cjs",

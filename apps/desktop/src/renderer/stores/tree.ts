@@ -66,6 +66,7 @@ export const useTreeStore = defineStore('tree', () => {
 
   /** 目录相对路径 → 加载状态。根目录用空串。 */
   const directories = ref<Record<string, DirectoryState>>({});
+  const loads = new Map<string, Promise<void>>();
   /** 展开的目录集合。 */
   const expanded = ref<Set<string>>(new Set(['']));
   /** 过滤关键词。 */
@@ -80,30 +81,49 @@ export const useTreeStore = defineStore('tree', () => {
 
   /** 加载某个目录的子项（已加载则跳过，除非 force）。 */
   async function load(relPath: string, force = false): Promise<void> {
-    const existing = directories.value[relPath];
+    const state = directories.value;
+    const current = loads.get(relPath);
+    if (current) {
+      await current;
+      if (force && state === directories.value) await load(relPath, true);
+      return;
+    }
+    const existing = state[relPath];
     if (existing?.loaded && !force) return;
-    if (existing?.loading) return;
 
-    directories.value[relPath] = {
+    state[relPath] = {
       ...emptyState(),
       loaded: existing?.loaded ?? false,
       loading: true,
     };
 
+    const request = loadEntries(state, relPath);
+    loads.set(relPath, request);
+    try {
+      await request;
+    } finally {
+      if (loads.get(relPath) === request) loads.delete(relPath);
+    }
+  }
+
+  async function loadEntries(
+    state: Record<string, DirectoryState>,
+    relPath: string,
+  ): Promise<void> {
     try {
       const data = await unwrap(window.zz.vault.listFiles({ relPath }));
       // 手册 05：显示所有文件（滚动到查看器）。只过滤隐藏与系统垃圾。
       const visible = data.entries.filter(
         (entry) => entry.kind === 'directory' || isVisibleFile(entry.path),
       );
-      directories.value[relPath] = {
+      state[relPath] = {
         loaded: true,
         loading: false,
         error: null,
         children: sortEntries(visible.map(toTreeEntry)),
       };
     } catch (caught) {
-      directories.value[relPath] = {
+      state[relPath] = {
         loaded: false,
         loading: false,
         error: errorText(caught),
@@ -141,12 +161,15 @@ export const useTreeStore = defineStore('tree', () => {
     return directories.value[relPath]?.error ?? null;
   }
 
-  /** 展开到指定文件并选中（供 Cmd+P 跳转、反链点击使用）。 */
+  /** 载入根目录并展开指定文件的每级父目录。 */
   async function reveal(relPath: string): Promise<void> {
+    const state = directories.value;
+    await load('');
     const parts = relPath.split('/');
     parts.pop();
     let prefix = '';
     for (const part of parts) {
+      if (state !== directories.value) return;
       prefix = prefix ? `${prefix}/${part}` : part;
       expanded.value = new Set(expanded.value).add(prefix);
       await load(prefix);
@@ -155,15 +178,19 @@ export const useTreeStore = defineStore('tree', () => {
 
   /** 整棵树重新加载（文件增删、切换笔记库、外部变更后调用）。 */
   async function reload(): Promise<void> {
+    resetDirectories();
+    await load('');
+  }
+
+  function resetDirectories(): void {
+    loads.clear();
     directories.value = {};
     expanded.value = new Set(['']);
-    await load('');
   }
 
   /** 切换笔记库时清空。 */
   function reset(): void {
-    directories.value = {};
-    expanded.value = new Set(['']);
+    resetDirectories();
     filter.value = '';
   }
 

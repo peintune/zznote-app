@@ -1,7 +1,7 @@
 <!--
   编辑器状态栏（ED-02）。
 
-  显示路径、保存状态、视图模式切换、查找入口。
+  显示保存状态、视图模式切换、查找入口。
   抽成组件是因为它和「编辑逻辑」无关，只消费状态；放在 NoteEditor 里会让后者超行数上限。
 -->
 <script setup lang="ts">
@@ -10,7 +10,6 @@ import { useUiStore, type EditorMode } from '../stores/ui';
 import ZzIcon from './ZzIcon.vue';
 
 defineProps<{
-  path: string | null;
   saving: boolean;
   dirty: boolean;
   error: string | null;
@@ -30,8 +29,6 @@ const MODES: { key: EditorMode; label: string; title: string }[] = [
 
 <template>
   <div class="statusbar" :class="{ 'paper-width': alignToPaper }">
-    <span class="path" :title="path ?? ''">{{ path }}</span>
-
     <div class="right">
       <span v-if="error" class="error">{{ error }}</span>
       <span v-else-if="saving" class="state">{{ t('editorSaving') }}</span>
@@ -82,8 +79,7 @@ const MODES: { key: EditorMode; label: string; title: string }[] = [
   flex: 0 0 auto;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--zz-space-3);
+  justify-content: flex-end;
   min-height: var(--zz-statusbar-height);
   padding: 0 var(--zz-space-4);
   background: var(--zz-bg-surface);
@@ -94,13 +90,6 @@ const MODES: { key: EditorMode; label: string; title: string }[] = [
   align-self: center;
   width: min(var(--note-paper-width), calc(100% - 2 * var(--note-paper-gutter)));
   box-sizing: border-box;
-}
-
-.path {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .right {
@@ -189,10 +178,6 @@ const MODES: { key: EditorMode; label: string; title: string }[] = [
     flex-wrap: wrap;
     gap: 0;
     padding: var(--zz-space-1) var(--zz-space-2);
-  }
-
-  .path {
-    flex: 0 0 100%;
   }
 
   .right {

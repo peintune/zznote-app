@@ -47,52 +47,43 @@ const panelFits = computed(() => {
   return ui.viewportWidth - leftWidth - ui.renderedAskWidth >= 300 + 180;
 });
 const editorRef = ref<InstanceType<typeof NoteEditor> | null>(null);
+const viewerRef = ref<InstanceType<typeof FileViewer> | null>(null);
+const sidebarRef = ref<InstanceType<typeof AppSidebar> | null>(null);
 const searchMode = ref<'files' | 'full' | null>(null);
 /** 导入向导是否打开（IMP-01）。 */
 const showImport = ref(false);
 /** 导出对话框的路径列表；`null` 表示关闭（EXP-01）。 */
 const exportPaths = ref<string[] | null>(null);
 
-/**
- * Markdown 走编辑器，其它类型走查看器。
- * 非 Markdown 文件走查看器中的编辑器。
- */
 const isMarkdown = computed(() => {
   const path = vault.activePath;
   if (!path) return true;
   return /\.(md|markdown|mdx)$/i.test(path);
 });
 
+let stopAssistantNavigation: (() => void) | undefined;
 onMounted(async () => {
   await vault.refresh();
-  /*
-    恢复上次打开的标签（UI-06）。
-    `restoreSession` 内部会校验路径是否还存在——笔记可能被外部删除或改名，
-    直接打开会让编辑器报 FILE_NOT_FOUND。
-
-    恢复后要 `tree.reveal`：标签恢复了但左侧树停在收拢状态的话，
-    用户看到的是「编辑器里有内容、树里找不到这篇」，反而更困惑。
-  */
   const restored = await vault.restoreSession();
-  if (restored > 0) {
-    await tree.load('');
-    if (vault.activePath) await tree.reveal(vault.activePath);
-  }
+  if (restored > 0 && vault.activePath) await tree.reveal(vault.activePath);
   window.addEventListener('keydown', onGlobalKeydown);
+  stopAssistantNavigation = window.zz.assistant.onNavigate((event) => {
+    if (event.action === 'settings') openAiSettings();
+    else if (event.action === 'open-vault') void openVault();
+    else if (event.vaultId === vault.currentId) onPanelOpen(event.relPath, event.line);
+  });
 });
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onGlobalKeydown);
+  stopAssistantNavigation?.();
 });
 
-/**
- * 全局快捷键：实现在 composables/useShortcuts.ts（八个分支，60 行）。
- * 这里只把「外壳能做」的动作注进去。
- */
 const onGlobalKeydown = createShortcutHandler({
   openQuickSearch: () => (searchMode.value = 'files'),
   openFullSearch: () => (searchMode.value = 'full'),
   toggleAsk,
+  openAssistantWindow: () => void window.zz.assistant.window({ action: 'show' }).catch(() => null),
   openSettings: () => (showSettings.value = true),
   openImport: () => (showImport.value = true),
   openHistory: () => {
@@ -103,21 +94,24 @@ const onGlobalKeydown = createShortcutHandler({
   onExport: (path) => (exportPaths.value = [path]),
 });
 
-/**
- * 打开/关闭笔记（含未保存拦截，实现见 composables/useNoteOpen.ts）。
- *
- * 「必须先过拦截」这个约束需要一个唯一收口点——散在组件里容易被新调用方
- * 绕过，上一版丢内容正是这么来的。
- */
 const {
   unsaved,
   open: openPath,
   close: closePath,
+  closeTabs,
+  createNote,
 } = useNoteOpen({
   closeSettings: () => (showSettings.value = false),
-  // 只有编辑器知道怎么把 WYSIWYG 序列化回 Markdown。
-  saveActive: () => editorRef.value?.save() ?? Promise.resolve(),
+  saveActive: () =>
+    (isMarkdown.value ? editorRef.value : viewerRef.value)?.save() ?? Promise.resolve(),
 });
+
+function revealActiveFile(): void {
+  if (!vault.activePath) return;
+  ui.sidebarVisible = true;
+  if (!sidebarFits.value) ui.askVisible = false;
+  void sidebarRef.value?.revealFile(vault.activePath);
+}
 
 /** 侧栏输入框回车：带着问题打开面板（AI-10）。 */
 function toggleAsk(): void {
@@ -127,11 +121,17 @@ function toggleAsk(): void {
   } else ui.askVisible = !ui.askVisible;
 }
 
+function openAiSettings(): void {
+  settingsInitial.value = 'ai';
+  showSettings.value = true;
+}
+
 function onPanelOpen(relPath: string, line?: number): void {
   openPath(relPath);
   if (line !== undefined) {
-    // 等编辑区把新笔记装进去再跳，否则跳的是上一篇的坐标。
-    void nextTick(() => editorRef.value?.gotoLine(line));
+    void nextTick(() => {
+      if (vault.activePath === relPath) editorRef.value?.gotoLine(line);
+    });
   }
 }
 
@@ -171,14 +171,9 @@ async function openVault(): Promise<void> {
 
 <template>
   <div class="shell">
-    <AiAccountCenter
-      @settings="
-        settingsInitial = 'ai';
-        showSettings = true;
-      "
-    />
+    <AiAccountCenter @settings="openAiSettings" />
     <TelemetryFirstRun />
-    <AppTitleBar :ask-open="askOpen" @ask="toggleAsk" />
+    <AppTitleBar :ask-open="askOpen" @ask="toggleAsk" @capture="notes.capture" />
 
     <QuickSearch
       v-if="searchMode"
@@ -211,6 +206,7 @@ async function openVault(): Promise<void> {
       v-if="unsaved.pending.value"
       :title="unsaved.pending.value.title"
       :file-name="unsaved.pending.value.fileName"
+      :working="unsaved.working.value"
       @save="unsaved.save"
       @discard="unsaved.discard"
       @cancel="unsaved.cancel"
@@ -222,8 +218,10 @@ async function openVault(): Promise<void> {
       :style="{ '--zz-ask-width': `${ui.renderedAskWidth}px` }"
     >
       <AppSidebar
+        ref="sidebarRef"
         v-show="ui.sidebarVisible && sidebarFits && !showSettings"
         @open="openPath"
+        @create-note="createNote"
         @search="searchMode = 'files'"
         @import="showImport = true"
         @daily="notes.openDaily"
@@ -264,10 +262,15 @@ async function openVault(): Promise<void> {
         <WelcomeView v-if="!vault.hasVault" @open-vault="openVault" />
 
         <template v-else>
-          <AppTabBar @open="openPath" @close="closePath" />
+          <AppTabBar
+            @open="openPath"
+            @close="closePath"
+            @close-tabs="closeTabs"
+            @reveal="revealActiveFile"
+          />
           <div class="content">
             <NoteEditor v-if="isMarkdown" ref="editorRef" />
-            <FileViewer v-else />
+            <FileViewer v-else ref="viewerRef" />
             <AppPanel
               v-if="ui.panelVisible && isMarkdown && vault.activePath"
               v-show="panelFits"
@@ -281,10 +284,7 @@ async function openVault(): Promise<void> {
       <AskSidebar
         v-show="askOpen"
         :visible="askOpen"
-        @settings="
-          settingsInitial = 'ai';
-          showSettings = true;
-        "
+        @settings="openAiSettings"
         :width="ui.renderedAskWidth"
         @close="ui.askVisible = false"
         @open="onPanelOpen"

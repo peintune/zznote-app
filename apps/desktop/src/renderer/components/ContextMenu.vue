@@ -68,6 +68,7 @@ onBeforeUnmount(() => {
         class="item"
         :class="{ danger: item.danger }"
         role="menuitem"
+        :disabled="item.disabled"
         @click="emit('select', item.key)"
       >
         <span class="icon">
@@ -107,9 +108,14 @@ onBeforeUnmount(() => {
   text-align: left;
 }
 
-.item:hover {
+.item:hover:not(:disabled),
+.item:focus-visible {
   background: var(--zz-brand);
   color: var(--zz-text-inverse);
+}
+
+.item:disabled {
+  opacity: 0.5;
 }
 
 .item:hover .hint {

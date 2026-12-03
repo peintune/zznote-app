@@ -1,4 +1,5 @@
 import type { AiAskEvent } from './ai-contracts';
+import type { AssistantNavigation } from './assistant-window-contracts';
 import type { IpcInput, IpcOutput, IpcResult } from './ipc';
 
 /**
@@ -6,6 +7,10 @@ import type { IpcInput, IpcOutput, IpcResult } from './ipc';
  * shell 或任何原始对象（01-architecture.md 的 IPC 契约）。
  */
 export interface ZzBridge {
+  assistant: {
+    window(input: IpcInput<'assistant.window'>): Promise<IpcResult<IpcOutput<'assistant.window'>>>;
+    onNavigate(listener: (event: AssistantNavigation) => void): () => void;
+  };
   app: {
     getInfo(input: IpcInput<'app.getInfo'>): Promise<IpcResult<IpcOutput<'app.getInfo'>>>;
     pickSavePath(

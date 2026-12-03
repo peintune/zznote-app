@@ -1,9 +1,12 @@
 import {
   AI_ASK_EVENT_CHANNEL,
+  ASSISTANT_NAVIGATION_CHANNEL,
+  AssistantNavigationSchema,
   CAPTURE_SHOWN_CHANNEL,
   AiAskEventSchema,
   IPC_CHANNELS,
   ZZ_ERROR_CODES,
+  type AssistantNavigation,
   type IpcChannel,
   type IpcInput,
   type IpcOutput,
@@ -29,7 +32,31 @@ function invoke<C extends IpcChannel>(
   return ipcRenderer.invoke(channel, input) as Promise<IpcResult<IpcOutput<C>>>;
 }
 
+// 主窗口可能刚从 Dock 重新打开，先缓存导航直到工作台恢复笔记库。
+let pendingNavigation: AssistantNavigation | undefined;
+let navigate: ((event: AssistantNavigation) => void) | undefined;
+ipcRenderer.on(ASSISTANT_NAVIGATION_CHANNEL, (_event, raw: unknown) => {
+  const result = AssistantNavigationSchema.safeParse(raw);
+  if (!result.success) return;
+  if (navigate) navigate(result.data);
+  else pendingNavigation = result.data;
+});
+
 const bridge: ZzBridge = {
+  assistant: {
+    window: (input) => invoke('assistant.window', input),
+    onNavigate(listener) {
+      navigate = listener;
+      if (pendingNavigation) {
+        const action = pendingNavigation;
+        pendingNavigation = undefined;
+        listener(action);
+      }
+      return () => {
+        if (navigate === listener) navigate = undefined;
+      };
+    },
+  },
   app: {
     getInfo: (input) => invoke('app.getInfo', input),
     pickSavePath: (input) => invoke('app.pickSavePath', input),

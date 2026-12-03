@@ -22,6 +22,7 @@ const props = defineProps<{
   conversationId: string | null;
   vaultId: string | null;
   busy: boolean;
+  allowVaultChanges: boolean;
 }>();
 
 const emit = defineEmits<{ open: [relPath: string, line?: number] }>();
@@ -82,7 +83,7 @@ function stageHint(): string {
           :document-context="vaultId && conversationId ? { vaultId, conversationId } : undefined"
           :scoped="Boolean(messages[index - 1]?.scope?.file || messages[index - 1]?.scope?.folder)"
           :action-context="
-            !busy && index === messages.length - 1 && vaultId && conversationId
+            allowVaultChanges && !busy && index === messages.length - 1 && vaultId && conversationId
               ? { vaultId, conversationId }
               : undefined
           "

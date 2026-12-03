@@ -17,6 +17,7 @@
 | Windows | nsis（安装版）+ portable（可选） | **x64**（旧版只有 ia32，要改）；arm64 尽力支持 |
 
 - appId 沿用 `com.taigoodai.znote`，保证系统把新旧版本识别为同一个应用。productName 用"知周AI笔记"。
+- macOS 应用包和 Windows 安装包共用 `apps/desktop/resources/icon.png` 中的青瓷墨绿品牌图标。开发版使用同一资源作为 macOS Dock 和窗口图标。
 - 发布范围为 macOS 与 Windows，不构建或上传 Linux 安装包。
 - macOS 无证书时使用 `identity: "-"` 显式生成 ad-hoc 内部测试包，并保留 hardened runtime。`identity: null` 会跳过签名，不能作为可启动签名的替代。ad-hoc 专用 entitlements 提供 library-validation 例外；正式签名使用不含该例外的 entitlements。所有 macOS 构建都必须通过 `codesign --verify --deep --strict`。
 - **需验证**：新版改用 `com.taigoodai.znote` 后，userData 目录名是否和旧版一致。旧数据的检测见 10。

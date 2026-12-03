@@ -161,14 +161,12 @@ function onMoreSelect(key: string): void {
       @click="emit('settings')"
     >
       <ZzIcon name="settings" :size="18" />
-      <span>{{ t('settingsTitle') }}</span>
     </button>
   </footer>
 </template>
 
 <style scoped>
 .footer {
-  container: sidebar-footer / inline-size;
   flex: 0 0 auto;
   display: flex;
   align-items: center;
@@ -192,26 +190,6 @@ function onMoreSelect(key: string): void {
 .icon-button[aria-expanded='true'] {
   background: var(--zz-bg-hover);
   color: var(--zz-text-primary);
-}
-
-.settings-button span {
-  display: none;
-}
-
-@container sidebar-footer (min-width: 210px) {
-  .settings-button {
-    width: auto;
-    display: flex;
-    align-items: center;
-    gap: var(--zz-space-1);
-    padding-inline: var(--zz-space-1);
-    font-size: var(--zz-font-sm);
-    white-space: nowrap;
-  }
-
-  .settings-button span {
-    display: inline;
-  }
 }
 
 /* 目录按钮和它的弹出层要共用定位上下文 */

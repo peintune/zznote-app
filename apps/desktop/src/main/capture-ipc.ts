@@ -27,11 +27,14 @@ export const captureHandlers = {
   'capture.state': (raw: unknown) =>
     handleIpc('capture.state', raw, () => {
       const vault = activeVault();
+      const prefs = requireService().prefs();
       return {
         hasVault: Boolean(vault),
         // 只给显示名，不给路径（路径是隐私字段，小窗也不需要）。
         vaultName: vault ? (vault.root.split(/[\\/]/).filter(Boolean).pop() ?? null) : null,
-        shortcutRegistered: requireService().shortcut.registered(),
+        accelerator: prefs.accelerator,
+        shortcutEnabled: prefs.globalShortcut,
+        shortcutRegistered: prefs.registered,
       };
     }),
 

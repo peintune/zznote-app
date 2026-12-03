@@ -11,8 +11,6 @@ import {
 import type { AskScopeInput } from '../lib/ask-scope';
 import { errorText, UiError, unwrap } from '../lib/ipc';
 
-let counter = 0;
-
 export function useAsk() {
   const asking = ref(false);
   const cancelling = ref(false);
@@ -76,7 +74,7 @@ export function useAsk() {
     continuation?: 'resume' | 'restart',
   ) {
     reset();
-    const requestId = `ask-${Date.now().toString(36)}-${++counter}`;
+    const requestId = `ask-${crypto.randomUUID()}`;
     current = requestId;
     asking.value = true;
     stage.value = 'generate';

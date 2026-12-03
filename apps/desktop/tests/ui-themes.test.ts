@@ -65,30 +65,37 @@ describe('五主题偏好', () => {
       theme: 'light',
     });
   });
-  it('默认青瓷浅色，非法值回退且不注入任意 CSS 属性', () => {
-    expect(readAppearance(null)).toEqual({ colorTheme: 'celadon', theme: 'light' });
+  it('默认石墨琥珀深色，非法值回退且不注入任意 CSS 属性', () => {
+    expect(readAppearance(null)).toEqual({ colorTheme: 'graphite', theme: 'dark' });
     expect(readAppearance({ colorTheme: 'unknown', theme: 'invalid' })).toEqual({
-      colorTheme: 'celadon',
-      theme: 'light',
+      colorTheme: 'graphite',
+      theme: 'dark',
     });
     expect(readAppearance({ colorTheme: {}, theme: null })).toEqual({
-      colorTheme: 'celadon',
-      theme: 'light',
+      colorTheme: 'graphite',
+      theme: 'dark',
     });
     const ui = store();
-    expect(ui.colorTheme).toBe('celadon');
+    expect(ui.colorTheme).toBe('graphite');
     expect(document.documentElement.dataset).toMatchObject({
-      colorTheme: 'celadon',
-      theme: 'light',
+      colorTheme: 'graphite',
+      theme: 'dark',
     });
   });
 
-  it('保留旧版明确选择的明暗模式，颜色默认青瓷', () => {
-    saved = JSON.stringify({ theme: 'dark', sidebarWidth: 300 });
+  it('保留旧版明确选择的明暗模式，颜色默认石墨琥珀', () => {
+    saved = JSON.stringify({ theme: 'light', sidebarWidth: 300 });
     const ui = store();
-    expect(ui.theme).toBe('dark');
-    expect(ui.colorTheme).toBe('celadon');
+    expect(ui.theme).toBe('light');
+    expect(ui.colorTheme).toBe('graphite');
     expect(ui.sidebarWidth).toBe(300);
+  });
+
+  it('配色缺少明暗偏好时应用该配色的推荐模式', () => {
+    expect(readAppearance({ colorTheme: 'celadon' })).toEqual({
+      colorTheme: 'celadon',
+      theme: 'light',
+    });
   });
 
   it('五套主题即时生效并记住，石墨推荐深色且允许随后覆盖', async () => {

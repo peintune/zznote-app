@@ -117,6 +117,7 @@
 | 0099 | [首次启动：说明数据去向，让用户选择是否发送匿名统计](0099-first-run-telemetry-choice.md) | 已接受 |
 | 0100 | [快速记录快捷键：默认改为 `CommandOrControl+Shift+Space`，并允许修改](0100-capture-shortcut-configurable.md) | 已接受 |
 | 0101 | [外部 AI 的配置统一为一句话，交给 Agent 自己完成](0101-mcp-config-as-one-sentence.md) | 已接受（有未验证项） |
+| 0102 | [桌面工作台与全局问答](0102-desktop-workspace-and-global-assistant.md) | 已接受 |
 | 0081 | [内置 AI 按 2 万 token 消耗 100 积分计费](0081-hosted-ai-token-rate.md) | 已接受 |
 | 0082 | [桌面通用助手的工具循环](0082-desktop-agent-loop.md) | 已接受 |
 | 0083 | [启用 Deep Agents 与本地任务恢复](0083-deep-agents-runtime-and-checkpoints.md) | 已接受 |

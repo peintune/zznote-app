@@ -4,6 +4,7 @@ import path from 'node:path';
 import { app, type BrowserWindow, type Tray } from 'electron';
 
 import { startIndexService, stopIndexService } from './index-service';
+import { createAssistantWindow } from './assistant-window';
 import { exportHandlers } from './export-ipc';
 import { importHandlers } from './import-ipc';
 import { ensureBuiltinImporters } from './import-service';
@@ -42,6 +43,7 @@ registerSchemes();
 configurePaths();
 
 let mainWindow: BrowserWindow | null = null;
+let assistantWindow: ReturnType<typeof createAssistantWindow> | null = null;
 let tray: Tray | null = null;
 let distDir = '';
 
@@ -61,14 +63,24 @@ export function writeTelemetryPreference(enabled: boolean): boolean {
   return writeTelemetryChoice(telemetryPrefPath(), enabled);
 }
 
-function showOrCreate(): void {
+function createWorkspace(): BrowserWindow {
+  const win = createMainWindow(distDir);
+  mainWindow = win;
+  win.on('closed', () => {
+    mainWindow = null;
+    if (process.platform !== 'darwin' && !assistantWindow?.isVisible()) app.quit();
+  });
+  return win;
+}
+
+function showOrCreate(): BrowserWindow {
   if (mainWindow && !mainWindow.isDestroyed()) {
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.show();
     mainWindow.focus();
-  } else {
-    mainWindow = createMainWindow(distDir);
+    return mainWindow;
   }
+  return createWorkspace();
 }
 
 if (!app.requestSingleInstanceLock()) {
@@ -124,7 +136,11 @@ if (!app.requestSingleInstanceLock()) {
     // REL-02：启动 30 秒后首次检查更新，之后每 6 小时一次（失败静默）。
     startUpdateService();
 
+    assistantWindow = createAssistantWindow(distDir, showOrCreate, () => {
+      if (process.platform !== 'darwin' && !mainWindow) app.quit();
+    });
     registerIpc({
+      ...assistantWindow.handlers,
       ...vaultHandlers,
       ...indexHandlers,
       ...importHandlers,
@@ -144,15 +160,8 @@ if (!app.requestSingleInstanceLock()) {
     const root = activeVaultRoot();
     if (root) void startIndexService(root);
 
-    mainWindow = createMainWindow(distDir);
-    mainWindow.on('closed', () => {
-      mainWindow = null;
-      // 隐藏的快速记录小窗不会触发 `window-all-closed`（它只是隐藏，没有关闭），
-      // 所以非 macOS 上主窗口一关，应用就要自己退出，否则会留下一个没有任何可见窗口的进程。
-      // macOS 的惯例是关窗口不退出，保持不变。
-      if (process.platform !== 'darwin') app.quit();
-    });
-    // ED-08：全局快速记录（`Alt+Space` 小窗）。小窗常驻隐藏，快捷键可在设置里关闭。
+    createWorkspace();
+    // ED-08：快速记录小窗常驻隐藏，快捷键可在设置里关闭。
     startCaptureService(distDir);
     // E2E 跑在无菜单栏的环境里，跳过托盘；其余行为不变。
     if (!isE2E()) tray = createTray(() => mainWindow);
@@ -170,6 +179,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on('before-quit', () => {
     closeConversationService();
+    assistantWindow?.stop();
     captureService()?.stop();
     tray?.destroy();
     tray = null;

@@ -70,8 +70,8 @@ try {
   const toggle = page.getByRole('button', { name: 'AI 助手', exact: true });
   await toggle.waitFor({ timeout: 3000 });
   await page.waitForSelector('.sidebar .row');
-  assert.equal(await page.evaluate(() => document.documentElement.dataset.colorTheme), 'celadon');
-  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'light');
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.colorTheme), 'graphite');
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
   await page.locator('[data-path="产品设计"]').click();
   await page.locator('[data-path="产品设计/缓存配置.md"]').click();
   await page.waitForSelector('.tiptap-content');
@@ -161,8 +161,8 @@ try {
   await input.press('Enter');
   await aside.locator('.answer.streaming').waitFor();
   await aside.getByRole('button', { name: '停止', exact: true }).click();
-  await aside.locator('.reply[data-status="cancelled"]').waitFor();
   await aside.getByRole('button', { name: '继续任务' }).waitFor();
+  assert.equal(await aside.locator('.reply[data-status="done"]').count(), 1);
   await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()
       .find((w) => !w.webContents.getURL().includes('view=capture'))

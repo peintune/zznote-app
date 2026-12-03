@@ -1,7 +1,7 @@
 /**
  * 全局快速记录小窗（ED-08）。
  *
- * 一个常驻的、隐藏的小窗口：按 `Alt+Space` 显示，写完回车保存并隐藏。
+ * 一个常驻的、隐藏的小窗口：按全局快捷键显示，写完回车保存并隐藏。
  * 常驻而不是每次新建，是因为「按下快捷键到能打字」的延迟决定这个功能好不好用，
  * 新建窗口要再加载一遍页面。
  *
@@ -26,7 +26,7 @@ import { logger } from './logger';
 import { APP_URL, isAppUrl } from './protocol';
 
 const WIDTH = 560;
-const HEIGHT = 168;
+const HEIGHT = 202;
 
 export interface CaptureWindow {
   /** 提前创建并加载（保持隐藏）。启动时调用，第一次按快捷键就不用等页面加载。 */

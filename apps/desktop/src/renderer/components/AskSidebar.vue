@@ -14,12 +14,21 @@ import AskHistoryMenu from './AskHistoryMenu.vue';
 import AskThread from './AskThread.vue';
 import ZzIcon from './ZzIcon.vue';
 
-const props = defineProps<{ visible: boolean; width: number }>();
+const props = defineProps<{
+  visible: boolean;
+  width: number;
+  standalone?: boolean;
+  standaloneActivePath?: string | null;
+  syncing?: boolean;
+}>();
 const emit = defineEmits<{ close: []; open: [relPath: string, line?: number]; settings: [] }>();
 
 const ui = useUiStore();
 const vault = useVaultStore();
-const { currentId, activePath, loading: vaultLoading } = storeToRefs(vault);
+const { currentId, loading: vaultLoading } = storeToRefs(vault);
+const activePath = computed(() =>
+  props.standalone ? (props.standaloneActivePath ?? null) : vault.activePath,
+);
 const {
   ask,
   activeId,
@@ -59,7 +68,7 @@ watch(askError, (value) => {
 const question = ref('');
 const composer = ref<InstanceType<typeof AskComposer> | null>(null);
 const configured = ref(false);
-const vaultReady = computed(() => vault.hasVault && !vault.loading);
+const vaultReady = computed(() => vault.hasVault && !vault.loading && !props.syncing);
 const storageRecovered = ref(false);
 const recoveryDismissed = ref(false);
 const storageUnavailable = ref(false);
@@ -141,6 +150,7 @@ defineExpose({
     @keydown.esc.stop="emit('close')"
   >
     <div
+      v-if="!standalone"
       class="resize-handle"
       :class="{ dragging: resize.dragging.value }"
       role="separator"
@@ -247,6 +257,7 @@ defineExpose({
         :conversation-id="activeId"
         :vault-id="vaultReady ? currentId : null"
         :busy="busy"
+        :allow-vault-changes="!standalone"
         @open="onOpen"
       />
 

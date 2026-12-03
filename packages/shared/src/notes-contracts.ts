@@ -57,6 +57,8 @@ export const NOTES_CONTRACTS = {
         hasVault: z.boolean(),
         /** 记到哪个笔记库（只给显示名，不给路径）。 */
         vaultName: z.string().nullable(),
+        accelerator: z.string(),
+        shortcutEnabled: z.boolean(),
         /** 全局快捷键当前是否注册成功（被别的软件占用时为 false）。 */
         shortcutRegistered: z.boolean(),
       })

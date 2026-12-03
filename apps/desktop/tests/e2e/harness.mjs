@@ -56,8 +56,15 @@ export async function launchApp({ prefix = 'zznote-e2e-', seed, extraEnv = {} } 
     },
   });
 
-  const page = await app.firstWindow();
+  let page = await app.firstWindow();
   await page.waitForLoadState('domcontentloaded');
+  if (new URL(page.url()).searchParams.has('view')) {
+    const auxiliary = page;
+    page =
+      app.windows().find((candidate) => candidate !== auxiliary) ??
+      (await app.waitForEvent('window', (candidate) => candidate !== auxiliary));
+    await page.waitForLoadState('domcontentloaded');
+  }
   await page.waitForFunction(() => typeof globalThis.zz === 'object');
 
   return {

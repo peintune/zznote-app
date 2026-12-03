@@ -100,6 +100,7 @@ try {
 
   // 5. UI-02：新建笔记 → 重命名 → 删除到回收站。
   await page.locator('.sidebar .icon-button[title="新建笔记"]').first().click();
+  await page.getByRole('dialog').getByRole('button', { name: '保存并继续', exact: true }).click();
   await page.waitForSelector('.rename-input', { timeout: 10000 });
 
   const input = page.locator('.rename-input');

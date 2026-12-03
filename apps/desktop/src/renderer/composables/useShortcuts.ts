@@ -19,6 +19,7 @@ export interface ShortcutActions {
   openFullSearch: () => void;
   /** Cmd+J：问笔记（AI-08）。 */
   toggleAsk: () => void;
+  openAssistantWindow: () => void;
   /** Cmd+,：设置。 */
   openSettings: () => void;
   /** Cmd+Shift+I：导入。 */
@@ -49,9 +50,12 @@ export function createShortcutHandler(actions: ShortcutActions): (event: Keyboar
       actions.openFullSearch();
       return;
     }
-    if (key === 'j' && !event.shiftKey) {
+    if (key === 'j' && !event.altKey && !event.isComposing) {
       event.preventDefault();
-      actions.toggleAsk();
+      if (!event.repeat) {
+        if (event.shiftKey) actions.openAssistantWindow();
+        else actions.toggleAsk();
+      }
       return;
     }
     if (key === ',') {

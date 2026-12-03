@@ -238,23 +238,22 @@ export const useVaultStore = defineStore('vault', () => {
     activePath.value = relPath;
   }
 
-  /** 关闭标签，返回关闭后应激活的路径。 */
+  /** 关闭标签，优先激活右侧邻居。 */
   function closeTab(relPath: string): void {
-    const index = tabs.value.findIndex((tab) => tab.relPath === relPath);
-    if (index < 0) return;
-
-    tabs.value.splice(index, 1);
-    if (activePath.value !== relPath) return;
-
-    // 优先激活右侧邻居，没有就激活左侧，都没有就清空。
-    const next = tabs.value[index] ?? tabs.value[index - 1] ?? null;
-    activePath.value = next?.relPath ?? null;
+    closeTabs([relPath]);
   }
 
-  /** 关闭其它标签。 */
-  function closeOtherTabs(relPath: string): void {
-    tabs.value = tabs.value.filter((tab) => tab.relPath === relPath);
-    activePath.value = relPath;
+  function closeTabs(relPaths: readonly string[], preferred?: string): void {
+    const closing = new Set(relPaths);
+    const previous = tabs.value;
+    tabs.value = previous.filter((tab) => !closing.has(tab.relPath));
+    if (activePath.value === null || !closing.has(activePath.value)) return;
+    const index = previous.findIndex((tab) => tab.relPath === activePath.value);
+    const next =
+      tabs.value.find((tab) => tab.relPath === preferred) ??
+      previous.slice(index + 1).find((tab) => !closing.has(tab.relPath)) ??
+      tabs.value.at(-1);
+    activePath.value = next?.relPath ?? null;
   }
 
   /** 重命名后同步标签（CORE-02 会用到）。 */
@@ -295,7 +294,7 @@ export const useVaultStore = defineStore('vault', () => {
     close,
     openTab,
     closeTab,
-    closeOtherTabs,
+    closeTabs,
     renameTab,
     setDirty,
     clearTabs,

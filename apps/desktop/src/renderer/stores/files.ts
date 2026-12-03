@@ -63,21 +63,19 @@ export const useFilesStore = defineStore('files', () => {
     return joinPath(dir, candidate);
   }
 
-  /** 新建笔记并打开。 */
+  /** 新建空白笔记并返回路径，由调用方通过未保存确认打开。 */
   async function createNote(dir = ''): Promise<string | null> {
     return run(async () => {
       const relPath = await uniquePath(dir, NEW_NOTE_BASE);
       await unwrap(
         window.zz.vault.writeFile({
           relPath,
-          content: `# ${NEW_NOTE_BASE}\n\n`,
-          // 新建文件没有旧版本可比，force 明确表示「我知道这是新文件」。
-          force: true,
+          content: '',
+          expected: null,
         }),
       );
       // 强制刷新：目录可能已加载过，不 force 会命中缓存导致新文件不显示。
       await tree.load(dir, true);
-      vault.openTab(relPath);
       // 新建后立刻进入重命名态，符合「先命名再写内容」的习惯。
       renaming.value = relPath;
       return relPath;

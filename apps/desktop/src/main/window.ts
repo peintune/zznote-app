@@ -69,6 +69,8 @@ export function createMainWindow(distDir: string): BrowserWindow {
     `preventDefault()` 再显式设一次。
   */
   const isDev = process.env.ZZNOTE_DEV === '1';
+  const icon = path.join(distDir, 'icon.png');
+  if (!app.isPackaged) app.dock?.setIcon(icon);
   const win = new BrowserWindow({
     width: state?.width ?? 1100,
     height: state?.height ?? 720,
@@ -77,6 +79,7 @@ export function createMainWindow(distDir: string): BrowserWindow {
     minWidth: 720,
     minHeight: 480,
     title: isDev ? `${zhCN.appName}（开发版）` : zhCN.appName,
+    icon,
     titleBarStyle: 'hidden',
     ...(process.platform === 'darwin' ? { trafficLightPosition: { x: 16, y: 16 } } : {}),
     show: false,

@@ -41,7 +41,7 @@ export interface TreeMenuApi {
   select: (key: string) => Promise<void>;
 }
 
-export function useTreeMenu(): TreeMenuApi {
+export function useTreeMenu(createNote: (dir: string) => void): TreeMenuApi {
   const files = useFilesStore();
   const state = ref<MenuState | null>(null);
 
@@ -107,7 +107,7 @@ export function useTreeMenu(): TreeMenuApi {
 
     switch (key) {
       case 'new-note':
-        await files.createNote(dir);
+        createNote(dir);
         break;
       case 'new-folder':
         await files.createFolder(dir);

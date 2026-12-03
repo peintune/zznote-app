@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 
 import { DEFAULT_SIDEBAR_WIDTH, useSidebarResize } from '../composables/useSidebarResize';
 import { useTreeMenu } from '../composables/useTreeMenu';
@@ -21,7 +21,6 @@ const vault = useVaultStore();
 const tree = useTreeStore();
 const files = useFilesStore();
 const ui = useUiStore();
-const menu = useTreeMenu();
 const sidebar = ref<HTMLElement | null>(null);
 const resize = useSidebarResize({
   getWidth: () => sidebar.value?.getBoundingClientRect().width ?? ui.sidebarWidth,
@@ -32,6 +31,7 @@ const resize = useSidebarResize({
 
 const emit = defineEmits<{
   open: [path: string];
+  createNote: [dir: string];
   search: [];
   import: [];
   /** ED-06：今日日记 / 快速记录 / 历史版本。 */
@@ -44,6 +44,7 @@ const emit = defineEmits<{
   openVault: [];
 }>();
 
+const menu = useTreeMenu((dir) => emit('createNote', dir));
 const filterInput = ref('');
 const showFilter = ref(false);
 const filterButton = ref<HTMLButtonElement | null>(null);
@@ -95,6 +96,22 @@ async function onRevealCurrent(): Promise<void> {
   // 根目录用空串表示，主进程会 openPath 库根。
   await files.revealInFolder('');
 }
+
+async function revealFile(path: string): Promise<void> {
+  const vaultId = vault.currentId;
+  filterInput.value = '';
+  showFilter.value = false;
+  await tree.reveal(path);
+  await nextTick();
+  if (vaultId !== vault.currentId || path !== vault.activePath) return;
+  const row = sidebar.value?.querySelector<HTMLElement>(
+    `[role="treeitem"][data-path="${CSS.escape(path)}"]`,
+  );
+  row?.scrollIntoView({ block: 'nearest' });
+  row?.focus({ preventScroll: true });
+}
+
+defineExpose({ revealFile });
 </script>
 
 <template>
@@ -109,7 +126,7 @@ async function onRevealCurrent(): Promise<void> {
       <button
         class="icon-button new-note"
         :title="t('treeNewNote')"
-        @click="files.createNote('')"
+        @click="emit('createNote', '')"
       >
         <ZzIcon name="plus" :size="16" />
         {{ t('treeNewNote') }}

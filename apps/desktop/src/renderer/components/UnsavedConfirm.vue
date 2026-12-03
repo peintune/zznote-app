@@ -23,6 +23,7 @@ const props = defineProps<{
   title: string;
   /** 涉及的文件名（单个）。 */
   fileName: string;
+  working: boolean;
 }>();
 
 const emit = defineEmits<{ save: []; discard: []; cancel: [] }>();
@@ -41,7 +42,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
 
 <template>
   <div class="backdrop" @mousedown.self="emit('cancel')">
-    <div class="dialog" role="dialog" aria-modal="true">
+    <div class="dialog" role="dialog" aria-modal="true" :aria-busy="working">
       <h2>{{ props.title }}</h2>
       <p class="body">
         <span class="name">{{ props.fileName }}</span>
@@ -49,13 +50,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
       </p>
 
       <footer>
-        <button class="ghost" @click="emit('cancel')">
+        <button class="ghost" :disabled="working" @click="emit('cancel')">
           {{ t('unsavedCancel') }}
         </button>
-        <button class="ghost" @click="emit('discard')">
+        <button class="ghost" :disabled="working" @click="emit('discard')">
           {{ t('unsavedDiscard') }}
         </button>
-        <button class="primary" @click="emit('save')">
+        <button class="primary" :disabled="working" @click="emit('save')">
           {{ t('unsavedSave') }}
         </button>
       </footer>

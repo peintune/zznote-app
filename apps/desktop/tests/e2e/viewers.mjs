@@ -47,7 +47,8 @@ try {
   });
 
   // 刷新文件树。
-  await page.locator('.sidebar .icon-button[title="重试"]').click();
+  await page.locator('.sidebar').getByTitle('更多', { exact: true }).click();
+  await page.getByText('刷新文件列表', { exact: true }).click();
   await page.waitForFunction(
     () => document.querySelector('.sidebar')?.textContent?.includes('数据.csv'),
     undefined,
@@ -113,7 +114,8 @@ try {
     });
   }, evilHtml);
 
-  await page.locator('.sidebar .icon-button[title="重试"]').click();
+  await page.locator('.sidebar').getByTitle('更多', { exact: true }).click();
+  await page.getByText('刷新文件列表', { exact: true }).click();
   // evil.html 在 `网页/` 子目录里：先等目录出现，展开后才看得到文件。
   // （放在子目录而不是根目录，是为了让 baseDir = '网页' 的资源改写逻辑真正被验到。）
   await page.waitForFunction(

@@ -9,14 +9,16 @@ export const COLOR_THEMES = [
   { id: 'lilac', label: 'themeLilac', description: 'themeLilacHint', mode: 'light' },
 ] as const;
 
-/** 只允许固定主题 ID 与明暗值进入 DOM；旧偏好缺少配色时平滑采用青瓷。 */
+/** 缺少配色时使用石墨琥珀，缺少明暗偏好时使用配色的推荐模式。 */
 export function readAppearance(value: unknown): { colorTheme: ColorTheme; theme: ThemeMode } {
   const raw = value && typeof value === 'object' ? value : {};
   const color = 'colorTheme' in raw ? raw.colorTheme : undefined;
   const mode = 'theme' in raw ? raw.theme : undefined;
+  const palette = COLOR_THEMES.find((item) => item.id === color);
   return {
-    colorTheme: COLOR_THEMES.find((item) => item.id === color)?.id ?? 'celadon',
-    theme: mode === 'light' || mode === 'dark' || mode === 'system' ? mode : 'light',
+    colorTheme: palette?.id ?? 'graphite',
+    theme:
+      mode === 'light' || mode === 'dark' || mode === 'system' ? mode : (palette?.mode ?? 'dark'),
   };
 }
 

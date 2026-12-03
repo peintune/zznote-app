@@ -20,6 +20,7 @@ import { expect, it } from 'vitest';
 
 const require = createRequire(new URL('../apps/desktop/package.json', import.meta.url));
 const buildScript = fileURLToPath(new URL('../apps/desktop/scripts/build.mjs', import.meta.url));
+const appIcon = fileURLToPath(new URL('../apps/desktop/resources/icon.png', import.meta.url));
 
 it('没有 node_modules/.bin/vite 仍能生成主进程与 renderer 产物', async () => {
   const root = mkdtempSync(path.join(os.tmpdir(), 'zz-desktop-build-'));
@@ -31,6 +32,7 @@ it('没有 node_modules/.bin/vite 仍能生成主进程与 renderer 产物', asy
   try {
     mkdirSync(path.join(root, 'scripts'));
     cpSync(buildScript, path.join(root, 'scripts/build.mjs'));
+    write('resources/icon.png', readFileSync(appIcon));
     write('package.json', '{"type":"module"}');
     for (const entry of ['main/index', 'preload/index', 'workers/index-worker', 'mcp/main']) {
       write(`src/${entry}.ts`, 'export const built = true;');
@@ -71,6 +73,7 @@ it('没有 node_modules/.bin/vite 仍能生成主进程与 renderer 产物', asy
     );
     expect(existsSync(path.join(root, 'dist/renderer/pdf-assets/cmaps'))).toBe(true);
     expect(existsSync(path.join(root, 'dist/renderer/pdf-assets/standard_fonts'))).toBe(true);
+    expect(readFileSync(path.join(root, 'dist/icon.png'))).toEqual(readFileSync(appIcon));
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

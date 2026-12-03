@@ -1,5 +1,5 @@
 <!--
-  全局快速记录小窗（ED-08）。按 `Alt+Space` 唤出，回车保存并收起。
+  全局快速记录小窗（ED-08）。按配置的快捷键唤出，回车保存并收起。
 
   这个页面跑在独立的 BrowserWindow 里（`index.html?view=capture`），没有 Pinia、
   没有文件树，只通过 `window.zz.capture.*` 与主进程说话。
@@ -10,9 +10,10 @@
   - 没有笔记库时不能记（没有地方放），直接说明原因，而不是让用户输入完才报错。
 -->
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 
 import { t } from '../i18n/zh-CN';
+import { formatAccelerator } from '../lib/accelerator-capture';
 import { canSubmitCapture, captureKeyAction, CAPTURE_MAX_CHARS } from '../lib/capture-submit';
 import { friendlyError } from '../lib/error-messages';
 
@@ -23,14 +24,27 @@ const busy = ref(false);
 const error = ref('');
 const hasVault = ref(true);
 const vaultName = ref<string | null>(null);
-const shortcutRegistered = ref(true);
+const shortcut = ref<{ accelerator: string; enabled: boolean; registered: boolean }>();
+const mac = navigator.userAgent.includes('Macintosh');
+const shortcutHint = computed(() => {
+  if (!shortcut.value) return '';
+  const { accelerator, enabled, registered } = shortcut.value;
+  const key = formatAccelerator(accelerator, mac);
+  if (!enabled) return t('captureGlobalDisabled', { key });
+  if (!registered) return t('captureGlobalUnavailable', { key });
+  return t('captureGlobalHint', { key });
+});
 
 async function refreshState(): Promise<void> {
   const result = await window.zz.capture.state({}).catch(() => null);
   if (!result?.ok) return;
   hasVault.value = result.data.hasVault;
   vaultName.value = result.data.vaultName;
-  shortcutRegistered.value = result.data.shortcutRegistered;
+  shortcut.value = {
+    accelerator: result.data.accelerator,
+    enabled: result.data.shortcutEnabled,
+    registered: result.data.shortcutRegistered,
+  };
 }
 
 async function focusInput(): Promise<void> {
@@ -38,11 +52,8 @@ async function focusInput(): Promise<void> {
   input.value?.focus();
 }
 
-/** 每次被唤出：清掉上次的内容与错误，重新取状态，聚焦输入框。 */
+/** 每次被唤出时刷新快捷键状态并聚焦输入框。 */
 async function onShown(): Promise<void> {
-  text.value = '';
-  error.value = '';
-  busy.value = false;
   await refreshState();
   await focusInput();
 }
@@ -80,6 +91,8 @@ function onKeydown(event: KeyboardEvent): void {
     void submit();
   } else if (action === 'cancel') {
     event.preventDefault();
+    text.value = '';
+    error.value = '';
     void hide();
   }
   // 'newline' 交给 textarea 默认行为。
@@ -99,6 +112,7 @@ onBeforeUnmount(() => off?.());
       <span class="title">{{ t('captureTitle') }}</span>
       <span v-if="vaultName" class="where">{{ t('captureWhere', { name: vaultName }) }}</span>
     </header>
+    <p v-if="shortcutHint" class="shortcut-hint">{{ shortcutHint }}</p>
 
     <p v-if="!hasVault" class="notice" role="alert">{{ t('captureNoVault') }}</p>
     <textarea
@@ -182,9 +196,14 @@ onBeforeUnmount(() => off?.());
 }
 
 .notice,
-.error {
+.error,
+.shortcut-hint {
   margin: 0;
   font-size: var(--zz-font-sm);
+}
+
+.shortcut-hint {
+  color: var(--zz-text-secondary);
 }
 
 .notice {
@@ -211,7 +230,7 @@ onBeforeUnmount(() => off?.());
 .save {
   height: 28px;
   padding: 0 14px;
-  color: #fff;
+  color: var(--zz-text-inverse);
   background: var(--zz-brand);
   border-radius: 6px;
   cursor: pointer;

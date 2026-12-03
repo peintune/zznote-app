@@ -250,7 +250,6 @@ defineExpose({ gotoLine, gotoOffset, reload, save });
     <template v-else>
       <EditorStatusBar
         :align-to-paper="mode === 'wysiwyg'"
-        :path="vault.activePath"
         :saving="saving"
         :dirty="dirty"
         :error="error"

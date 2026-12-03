@@ -13,6 +13,12 @@ export * from './conversation-contracts';
 export * from './errors';
 export * from './ipc';
 export { CAPTURE_SHOWN_CHANNEL } from './notes-contracts';
+export {
+  ASSISTANT_ACCELERATOR,
+  ASSISTANT_NAVIGATION_CHANNEL,
+  AssistantNavigationSchema,
+  type AssistantNavigation,
+} from './assistant-window-contracts';
 export * from './mcp-contracts';
 export * from './preload-api';
 
